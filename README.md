@@ -1,16 +1,21 @@
 # CleanOps 改進版 — 清潔及外圍隊工作管理系統
 
-一個手機優先的清潔／外圍隊營運管理系統示範版本，根據對原站 CleanOps Mobile 的深入研究重新設計，逐一修復原站已確認的問題（研究摘要見 [`docs/RESEARCH.md`](docs/RESEARCH.md)）。
+一個手機優先的清潔／外圍隊營運管理系統，根據對原站 CleanOps Mobile 的深入研究重新設計，逐一修復原站已確認的問題（研究摘要見 [`docs/RESEARCH.md`](docs/RESEARCH.md)）。
 
-**技術特點：單一 `index.html`、零外部依賴、無 CDN、無需安裝任何套件。** Clone 後用瀏覽器直接開啟，或以任何靜態伺服器託管即可運行。所有數據儲存在瀏覽器 `localStorage`，重新整理後保留。
+而家有兩種模式，頁首會清楚標示，數據完全分隔、唔會互通：
 
-> ⚠️ 本專案為**示範系統**：所有人員、站點、工單均為虛構資料；不設登入密碼，改用清楚標示的「示範模式角色切換」。切勿直接用於正式營運，正式部署建議見下文。
+- **☁️ 正式模式（雲端版）**：Supabase 真登入（電郵＋密碼、註冊、忘記密碼），工單、出勤、通知、資源、知識庫等數據存喺 Supabase Postgres，按角色／站點以 Row Level Security 把關；完成回報相片上傳去私有 Storage bucket（`work-photos`），用短期 signed URL 顯示；通知經 Realtime 即時推送，另有每分鐘輪詢後備。前端只用公開嘅 publishable key，**絕不可**將 service_role／secret key 或 database password 放入前端或 GitHub。
+- **🧪 示範模式**：唔使登入，虛構示範資料存瀏覽器 `localStorage`，可切換 7 個角色試流程。只供試用／培訓，唔好喺示範模式做正式回報。
+
+**技術特點：單一 `index.html`**，經 CDN 引入固定版本 `@supabase/supabase-js@2.120.0`，無需建置步驟，部署去 GitHub Pages 或任何靜態託管即可。
+
+> ⚠️ 正式營運前，必須先喺 Supabase 運行 [`supabase/schema.sql`](supabase/schema.sql) 建立資料表，並按 [`supabase/README.md`](supabase/README.md) 設定 Email 登入、建立第一個管理層帳戶，再用每個角色真帳戶逐一驗證權限。
 
 ## 如何運行
 
-方法一（最簡單）：直接用瀏覽器開啟 `index.html`。
+正式部署（GitHub Pages）：將 `index.html`（同 `README.md`）上傳到 GitHub repo，喺 repo **Settings → Pages** 揀 `main` 分支、`/(root)`，網站就會喺 `https://<用戶名>.github.io/<repo>/` 上線。更新時重新上傳新版 `index.html` 即可，唔使改 Pages 設定。
 
-方法二（本機伺服器）：
+本機試用：
 
 ```bash
 git clone <your-repo-url>
@@ -19,7 +24,19 @@ python3 -m http.server 8000
 # 瀏覽器開啟 http://localhost:8000
 ```
 
-亦可部署到任何靜態託管（GitHub Pages、Netlify、Vercel、Cloudflare Pages 等），無需建置步驟。
+注意：正式模式需要網絡連去 Supabase 同 CDN；示範模式喺本機開啟都用到。
+
+## 雲端版設定（Supabase）
+
+完整步驟見 [`supabase/README.md`](supabase/README.md)，摘要：
+
+1. 開 Supabase 免費專案（地區揀 Singapore），database password 妥善保存，唔好畀任何人。
+2. **SQL Editor** 貼入 [`supabase/schema.sql`](supabase/schema.sql) 全檔 Run，建立 13 張表、RLS 政策、相片 bucket 同種子數據（可重複運行）。
+3. **Authentication** 啟用 Email 登入；Site URL／Redirect URLs 填 GitHub Pages 網址；試用期可暫關 Confirm email。
+4. 前端 `index.html` 頂部已填 Project URL 同 publishable key（公開金鑰，靠 RLS 保護）；換專案時改嗰兩個常數就得。
+5. **第一個管理層帳戶**：先喺系統註冊頁用自己電郵註冊（預設清潔員），再按 `supabase/README.md` 第 5 步用一句 SQL 將自己升做 `management`；之後員工註冊後，由管理層喺系統「資源 → 管理人員角色」指派角色同站點。
+
+雲端版已接通：登入／註冊／忘記密碼／登出、工單全流程（接單、開始、完成回報連前後相片上傳、批准／退回、異常／取消）、派工、打卡（裝置定位核對圍欄）／補卡申請、工作台佇列審批、排程（後端衝突檢查）、資源申領／報修、知識庫已讀、文件清單（按角色可見；文件內容未接雲端儲存）、通知中心（Realtime＋輪詢）、報表／CSV、權限矩陣。
 
 ## 示範模式說明
 
@@ -47,9 +64,9 @@ python3 -m http.server 8000
 
 ## 數據儲存說明
 
-- 首次開啟時，系統會預載一組互相一致的示範資料（12 名人員、5 個站點、18 張今日工單、出勤、物資、設備、安全、培訓、知識庫、文件、排程、申請、通知），日期以當日為基準產生。
-- 之後所有修改寫入瀏覽器 `localStorage`（鍵名 `cleanops-improved-v1`），不會傳送到任何伺服器。清除瀏覽器網站數據或在後台重置，即可還原初始狀態。
-- 回報相片會在瀏覽器內壓縮至最闊 800px 後以 data URL 儲存，避免超出 `localStorage` 容量。
+- **正式模式**：數據存 Supabase（Postgres＋Storage），多人即時共用同一份數據；權限由 RLS 按角色／站點執行，前端隱藏入口只係體驗層面。相片壓縮至最闊 800px 後上傳私有 bucket，顯示時用短期 signed URL。
+- **示範模式**：首次開啟預載一組互相一致的虛構示範資料（12 名人員、5 個站點、18 張今日工單等），之後修改寫入瀏覽器 `localStorage`（鍵名 `cleanops-improved-v1`），不會傳送到任何伺服器；後台可重置還原。示範相片以 data URL 存本機。
+- 兩種模式數據完全分隔：示範模式嘅操作唔會影響雲端正式數據，反之亦然。
 
 ## 與原站的改進對照
 
@@ -75,24 +92,28 @@ python3 -m http.server 8000
 | 排程無週曆與衝突提示 | 週曆檢視＋人員時間衝突檢查 |
 | 「初始化資料」與日常功能並列，誤按風險高 | 重置移至後台維護區，需二次確認 |
 
-## 後續正式部署建議
+## 後續正式營運建議
 
-本示範版刻意保持零依賴以便評估流程；正式營運前建議：
+雲端版已接通真登入、Postgres 數據庫、RLS 授權、相片儲存同即時通知；正式營運前仍建議：
 
-1. **後端與數據庫**：以 REST／GraphQL API 加關聯式數據庫（如 PostgreSQL）取代 `localStorage`，所有授權在伺服器端執行，前端隱藏入口只是體驗層面。
-2. **真實登入**：帳號密碼雜湊儲存（如 Argon2／bcrypt）、管理層啟用 MFA、登入失敗鎖定、操作審計日誌；示範環境與正式數據完全隔離，絕不公開試用密碼。
-3. **GPS 打卡**：使用裝置定位 API 驗證電子圍欄與定位準確度，只儲存站點與是否在範圍內等最小必要資料，並制定私隱政策。
-4. **相片儲存**：上傳至物件儲存（如 S3）並產生縮圖，加入弱網續傳與離線佇列，恢復網絡自動同步。
+1. **權限驗證**：用每個角色真帳戶逐一測試 RLS（睇唔睇到唔應該睇嘅工單／人員／文件），先小範圍真人試用。
+2. **登入安全**：開返電郵確認、設定自訂 SMTP 寄件、管理層啟用 MFA；示範模式考慮移除入口，避免員工入錯模式回報。
+3. **GPS 圍欄**：喺 `sites` 表填真實站點座標啟用圍欄判定（種子站點座標留空，未填時打卡標示「定位未確認」），並制定私隱政策；只儲存站點、是否在範圍內同準確度。
+4. **離線佇列**：弱網打卡／回報先存裝置、恢復網絡自動同步（現階段無網絡會明確報錯，唔會靜默遺失，但要重新提交）。
 5. **推播通知**：Web Push 或原生 App 推播（派工、審核結果、逾期提醒），配合通知中心深連結。
-6. **敏感資料**：身份證、銀行戶口等人事資料加密儲存並嚴格限制後台角色存取；人員名單按站點與角色最小化顯示。
-7. **其他**：排程批量派工與缺勤替補、報表排程匯出、文件版本歷史與審批流程、無障礙（螢幕閱讀器）實測。
+6. **文件內容**：將文件檔案接去 Storage 私有 bucket 並按角色簽名下載（現階段只顯示清單同權限）。
+7. **敏感資料與備份**：身份證、銀行戶口等人事資料加密並嚴格限制後台角色；定期確認 Supabase 備份；免費版閒置約一星期會暫停專案，正式營運評估升級。
 
 ## 專案結構
 
 ```
 .
-├── index.html          # 完整單檔應用（HTML + CSS + JS，無外部依賴）
+├── index.html          # 完整單檔應用（正式模式接 Supabase + 示範模式）
 ├── README.md           # 本文件
+├── supabase/
+│   ├── schema.sql      # 資料庫結構、RLS、Storage、種子數據（SQL Editor 運行）
+│   ├── README.md       # Supabase 設定同第一個管理層帳戶步驟
+│   └── INTEGRATION.md  # 前端整合計劃
 ├── docs/
 │   └── RESEARCH.md     # 原站研究摘要與改進優先級
 └── .gitignore

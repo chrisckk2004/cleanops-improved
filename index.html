@@ -166,22 +166,33 @@ th{background:var(--teal-light);color:var(--navy)}
 .alert.warn{background:var(--amber-bg);color:#6d4c00}
 .alert.info{background:var(--blue-bg);color:#0d3c78}
 .alert.ok{background:var(--green-bg);color:var(--green)}
+.cloud-badge{background:#7fd1cf;color:#06333f;font-size:.72rem;font-weight:700;border-radius:999px;padding:.12rem .55rem;white-space:nowrap}
+.auth-wrap{max-width:460px;margin:2rem auto}
+.auth-card{background:#fff;border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:1.4rem}
+.auth-logo{font-size:1.6rem;font-weight:800;color:var(--navy);text-align:center}
+.auth-logo span{color:var(--teal)}
+.auth-tabs{display:flex;gap:.5rem;margin:1rem 0}
+.auth-tabs button{flex:1}
+.demo-entry{border:2px dashed #f2b705;background:#fffbe6;border-radius:14px;padding:1rem;margin-top:1.2rem;text-align:center}
+input[type=email],input[type=password]{width:100%;border:1px solid var(--border);border-radius:10px;padding:.58rem .7rem;background:#fff;color:var(--text)}
 footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);font-size:.82rem}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 <header>
   <div class="logo">Clean<span>Ops</span> 改進版</div>
-  <span class="demo-badge">示範模式 · 示範資料</span>
+  <span class="demo-badge" id="modeBadge">載入中…</span>
   <div class="header-spacer"></div>
-  <button class="bell" onclick="go('notifications')" aria-label="通知中心">🔔 通知<span class="count" id="bellCount" style="display:none">0</span></button>
-  <label class="role-switch">切換角色
+  <button class="bell" id="bellBtn" onclick="go('notifications')" aria-label="通知中心">🔔 通知<span class="count" id="bellCount" style="display:none">0</span></button>
+  <button class="bell" id="headerAction" style="display:none" onclick="headerAction()"></button>
+  <label class="role-switch" id="roleSwitchWrap" style="display:none">切換角色
     <select id="roleSelect" onchange="switchRole(this.value)" aria-label="切換示範角色"></select>
   </label>
   <div class="identity" id="identityLine"></div>
 </header>
 <main id="app" aria-live="polite"></main>
-<footer>CleanOps 改進版（示範系統）— 所有人員、站點及工單均為虛構示範資料，儲存在此瀏覽器的 localStorage，不會傳送到任何伺服器。正式部署建議見 README。</footer>
+<footer id="pageFooter">CleanOps 改進版 — 正式模式使用 Supabase 真登入同雲端數據；示範模式資料只存此瀏覽器 localStorage。</footer>
 <nav class="bottom" id="bottomNav" aria-label="主要導航"></nav>
 <div class="modal-back" id="modalBack" onclick="if(event.target===this)closeModal()">
   <div class="modal" role="dialog" aria-modal="true" id="modalBox"></div>
@@ -191,10 +202,19 @@ footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);fo
 <script>
 "use strict";
 /* ============================================================
-   CleanOps 改進版 — 單檔示範應用
-   數據存 localStorage；無外部依賴；無公開密碼（示範角色切換）
+   CleanOps 改進版 — 單檔應用
+   正式模式：Supabase Auth + Postgres + Storage + Realtime（RLS 把關）
+   示範模式：localStorage 示範資料 + 角色切換，與正式數據完全分隔
    ============================================================ */
 const LS_KEY = "cleanops-improved-v1";
+/* Supabase 前端設定：publishable key 係公開金鑰，可以放前端/GitHub，
+   真正權限由資料庫 Row Level Security 執行。
+   絕不可將 service_role / secret key 或 database password 放喺呢度。 */
+const SUPABASE_URL = "https://yndrpcaaveyalbprkmfx.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT";
+let MODE = "boot"; /* boot | auth | cloud | demo */
+let sb = null, cloudUser = null, cloudProfile = null;
+let realtimeChannel = null, pollTimer = null, refreshTimer = null;
 
 /* ---------- 常數 ---------- */
 const ROLES = {
@@ -415,15 +435,19 @@ function load(){
   }catch(e){ /* 損壞數據時重新種子 */ }
   return seed();
 }
-function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("儲存失敗：瀏覽器空間可能已滿（相片太大）","error"); } }
-state = load(); save();
+function save(){ if(MODE!=="demo") return; try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("儲存失敗：瀏覽器空間可能已滿（相片太大）","error"); } }
+state = load();
 
 /* ---------- 查詢工具 ---------- */
 const $ = id => document.getElementById(id);
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function person(id){ return state.people.find(p=>p.id===id) || null; }
 function site(id){ return state.sites.find(s=>s.id===id) || {name:"—"}; }
-function me(){ return state.people.find(p=>p.role===state.currentRole) || state.people[0]; }
+function me(){
+  if(MODE==="cloud" && cloudProfile)
+    return state.people.find(p=>p.id===cloudProfile.id) || cloudProfile;
+  return state.people.find(p=>p.role===state.currentRole) || state.people[0];
+}
 function myScope(){ return ROLES[state.currentRole].scope; }
 function visiblePages(){
   return ROLE_PAGES[state.currentRole].filter(p=>{
@@ -484,6 +508,7 @@ function go(page){
   window.scrollTo({top:0});
 }
 function switchRole(role){
+  if(MODE!=="demo") return;
   state.currentRole = role; save();
   if(!can(currentPage)) currentPage = "overview";
   render();
@@ -491,18 +516,31 @@ function switchRole(role){
 }
 function render(){
   const m = me();
-  /* 角色切換器 */
+  /* 模式標示：正式（雲端）同示範清楚分隔，唔會混淆 */
+  const badge = $("modeBadge");
+  badge.textContent = MODE==="cloud" ? "☁️ 正式模式 · 雲端數據" : "示範模式 · 示範資料";
+  badge.className = MODE==="cloud" ? "cloud-badge" : "demo-badge";
+  $("roleSwitchWrap").style.display = MODE==="demo" ? "flex" : "none";
+  const ha = $("headerAction");
+  ha.style.display = "flex";
+  ha.textContent = MODE==="cloud" ? "登出" : "返回登入";
+  $("pageFooter").textContent = MODE==="cloud"
+    ? "CleanOps 改進版（正式模式）— 數據儲存在 Supabase 雲端，按角色權限存取。"
+    : "CleanOps 改進版（示範模式）— 虛構示範資料，只存此瀏覽器 localStorage，不會傳送到伺服器。";
+  /* 角色切換器（只限示範模式） */
   const sel = $("roleSelect");
   sel.innerHTML = Object.keys(ROLES).map(r=>{
     const p = state.people.find(x=>x.role===r);
     return '<option value="'+r+'"'+(r===state.currentRole?" selected":"")+'>'+ROLES[r].label+"（"+(p?p.name:"")+"）</option>";
   }).join("");
   $("identityLine").innerHTML = "目前身份：<strong>"+esc(m.name)+"</strong> · "+ROLES[m.role].label+
-    " · "+esc(site(m.siteId).name)+" · "+fmtDate(todayStr())+"（星期"+WEEKDAYS[new Date().getDay()]+"）";
+    " · "+esc(m.siteId?site(m.siteId).name:"未指派站點")+" · "+fmtDate(todayStr())+"（星期"+WEEKDAYS[new Date().getDay()]+"）";
   const unread = myNotifications().filter(n=>!n.read).length;
   const bc = $("bellCount");
   bc.style.display = unread ? "inline-flex" : "none"; bc.textContent = unread;
   /* 底部導航：只顯示有權限的入口 */
+  $("bottomNav").style.display = "flex";
+  $("bellBtn").style.display = "flex";
   $("bottomNav").innerHTML = visiblePages().map(p=>{
     const badge = (p==="notifications" && unread) ? "（"+unread+"）" : "";
     return '<button class="'+(p===currentPage?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+PAGES[p].label+'">'+
@@ -551,7 +589,9 @@ function viewOverview(){
   const attToday = state.attendance.filter(a=>a.date===todayStr() && peopleScope.some(p=>p.id===a.personId));
   const onDuty = attToday.filter(a=>a.clockIn && !a.clockOut).length;
   const scopeLabel = scope==="company" ? "全公司" : scope==="site" ? esc(site(m.siteId).name)+"團隊" : "我今日";
-  let h = "<h1>"+esc(m.name)+"，你好 👋</h1>"+
+  let h = (MODE==="cloud" && !m.siteId && scope!=="company"
+      ? '<div class="alert warn">⚠️ 你帳戶待管理層啟用：未指派站點。請通知管理層喺後台指派你嘅角色同站點，之後重新整理就可以睇到站點工單同打卡。</div>' : "")+
+    "<h1>"+esc(m.name)+"，你好 👋</h1>"+
     '<p class="muted">'+scopeLabel+"工作概覽 · "+fmtDate(todayStr())+"</p>"+
     '<div class="grid kpi">'+
     kpiCard(tasks.length, scope==="self"?"我今日工單":"今日工單", "已完成 "+done+" 張")+
@@ -645,7 +685,7 @@ function modalHead(title){
 }
 function addTimeline(t,text){ t.timeline.push({at:todayStr()+" "+nowTime(), by:me().name, text}); }
 
-function openTask(id){
+async function openTask(id){
   const t = state.tasks.find(x=>x.id===id);
   if(!t){ toast("找不到此工單","error"); return; }
   const a = t.assigneeId ? person(t.assigneeId) : null;
@@ -668,10 +708,17 @@ function openTask(id){
   }
   if(!["completed","cancelled"].includes(t.status) && isManagerRole())
     actions += '<button class="btn secondary" onclick="openReason(\''+t.id+'\',\'cancel\')">🚫 取消工單</button>';
-  const photos = (t.beforePhoto||t.afterPhoto) ?
+  let beforeSrc = t.beforePhoto, afterSrc = t.afterPhoto;
+  if(MODE==="cloud" && (t.beforePhotoPath || t.afterPhotoPath)){
+    const urls = await Promise.all([signedPhotoUrl(t.beforePhotoPath), signedPhotoUrl(t.afterPhotoPath)]);
+    beforeSrc = urls[0]; afterSrc = urls[1];
+    if((t.beforePhotoPath && !beforeSrc) || (t.afterPhotoPath && !afterSrc))
+      toast("有相片載入失敗，可能係權限或網絡問題。","error");
+  }
+  const photos = (beforeSrc||afterSrc) ?
     '<h3>回報相片</h3><div class="photo-preview">'+
-    (t.beforePhoto?'<figure><img src="'+t.beforePhoto+'" alt="施工前相片"><figcaption>施工前</figcaption></figure>':"")+
-    (t.afterPhoto?'<figure><img src="'+t.afterPhoto+'" alt="施工後相片"><figcaption>施工後</figcaption></figure>':"")+
+    (beforeSrc?'<figure><img src="'+beforeSrc+'" alt="施工前相片"><figcaption>施工前</figcaption></figure>':"")+
+    (afterSrc?'<figure><img src="'+afterSrc+'" alt="施工後相片"><figcaption>施工後</figcaption></figure>':"")+
     "</div>" : "";
   openModal(modalHead(t.title)+
     '<div class="task-head"><span class="tag">'+esc(t.type)+'</span><span class="badge pri-'+t.priority+'">'+
@@ -689,8 +736,15 @@ function openTask(id){
     t.timeline.map(x=>"<li><strong>"+esc(x.text)+'</strong><br><span class="small">'+esc(x.at)+" · "+esc(x.by)+"</span></li>").join("")+
     "</ul>");
 }
-function taskTransition(id,to){
+async function taskTransition(id,to){
   const t = state.tasks.find(x=>x.id===id); if(!t) return;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("work_orders").update({status:to}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud();
+    toast(to==="accepted" ? "已接單，祝工作順利！" : "已開始工作");
+    return;
+  }
   t.status = to;
   addTimeline(t, to==="accepted" ? "已接單" : "開始工作");
   notifyManagers(t.siteId,"工單狀態更新","「"+t.title+"」"+(to==="accepted"?"已被接單":"已開始工作")+"。","workbench",t.id);
@@ -699,9 +753,16 @@ function taskTransition(id,to){
 }
 /* 完成回報：描述必填、施工前/後相片、異常事項 */
 let reportPhotos = {before:"", after:""};
-function openReport(id){
+let reportBlobs = {before:null, after:null};
+async function openReport(id){
   const t = state.tasks.find(x=>x.id===id); if(!t) return;
   reportPhotos = {before:t.beforePhoto||"", after:t.afterPhoto||""};
+  reportBlobs = {before:null, after:null};
+  if(MODE==="cloud" && (t.beforePhotoPath || t.afterPhotoPath)){
+    const urls = await Promise.all([signedPhotoUrl(t.beforePhotoPath), signedPhotoUrl(t.afterPhotoPath)]);
+    if(urls[0]) reportPhotos.before = urls[0];
+    if(urls[1]) reportPhotos.after = urls[1];
+  }
   openModal(modalHead("完成回報 — "+t.title)+
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">完成描述 <span class="req">*</span>'+
@@ -726,6 +787,7 @@ function pickPhoto(input,which){
       c.width = Math.round(img.width*scale); c.height = Math.round(img.height*scale);
       c.getContext("2d").drawImage(img,0,0,c.width,c.height);
       reportPhotos[which] = c.toDataURL("image/jpeg",0.72);
+      if(c.toBlob) c.toBlob(b=>{ reportBlobs[which] = b; }, "image/jpeg", 0.72);
       const box = $(which==="before"?"prevBefore":"prevAfter");
       if(box) box.innerHTML = '<figure><img src="'+reportPhotos[which]+'" alt="相片預覽"><figcaption>'+
         (which==="before"?"施工前":"施工後")+"</figcaption></figure>";
@@ -738,10 +800,31 @@ function formError(msg){
   const e = $("formError"); if(e){ e.textContent = msg; e.classList.add("show"); }
   toast(msg,"error");
 }
-function submitReport(id){
+async function submitReport(id){
   const t = state.tasks.find(x=>x.id===id); if(!t) return;
   const desc = $("rDesc").value.trim();
   if(!desc){ formError("請填寫完成描述（必填）。"); return; }
+  if(MODE==="cloud"){
+    try{
+      toast("上傳相片同回報中…");
+      let beforePath = t.beforePhotoPath || null, afterPath = t.afterPhotoPath || null;
+      const toBlob = async (blob, dataUrl) => blob || (dataUrl && dataUrl.startsWith("data:")
+        ? await (await fetch(dataUrl)).blob() : null);
+      const bb = await toBlob(reportBlobs.before, reportPhotos.before);
+      const ab = await toBlob(reportBlobs.after, reportPhotos.after);
+      if(bb) beforePath = await uploadPhotoBlob(id,"before",bb);
+      if(ab) afterPath = await uploadPhotoBlob(id,"after",ab);
+      const {error} = await sb.from("work_orders").update({
+        status:"pending_review", report_desc:desc,
+        abnormal_note:$("rAbnormal").value.trim(),
+        before_photo_path:beforePath, after_photo_path:afterPath, review_note:""
+      }).eq("id",id);
+      if(error) throw error;
+      closeModal(); await refreshCloud();
+      toast("回報已提交到雲端，主管會收到通知審核。");
+    }catch(e){ cloudFail(e); }
+    return;
+  }
   t.reportDesc = desc;
   t.abnormalNote = $("rAbnormal").value.trim();
   t.beforePhoto = reportPhotos.before; t.afterPhoto = reportPhotos.after;
@@ -751,8 +834,18 @@ function submitReport(id){
   save(); closeModal(); render();
   toast("回報已提交，主管會收到通知審核。");
 }
-function reviewTask(id,approve){
+async function reviewTask(id,approve){
   const t = state.tasks.find(x=>x.id===id); if(!t) return;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("work_orders").update({
+      status:"completed", review_note:"", reviewed_by:me().id,
+      reviewed_at:new Date().toISOString(), completed_at:new Date().toISOString()
+    }).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud();
+    toast("已批准完成，員工會收到通知。");
+    return;
+  }
   t.status = "completed"; t.reviewNote = "";
   addTimeline(t,"審核批准，工單完成");
   notify(t.assigneeId,"工單已批准完成","「"+t.title+"」已通過審核，辛苦晒！","tasks",t.id);
@@ -775,10 +868,21 @@ function openReason(id,kind){
     '" onclick="submitReason(\''+t.id+"','"+kind+'\')">'+conf.btn+"</button>"+
     '<button class="btn secondary" onclick="openTask(\''+t.id+'\')">返回</button></div>');
 }
-function submitReason(id,kind){
+async function submitReason(id,kind){
   const t = state.tasks.find(x=>x.id===id); if(!t) return;
   const text = $("reasonText").value.trim();
   if(!text){ formError("請填寫原因／意見（必填）。"); return; }
+  if(MODE==="cloud"){
+    const patch = kind==="abnormal" ? {status:"abnormal", abnormal_note:text}
+      : kind==="cancel" ? {status:"cancelled", review_note:text}
+      : {status:"in_progress", review_note:text, reviewed_by:me().id, reviewed_at:new Date().toISOString()};
+    const {error} = await sb.from("work_orders").update(patch).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud();
+    toast(kind==="abnormal" ? "異常已回報，主管會收到通知。"
+      : kind==="cancel" ? "工單已取消。" : "已退回，員工會收到通知及意見。");
+    return;
+  }
   if(kind==="abnormal"){
     t.status = "abnormal"; t.abnormalNote = text;
     addTimeline(t,"回報異常："+text);
@@ -811,7 +915,9 @@ function viewAttendance(){
     '<div class="card"><div class="task-head"><strong>'+esc(m.name)+"</strong>"+status+"</div>"+
     '<div class="meta"><span>📍 站點：'+esc(site(m.siteId).name)+'</span>'+
     "<span>🕘 上班："+(a?a.clockIn:"—")+"</span><span>🕘 下班："+(a&&a.clockOut?a.clockOut:"—")+"</span></div>"+
-    '<div class="alert info">📡 定位狀態（模擬）：已在電子圍欄範圍內 · 定位準確度約 ±12 米。系統只記錄站點及是否在範圍內，不顯示原始座標。</div>'+
+    (MODE==="cloud"
+      ? '<div class="alert info">📡 打卡時會用裝置定位核對電子圍欄（站點未設定座標時會標示「定位未確認」）。系統只記錄站點、是否在範圍內同準確度，不顯示原始座標。</div>'
+      : '<div class="alert info">📡 定位狀態（模擬）：已在電子圍欄範圍內 · 定位準確度約 ±12 米。系統只記錄站點及是否在範圍內，不顯示原始座標。</div>')+
     '<div class="btn-row">'+
     '<button class="btn" onclick="clockIn()"'+(a?" disabled":"")+">🟢 上班打卡</button>"+
     '<button class="btn secondary" onclick="clockOut()"'+(!a||a.clockOut?" disabled":"")+">🔴 下班打卡</button>"+
@@ -822,22 +928,69 @@ function viewAttendance(){
   h += mine.length ? '<div class="table-wrap"><table><thead><tr><th>日期</th><th>站點</th><th>上班</th><th>下班</th><th>狀態</th></tr></thead><tbody>'+
     mine.map(x=>"<tr><td>"+x.date+"</td><td>"+esc(site(x.siteId).name)+"</td><td>"+x.clockIn+"</td><td>"+
       (x.clockOut||"進行中")+"</td><td>"+(x.late?'<span class="badge pri-high">遲到</span> ':'')+
-      (x.inFence?'<span class="badge st-completed">圍欄內</span>':'<span class="badge st-abnormal">圍欄外</span>')+
+      (x.inFence===true?'<span class="badge st-completed">圍欄內</span>'
+        : x.inFence===false?'<span class="badge st-abnormal">圍欄外</span>'
+        : '<span class="badge st-pending_accept">定位未確認</span>')+
       "</td></tr>").join("")+"</tbody></table></div>"
     : emptyState("🕘","暫時沒有出勤紀錄。打卡後紀錄會顯示在這裡。");
   return h;
 }
-function clockIn(){
+function geoDistanceM(lat1,lon1,lat2,lon2){
+  const R=6371000, rad=d=>d*Math.PI/180;
+  const a=Math.sin(rad(lat2-lat1)/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(rad(lon2-lon1)/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function getPosition(){
+  return new Promise(resolve=>{
+    if(!navigator.geolocation){ resolve(null); return; }
+    navigator.geolocation.getCurrentPosition(
+      pos=>resolve(pos), ()=>resolve(null), {timeout:6000, maximumAge:60000});
+  });
+}
+async function clockIn(){
   if(myAttendanceToday()){ toast("今日已經打過上班卡","error"); return; }
+  if(MODE==="cloud"){
+    const m = me();
+    if(!m.siteId){ toast("你未指派站點，唔可以打卡。請通知管理層指派站點。","error"); return; }
+    toast("定位同打卡中…");
+    const pos = await getPosition();
+    const st = site(m.siteId);
+    let inFence = null, accuracy = null;
+    if(pos){
+      accuracy = Math.round(pos.coords.accuracy||0) || null;
+      if(st.latitude!=null && st.longitude!=null)
+        inFence = geoDistanceM(pos.coords.latitude,pos.coords.longitude,st.latitude,st.longitude) <= (st.fenceRadius||200);
+    }
+    const sched = state.schedules.find(x=>x.personId===m.id && x.date===todayStr());
+    const lateAfter = sched ? sched.start : "08:15";
+    const now = new Date();
+    const {error} = await sb.from("attendance").insert({
+      profile_id:m.id, site_id:m.siteId, work_date:todayStr(),
+      clock_in_at:now.toISOString(), is_late:nowTime()>lateAfter,
+      in_fence:inFence, accuracy_m:accuracy, source:"app"});
+    if(error){ cloudFail(error); return; }
+    await refreshCloud();
+    toast("上班打卡成功（"+nowTime()+"）"+
+      (inFence===true?"，已在電子圍欄範圍內":inFence===false?"，⚠️ 定位顯示喺圍欄範圍外":"，定位未確認"));
+    return;
+  }
   const t = nowTime();
   state.attendance.push({id:"A"+Date.now(), personId:me().id, date:todayStr(), siteId:me().siteId,
     clockIn:t, clockOut:"", late:t>"08:15", inFence:true, accuracy:12});
   save(); render();
   toast("上班打卡成功（"+t+"）"+(t>"08:15"?"，已標示遲到":""));
 }
-function clockOut(){
+async function clockOut(){
   const a = myAttendanceToday();
   if(!a || a.clockOut){ toast("未有進行中的上班紀錄","error"); return; }
+  if(MODE==="cloud"){
+    const {error} = await sb.from("attendance")
+      .update({clock_out_at:new Date().toISOString()}).eq("id",a.id);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud();
+    toast("下班打卡成功，辛苦晒！");
+    return;
+  }
   a.clockOut = nowTime(); save(); render();
   toast("下班打卡成功（"+a.clockOut+"），辛苦晒！");
 }
@@ -850,9 +1003,18 @@ function openMakeup(){
     '<div class="btn-row"><button class="btn" onclick="submitMakeup()">提交申請</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
-function submitMakeup(){
+async function submitMakeup(){
   const date = $("mkDate").value, time = $("mkTime").value, reason = $("mkReason").value.trim();
   if(!date || !time || !reason){ formError("請填妥日期、時間及原因。"); return; }
+  if(MODE==="cloud"){
+    const {error} = await sb.from("queue_items").insert({
+      kind:"makeup", title:"補卡申請 — "+date+" "+time, detail:reason,
+      site_id:me().siteId, requested_by:me().id});
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud();
+    toast("補卡申請已提交，主管審批後會通知你。");
+    return;
+  }
   state.counters.req++;
   state.requests.push({id:"R"+state.counters.req, kind:"makeup",
     title:"補卡申請 — "+date+" "+time, detail:reason, siteId:me().siteId,
@@ -872,7 +1034,7 @@ function queueItems(){
   tasks.filter(t=>t.status==="abnormal").forEach(t=>items.push({kind:"abnormal",label:"異常",task:t}));
   const reqScope = r => myScope()==="company" || r.siteId===me().siteId;
   state.requests.filter(r=>r.status==="pending" && reqScope(r)).forEach(r=>{
-    const map = {material:["material","物料申領"], repair:["repair","設備報修"], makeup:["makeup","補卡申請"]};
+    const map = {material:["material","物料申領"], repair:["repair","設備報修"], makeup:["makeup","補卡申請"], other:["other","其他申請"]};
     items.push({kind:map[r.kind][0], label:map[r.kind][1], req:r});
   });
   return items;
@@ -905,8 +1067,34 @@ function viewWorkbench(){
   }).join("")+"</div>";
   return h;
 }
-function decideRequest(id,approve){
+async function decideRequest(id,approve){
   const r = state.requests.find(x=>x.id===id); if(!r) return;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("queue_items").update({
+      status: approve?"approved":"rejected", decided_by:me().id,
+      decided_at:new Date().toISOString()}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    if(approve && r.kind==="makeup"){
+      const m = /(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/.exec(r.title);
+      if(m && !state.attendance.some(a=>a.personId===r.byId && a.date===m[1])){
+        const ins = await sb.from("attendance").insert({
+          profile_id:r.byId, site_id:r.siteId, work_date:m[1],
+          clock_in_at:new Date(m[1]+"T"+m[2]+":00").toISOString(),
+          is_late:m[2]>"08:15", in_fence:null, accuracy_m:null, source:"makeup"});
+        if(ins.error) toast("申請已批准，但補回出勤紀錄失敗："+sbErrorMsg(ins.error),"error");
+      }
+    }
+    if(approve && r.kind==="material" && r.resourceId){
+      const mat = state.materials.find(x=>x.id===r.resourceId);
+      if(mat){
+        const up = await sb.from("resources").update({stock:mat.stock+10}).eq("id",mat.id);
+        if(up.error) toast("申請已批准，但存量更新失敗："+sbErrorMsg(up.error),"error");
+      }
+    }
+    await refreshCloud();
+    toast(approve ? "已批准。" : "已駁回。");
+    return;
+  }
   r.status = approve ? "approved" : "rejected";
   if(approve && r.kind==="makeup"){
     /* 批准補卡：補回出勤紀錄（不重複） */
@@ -928,6 +1116,11 @@ function decideRequest(id,approve){
 function openAssign(taskId){
   const t = taskId ? state.tasks.find(x=>x.id===taskId) : null;
   const staff = state.people.filter(p=>["cleaner","worker","technician"].includes(p.role));
+  if(MODE==="cloud" && !staff.length){
+    openModal(modalHead("派工")+'<div class="alert warn">暫時冇可派工嘅前線員工帳戶。請員工先註冊，管理層指派角色同站點後再派工。</div>'+
+      '<div class="btn-row"><button class="btn secondary" onclick="closeModal()">關閉</button></div>');
+    return;
+  }
   openModal(modalHead(t ? "分派工單" : "派工")+
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">工作名稱 <span class="req">*</span><input type="text" id="asTitle" value="'+(t?esc(t.title):"")+'" placeholder="例如：大堂地面清潔"></label>'+
@@ -945,9 +1138,23 @@ function openAssign(taskId){
     '<div class="btn-row"><button class="btn" onclick="submitAssign('+(t?"'"+t.id+"'":"null")+')">📤 '+(t?"確認分派":"派工並通知員工")+"</button>"+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
-function submitAssign(taskId){
+async function submitAssign(taskId){
   const title = $("asTitle").value.trim(), date = $("asDate").value, time = $("asTime").value;
   if(!title || !date || !time){ formError("請填妥工作名稱、日期及時間。"); return; }
+  if(MODE==="cloud"){
+    const payload = {title, type:$("asType").value, site_id:$("asSite").value,
+      assignee_id:$("asPerson").value, work_date:date, start_time:time,
+      priority:$("asPri").value, description:$("asDesc").value.trim(),
+      status:"pending_accept"};
+    const q = taskId
+      ? sb.from("work_orders").update(payload).eq("id",taskId)
+      : sb.from("work_orders").insert(Object.assign({created_by:me().id}, payload));
+    const {error} = await q;
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud();
+    toast("已派工，對方會收到通知。");
+    return;
+  }
   const assigneeId = $("asPerson").value;
   let t;
   if(taskId){
@@ -1004,7 +1211,7 @@ function openScheduleForm(){
     '<div class="btn-row"><button class="btn" onclick="submitSchedule()">儲存排程</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
-function submitSchedule(){
+async function submitSchedule(){
   const personId = $("scPerson").value, date = $("scDate").value,
         start = $("scStart").value, end = $("scEnd").value, title = $("scTitle").value.trim();
   if(!date || !start || !end || !title){ formError("請填妥日期、時間及班次名稱。"); return; }
@@ -1014,6 +1221,15 @@ function submitSchedule(){
   if(conflict){
     formError("時間衝突："+person(personId).name+" 當日 "+conflict.start+"–"+conflict.end+
       " 已有排程「"+conflict.title+"」，請調整時間。");
+    return;
+  }
+  if(MODE==="cloud"){
+    const {error} = await sb.from("schedules").insert({
+      profile_id:personId, site_id:$("scSite").value, work_date:date,
+      start_time:start, end_time:end, title, created_by:me().id});
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud();
+    toast("排程已儲存到雲端。");
     return;
   }
   state.counters.sched++;
@@ -1035,7 +1251,7 @@ function viewResources(){
       list = list.filter(p=>(p.name+ROLES[p.role].label+site(p.siteId).name+p.code).toLowerCase().includes(q)); }
     h += '<div class="toolbar"><input type="search" placeholder="🔍 搜尋姓名、角色、站點、編號…" value="'+esc(ui.resQ)+
       '" oninput="ui.resQ=this.value;renderKeepFocus(this)" aria-label="搜尋人員">'+
-      (isManagerRole()?'<button class="btn" onclick="openAddPerson()">➕ 新增人員</button>':"")+"</div>";
+      (isManagerRole()?'<button class="btn" onclick="openAddPerson()">'+(MODE==="cloud"?"👥 管理人員角色":"➕ 新增人員")+"</button>":"")+"</div>";
     h += list.length ? '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>站點</th><th>編號</th><th>今日狀態</th></tr></thead><tbody>'+
       list.map(p=>{
         const a = state.attendance.find(x=>x.personId===p.id && x.date===todayStr());
@@ -1093,6 +1309,27 @@ function viewResources(){
   return h;
 }
 function openAddPerson(){
+  if(MODE==="cloud"){
+    const company = ["director","management"].includes(state.currentRole);
+    openModal(modalHead("管理人員角色")+
+      '<div class="alert info">正式模式唔可以直接建立帳戶：請員工喺登入頁自行註冊，'+
+      (company?"然後喺下面指派佢哋嘅角色同站點。":"之後由管理層指派角色同站點（你目前角色唔可以更改）。")+"</div>"+
+      '<div class="form-error" id="formError"></div>'+
+      state.people.map(p=>
+        '<div class="card" style="margin:.5rem 0"><strong>'+esc(p.name)+"</strong>"+
+        '<span class="small"> '+(p.email?esc(p.email):"")+"</span>"+
+        '<label class="field">角色<select id="role-'+p.id+'"'+(company?"":" disabled")+">"+
+          Object.keys(ROLES).map(r=>'<option value="'+r+'"'+(p.role===r?" selected":"")+">"+ROLES[r].label+"</option>").join("")+
+        "</select></label>"+
+        '<label class="field">站點<select id="site-'+p.id+'"'+(company?"":" disabled")+">"+
+          '<option value="">未指派</option>'+
+          state.sites.map(x=>'<option value="'+x.id+'"'+(p.siteId===x.id?" selected":"")+">"+esc(x.name)+"</option>").join("")+
+        "</select></label>"+
+        (company?'<div class="btn-row"><button class="btn small-btn" onclick="saveProfileAssign(\''+p.id+'\')">儲存指派</button></div>':"")+
+        "</div>").join("")+
+      '<div class="btn-row"><button class="btn secondary" onclick="closeModal()">關閉</button></div>');
+    return;
+  }
   openModal(modalHead("新增人員")+
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">姓名 <span class="req">*</span><input type="text" id="npName" placeholder="例如：陳小明"></label>'+
@@ -1102,6 +1339,13 @@ function openAddPerson(){
       '<option value="'+s.id+'">'+esc(s.name)+"</option>").join("")+"</select></label>"+
     '<div class="btn-row"><button class="btn" onclick="submitAddPerson()">新增</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveProfileAssign(id){
+  const role = $("role-"+id).value, siteId = $("site-"+id).value || null;
+  const {error} = await sb.from("profiles").update({role, site_id:siteId}).eq("id",id);
+  if(error){ cloudFail(error); return; }
+  closeModal(); await refreshCloud();
+  toast("已更新人員角色同站點指派。");
 }
 function submitAddPerson(){
   const name = $("npName").value.trim();
@@ -1113,8 +1357,18 @@ function submitAddPerson(){
   save(); closeModal(); render();
   toast("已新增人員："+name);
 }
-function requestMaterial(id){
+async function requestMaterial(id){
   const x = state.materials.find(m=>m.id===id); if(!x) return;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("queue_items").insert({
+      kind:"material", title:"申領"+x.name+" 10 "+x.unit,
+      detail:site(x.siteId).name+"現存 "+x.stock+" "+x.unit+"，安全線 "+x.safety+" "+x.unit,
+      site_id:x.siteId, requested_by:me().id, resource_id:x.id});
+    if(error){ cloudFail(error); return; }
+    await refreshCloud();
+    toast("申領已提交，主管審批後會通知你。");
+    return;
+  }
   state.counters.req++;
   state.requests.push({id:"R"+state.counters.req, kind:"material",
     title:"申領"+x.name+" 10 "+x.unit, detail:site(x.siteId).name+"現存 "+x.stock+" "+x.unit+"，安全線 "+x.safety+" "+x.unit,
@@ -1123,8 +1377,22 @@ function requestMaterial(id){
   save(); render();
   toast("申領已提交，主管審批後會通知你。");
 }
-function requestRepair(id){
+async function requestRepair(id){
   const x = state.equipment.find(e=>e.id===id); if(!x) return;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("queue_items").insert({
+      kind:"repair", title:"報修："+x.name+"（"+x.code+"）",
+      detail:site(x.siteId).name+"設備狀態："+x.status,
+      site_id:x.siteId, requested_by:me().id, resource_id:x.id});
+    if(error){ cloudFail(error); return; }
+    if(isManagerRole()){
+      const up = await sb.from("resources").update({status:"待維修"}).eq("id",x.id);
+      if(up.error) console.error(up.error);
+    }
+    await refreshCloud();
+    toast("報修已提交，主管會收到通知跟進。");
+    return;
+  }
   state.counters.req++;
   state.requests.push({id:"R"+state.counters.req, kind:"repair",
     title:"報修："+x.name+"（"+x.code+"）", detail:site(x.siteId).name+"設備狀態："+x.status,
@@ -1150,7 +1418,7 @@ function viewKnowledge(){
   h += list.length ? '<div class="grid cards">'+list.map(a=>{
     const read = a.readBy.includes(me().id);
     return '<article class="card task-card" onclick="openArticle(\''+a.id+'\')" tabindex="0" role="button">'+
-      '<div class="task-head"><span class="tag">'+esc(a.cat)+'</span><span class="small">'+a.id+"</span>"+
+      '<div class="task-head"><span class="tag">'+esc(a.cat)+'</span><span class="small">'+esc(a.code||a.id)+"</span>"+
       (read?'<span class="badge st-completed">✓ 已讀</span>':'<span class="badge st-pending_accept">未讀</span>')+"</div>"+
       '<div class="task-title">'+esc(a.title)+"</div>"+
       '<div class="meta"><span>📍 適用：'+esc(a.site)+"</span><span>更新："+a.updated+"</span></div></article>";
@@ -1163,7 +1431,7 @@ function openArticle(id){
   const a = state.kb.find(x=>x.id===id); if(!a) return;
   const read = a.readBy.includes(me().id);
   openModal(modalHead(a.title)+
-    '<div class="task-head"><span class="tag">'+esc(a.cat)+'</span><span class="small">'+a.id+
+    '<div class="task-head"><span class="tag">'+esc(a.cat)+'</span><span class="small">'+esc(a.code||a.id)+
     " · 適用："+esc(a.site)+" · 更新："+a.updated+"</span></div>"+
     "<ol>"+a.steps.map(s=>"<li>"+esc(s)+"</li>").join("")+"</ol>"+
     '<div class="btn-row">'+(read
@@ -1171,8 +1439,16 @@ function openArticle(id){
       : '<button class="btn" onclick="markRead(\''+a.id+'\')">✓ 我已閱讀並明白</button>')+
     '<button class="btn secondary" onclick="closeModal()">關閉</button></div>');
 }
-function markRead(id){
+async function markRead(id){
   const a = state.kb.find(x=>x.id===id); if(!a) return;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("kb_reads")
+      .upsert({profile_id:me().id, article_id:id},{onConflict:"profile_id,article_id",ignoreDuplicates:true});
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); openArticle(id);
+    toast("已記錄閱讀確認，謝謝！");
+    return;
+  }
   if(!a.readBy.includes(me().id)) a.readBy.push(me().id);
   save(); openArticle(id); render();
   toast("已記錄閱讀確認，謝謝！");
@@ -1200,7 +1476,9 @@ function viewDocuments(){
       '<div class="task-title">'+esc(d.name)+"</div>"+
       '<div class="meta"><span>版本 '+esc(d.version)+"</span><span>到期："+d.expiry+"</span>"+
       "<span>可見角色："+d.roles.map(r=>ROLES[r].label).join("、")+"</span></div>"+
-      '<div class="btn-row"><button class="btn secondary small-btn" onclick="toast(\'示範模式：文件內容未附上，正式版會開啟受權限保護的文件。\')">📄 查看文件</button></div></article>';
+      '<div class="btn-row"><button class="btn secondary small-btn" onclick="toast(\''+
+        (MODE==="cloud" ? "文件內容尚未接雲端儲存，而家只顯示文件清單同權限。" : "示範模式：文件內容未附上，正式版會開啟受權限保護的文件。")+
+        '\')">📄 查看文件</button></div></article>';
   }).join("")+"</div>"
   : emptyState("📄","沒有符合條件、或你角色可查看的文件。");
   return h;
@@ -1221,9 +1499,13 @@ function viewNotifications(){
     : emptyState("🔔","暫時沒有通知。派工、審核結果及逾期提醒會顯示在這裡。");
   return h;
 }
-function openNotification(id){
+async function openNotification(id){
   const n = state.notifications.find(x=>x.id===id); if(!n) return;
-  n.read = true; save();
+  if(MODE==="cloud" && !n.read){
+    const {error} = await sb.from("notifications").update({is_read:true}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    n.read = true;
+  }else{ n.read = true; save(); }
   if(n.taskId && state.tasks.some(t=>t.id===n.taskId)){
     currentPage = can(n.page) ? n.page : "tasks";
     if(!can(currentPage)) currentPage = "notifications";
@@ -1232,7 +1514,14 @@ function openNotification(id){
     go(can(n.page) ? n.page : "notifications");
   }
 }
-function markAllRead(){
+async function markAllRead(){
+  if(MODE==="cloud"){
+    const {error} = await sb.from("notifications").update({is_read:true})
+      .eq("recipient_id",me().id).eq("is_read",false);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); toast("全部通知已標記為已讀。");
+    return;
+  }
   myNotifications().forEach(n=>{ n.read = true; });
   save(); render(); toast("全部通知已標記為已讀。");
 }
@@ -1304,18 +1593,32 @@ function viewAdmin(){
       '<article class="card"><div class="task-title">📍 '+esc(s.name)+'</div><p class="small">'+esc(s.area)+
       " · 人員 "+state.people.filter(p=>p.siteId===s.id).length+" 人 · 今日工單 "+
       state.tasks.filter(t=>t.siteId===s.id && t.date===todayStr()).length+" 張</p></article>").join("")+"</div>"+
-    "<h2>維護</h2>"+'<div class="card"><p><strong>重置示範資料</strong></p>'+
-    '<p class="small">把所有工單、出勤、通知及權限還原為初始示範狀態。此操作與日常功能分開，並需二次確認。</p>'+
-    '<div class="btn-row"><button class="btn danger" onclick="confirmReset()">↺ 重置示範資料</button></div></div>';
+    (MODE==="cloud"
+      ? "<h2>維護</h2>"+'<div class="card"><p><strong>正式模式維護</strong></p>'+
+        '<p class="small">正式雲端數據唔設一鍵重置，避免誤刪真數據。資料庫備份同還原請喺 Supabase Dashboard 處理。</p></div>'
+      : "<h2>維護</h2>"+'<div class="card"><p><strong>重置示範資料</strong></p>'+
+        '<p class="small">把所有工單、出勤、通知及權限還原為初始示範狀態。此操作與日常功能分開，並需二次確認。</p>'+
+        '<div class="btn-row"><button class="btn danger" onclick="confirmReset()">↺ 重置示範資料</button></div></div>');
   return h;
 }
-function togglePermission(role,page,on){
+async function togglePermission(role,page,on){
+  if(MODE==="cloud"){
+    const {error} = await sb.from("permissions").update({enabled:on})
+      .eq("role",role).eq("page",page);
+    if(error){ cloudFail(error); render(); return; }
+    state.permissions[role][page] = on;
+    if(role===state.currentRole && !can(currentPage)) currentPage = "overview";
+    render();
+    toast(ROLES[role].label+"的「"+PAGES[page].label+"」權限已"+(on?"開啟":"關閉")+"，導航即時更新。");
+    return;
+  }
   state.permissions[role][page] = on; save();
   if(role===state.currentRole && !can(currentPage)) currentPage = "overview";
   render();
   toast(ROLES[role].label+"的「"+PAGES[page].label+"」權限已"+(on?"開啟":"關閉")+"，導航即時更新。");
 }
 function confirmReset(){
+  if(MODE==="cloud"){ toast("正式模式唔可以重置雲端數據。","error"); return; }
   openModal(modalHead("確認重置示範資料？")+
     '<div class="alert warn">所有你操作過的工單狀態、打卡、派工、通知及權限設定都會被清除，還原為初始示範資料。此操作不能復原。</div>'+
     '<div class="btn-row"><button class="btn danger" onclick="doReset()">確認重置</button>'+
@@ -1328,8 +1631,321 @@ function doReset(){
   toast("示範資料已重置。");
 }
 
+
+/* ============================================================
+   Supabase 正式模式：登入、雲端載入、即時通知
+   ============================================================ */
+function sbErrorMsg(e){
+  const m = (e && (e.message || e.error_description || e.msg)) || String(e || "未知錯誤");
+  if(/PGRST205|Could not find the table|relation .* does not exist/i.test(m) || (e && e.code==="PGRST205"))
+    return "雲端資料表尚未建立：請先喺 Supabase SQL Editor 運行 supabase/schema.sql，再重新整理。";
+  if(/Invalid login credentials/i.test(m)) return "電郵或密碼不正確，請再試一次。";
+  if(/Email not confirmed/i.test(m)) return "電郵尚未確認：請先㩒確認電郵入面嘅連結，或者聯絡管理層。";
+  if(/User already registered/i.test(m)) return "呢個電郵已經註冊咗，請直接登入。";
+  if(/Password should be at least/i.test(m)) return "密碼太短，請用至少 6 個字元。";
+  if(/排程衝突/.test(m)) return m;
+  if(/前線員工不可|不允許的工單狀態|只有管理層/.test(m)) return m;
+  if(/row-level security|permission denied|42501/i.test(m) || (e && e.code==="42501"))
+    return "權限不足：你目前角色唔可以做呢個操作。如認為應該有權，請聯絡管理層檢查角色/站點指派。";
+  if(/duplicate key|unique/i.test(m)) return "紀錄已經存在，唔可以重複提交。";
+  if(/Failed to fetch|NetworkError|network/i.test(m)) return "網絡連線失敗，請檢查網絡後再試。操作未有儲存。";
+  if(/JWT|session|refresh token/i.test(m)) return "登入已過期，請重新登入。";
+  return "操作失敗：" + m;
+}
+function cloudFail(e){
+  console.error(e);
+  toast(sbErrorMsg(e), "error");
+  const fe = $("formError");
+  if(fe){ fe.textContent = sbErrorMsg(e); fe.classList.add("show"); }
+}
+function headerAction(){
+  if(MODE==="cloud") logoutCloud();
+  else showAuth("login");
+}
+function enterDemo(){
+  MODE = "demo"; cloudUser = null; cloudProfile = null;
+  state = load(); currentPage = "overview"; render();
+  toast("已進入示範模式：虛構資料，只存呢部裝置，唔會影響正式數據。");
+}
+let authTab = "login";
+function showAuth(tab, msg){
+  MODE = "auth"; authTab = tab || "login";
+  $("modeBadge").textContent = "正式模式登入";
+  $("modeBadge").className = "cloud-badge";
+  $("roleSwitchWrap").style.display = "none";
+  $("headerAction").style.display = "none";
+  $("identityLine").innerHTML = "";
+  $("bottomNav").style.display = "none";
+  $("bellCount").style.display = "none";
+  $("bellBtn").style.display = "none";
+  const cdnOk = !!(window.supabase && window.supabase.createClient);
+  const tabs = [["login","登入"],["register","註冊"],["forgot","忘記密碼"]].map(t=>
+    '<button class="btn '+(authTab===t[0]?"":"secondary")+'" onclick="showAuth(\''+t[0]+'\')">'+t[1]+"</button>").join("");
+  let form = "";
+  if(authTab==="login"){
+    form = '<label class="field">電郵 <span class="req">*</span><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></label>'+
+      '<label class="field">密碼 <span class="req">*</span><input type="password" id="authPassword" autocomplete="current-password"></label>'+
+      '<div class="btn-row"><button class="btn" id="authBtn" onclick="authLogin()">登入正式系統</button></div>';
+  }else if(authTab==="register"){
+    form = '<label class="field">姓名 <span class="req">*</span><input type="text" id="authName" autocomplete="name" placeholder="例如：陳小明"></label>'+
+      '<label class="field">電郵 <span class="req">*</span><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></label>'+
+      '<label class="field">密碼（至少 6 個字元）<span class="req">*</span><input type="password" id="authPassword" autocomplete="new-password"></label>'+
+      '<p class="small">新帳戶預設係清潔員，未指派站點；註冊後請通知管理層指派角色同站點。</p>'+
+      '<div class="btn-row"><button class="btn" id="authBtn" onclick="authRegister()">註冊帳戶</button></div>';
+  }else{
+    form = '<label class="field">電郵 <span class="req">*</span><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></label>'+
+      '<p class="small">我哋會寄重設密碼連結去你電郵。</p>'+
+      '<div class="btn-row"><button class="btn" id="authBtn" onclick="authForgot()">寄出重設連結</button></div>';
+  }
+  $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card">'+
+    '<div class="auth-logo">Clean<span>Ops</span> 改進版</div>'+
+    '<p style="text-align:center" class="muted">清潔及外圍隊工作管理系統（正式模式）</p>'+
+    (msg?'<div class="alert info">'+esc(msg)+"</div>":"")+
+    (cdnOk?"":'<div class="alert warn">登入元件載入失敗（網絡或 CDN 問題），正式登入暫時用唔到；你可以先用下面示範模式，或者重新整理再試。</div>')+
+    '<div class="form-error" id="formError"></div>'+
+    '<div class="auth-tabs">'+tabs+"</div>"+form+
+    '<div class="demo-entry"><strong>🧪 示範模式（唔使登入）</strong>'+
+    '<p class="small">虛構示範資料，可切換 7 個角色試流程；同正式雲端數據完全分隔，唔會互通。</p>'+
+    '<button class="btn warn" onclick="enterDemo()">進入示範模式</button></div>'+
+    "</div></div>";
+  window.scrollTo({top:0});
+}
+function authBusy(on){
+  const b = $("authBtn"); if(!b) return;
+  if(on){ b.dataset.label = b.textContent; b.disabled = true; b.textContent = "處理中…"; }
+  else { b.disabled = false; if(b.dataset.label) b.textContent = b.dataset.label; }
+}
+async function authLogin(){
+  const email = $("authEmail").value.trim(), password = $("authPassword").value;
+  if(!email || !password){ formError("請填寫電郵同密碼。"); return; }
+  if(!sb){ formError("登入元件未載入，請重新整理再試。"); return; }
+  authBusy(true);
+  const {data, error} = await sb.auth.signInWithPassword({email, password});
+  authBusy(false);
+  if(error){ cloudFail(error); return; }
+  enterCloud(data.user);
+}
+async function authRegister(){
+  const name = $("authName").value.trim(), email = $("authEmail").value.trim(), password = $("authPassword").value;
+  if(!name || !email || password.length < 6){ formError("請填寫姓名、電郵，密碼至少 6 個字元。"); return; }
+  if(!sb){ formError("登入元件未載入，請重新整理再試。"); return; }
+  authBusy(true);
+  const {data, error} = await sb.auth.signUp({email, password,
+    options:{data:{name}, emailRedirectTo: location.origin + location.pathname}});
+  authBusy(false);
+  if(error){ cloudFail(error); return; }
+  if(data.session && data.user){ enterCloud(data.user); }
+  else showAuth("login","註冊成功！如果系統要求電郵確認，請先㩒確認電郵連結，然後登入；登入後記得通知管理層指派角色同站點。");
+}
+async function authForgot(){
+  const email = $("authEmail").value.trim();
+  if(!email){ formError("請填寫電郵。"); return; }
+  if(!sb){ formError("登入元件未載入，請重新整理再試。"); return; }
+  authBusy(true);
+  const {error} = await sb.auth.resetPasswordForEmail(email,
+    {redirectTo: location.origin + location.pathname});
+  authBusy(false);
+  if(error){ cloudFail(error); return; }
+  showAuth("login","重設密碼連結已寄出，請檢查電郵（包括垃圾郵件匣）。");
+}
+async function logoutCloud(){
+  unsubscribeRealtime();
+  try{ if(sb) await sb.auth.signOut(); }catch(e){ console.error(e); }
+  cloudUser = null; cloudProfile = null;
+  showAuth("login","已登出。");
+}
+/* ---------- 雲端數據載入：組裝成現有 state 形狀，畫面層唔使大改 ---------- */
+function fmtClock(ts){
+  if(!ts) return "";
+  const d = new Date(ts);
+  return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+}
+function fmtStamp(ts){
+  if(!ts) return "";
+  const d = new Date(ts);
+  return dstr(d)+" "+fmtClock(ts);
+}
+async function loadCloudData(){
+  const prof = await sb.from("profiles").select("*").eq("id", cloudUser.id).maybeSingle();
+  if(prof.error) throw prof.error;
+  if(!prof.data) throw new Error("找不到你嘅員工檔案（profile）。可能註冊剛完成、系統未同步，請稍後重新整理；如持續出現，請聯絡管理層。");
+  cloudProfile = {id:prof.data.id, name:prof.data.name||cloudUser.email, role:prof.data.role,
+    siteId:prof.data.site_id||null, phone:prof.data.phone||"", code:prof.data.code||"", email:prof.data.email||cloudUser.email};
+  const since = dstr(addDays(new Date(),-30));
+  const monday = addDays(new Date(), -((new Date().getDay()+6)%7));
+  const queries = {
+    sites: sb.from("sites").select("*").eq("is_active",true).order("name"),
+    people: sb.from("profiles").select("*").eq("is_active",true).order("name"),
+    tasks: sb.from("work_orders").select("*").gte("work_date",since).order("work_date").order("start_time"),
+    attendance: sb.from("attendance").select("*").gte("work_date",since).order("work_date",{ascending:false}),
+    notifications: sb.from("notifications").select("*").eq("recipient_id",cloudUser.id)
+      .order("created_at",{ascending:false}).limit(100),
+    resources: sb.from("resources").select("*").order("name"),
+    kb: sb.from("kb_articles").select("*").order("code"),
+    kbReads: sb.from("kb_reads").select("*"),
+    documents: sb.from("documents").select("*").order("name"),
+    schedules: sb.from("schedules").select("*").gte("work_date",dstr(monday)).lte("work_date",dstr(addDays(monday,6))),
+    requests: sb.from("queue_items").select("*").order("created_at",{ascending:false}).limit(100),
+    permissions: sb.from("permissions").select("*")
+  };
+  const keys = Object.keys(queries);
+  const results = await Promise.all(keys.map(k=>queries[k]));
+  const rows = {};
+  results.forEach((r,i)=>{ if(r.error) throw r.error; rows[keys[i]] = r.data || []; });
+  let events = [];
+  if(rows.tasks.length){
+    const ev = await sb.from("order_events").select("*")
+      .in("work_order_id", rows.tasks.map(t=>t.id)).order("created_at");
+    if(ev.error) throw ev.error;
+    events = ev.data || [];
+  }
+  const people = rows.people.map(p=>({id:p.id, name:p.name||p.email, role:p.role,
+    siteId:p.site_id||null, phone:p.phone||"", code:p.code||"", email:p.email||""}));
+  if(!people.some(p=>p.id===cloudProfile.id)) people.push(cloudProfile);
+  const nameOf = id => { const p = people.find(x=>x.id===id); return p ? p.name : "系統"; };
+  const permissions = {};
+  Object.keys(ROLES).forEach(r=>{ permissions[r]={};
+    MATRIX_PAGES.forEach(pg=>{ permissions[r][pg] = ROLE_PAGES[r].includes(pg); }); });
+  rows.permissions.forEach(r=>{ if(permissions[r.role]) permissions[r.role][r.page] = !!r.enabled; });
+  state = {
+    version:1, currentRole:cloudProfile.role,
+    sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
+      latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m})),
+    people,
+    tasks: rows.tasks.map(t=>({id:t.id, title:t.title, type:t.type, siteId:t.site_id,
+      assigneeId:t.assignee_id, date:t.work_date, time:(t.start_time||"").slice(0,5)||"--:--",
+      priority:t.priority, status:t.status, desc:t.description||"", special:t.special||"",
+      beforePhoto:"", afterPhoto:"", beforePhotoPath:t.before_photo_path||"", afterPhotoPath:t.after_photo_path||"",
+      reportDesc:t.report_desc||"", abnormalNote:t.abnormal_note||"", reviewNote:t.review_note||"",
+      timeline: events.filter(e=>e.work_order_id===t.id).map(e=>({
+        at:fmtStamp(e.created_at), by:nameOf(e.actor_id),
+        text: e.event_type==="created" ? "工單建立，狀態："+(STATUS[e.to_status]||e.to_status)
+          : "狀態："+(STATUS[e.from_status]||e.from_status||"—")+" → "+(STATUS[e.to_status]||e.to_status)+(e.note?"（"+e.note+"）":"")
+      }))})),
+    attendance: rows.attendance.map(a=>({id:a.id, personId:a.profile_id, date:a.work_date,
+      siteId:a.site_id, clockIn:fmtClock(a.clock_in_at), clockOut:fmtClock(a.clock_out_at),
+      late:!!a.is_late, inFence:a.in_fence, accuracy:a.accuracy_m})),
+    materials: rows.resources.filter(r=>r.kind==="material").map(r=>({id:r.id, name:r.name,
+      siteId:r.site_id, stock:Number(r.stock||0), safety:Number(r.safety_stock||0), unit:r.unit||""})),
+    equipment: rows.resources.filter(r=>r.kind==="equipment").map(r=>({id:r.id, name:r.name,
+      code:r.code||"", siteId:r.site_id, status:r.status||"正常",
+      nextMaint:r.next_maint_date||"", usage:r.note||"—"})),
+    safety: rows.resources.filter(r=>r.kind==="safety").map(r=>({id:r.id, title:r.name,
+      siteId:r.site_id, due:r.due_date||"", status:r.status||"", note:r.note||""})),
+    training: rows.resources.filter(r=>r.kind==="training").map(r=>({id:r.id, title:r.name,
+      audience:r.audience||"", date:r.event_date||"", done:r.done_count||0, total:r.total_count||0})),
+    kb: rows.kb.map(a=>({id:a.id, code:a.code, cat:a.category, title:a.title,
+      site:a.site_scope||"全部站點", updated:(a.updated_at||"").slice(0,10),
+      steps:Array.isArray(a.steps)?a.steps:[],
+      readBy: rows.kbReads.filter(r=>r.article_id===a.id).map(r=>r.profile_id)})),
+    documents: rows.documents.map(d=>({id:d.id, name:d.name, type:d.type||"", version:d.version||"",
+      status:d.status, expiry:d.expiry_date||"", roles:d.allowed_roles||[], storagePath:d.storage_path||""})),
+    schedules: rows.schedules.map(s=>({id:s.id, personId:s.profile_id, siteId:s.site_id,
+      date:s.work_date, start:(s.start_time||"").slice(0,5), end:(s.end_time||"").slice(0,5), title:s.title||""})),
+    requests: rows.requests.map(r=>({id:r.id, kind:r.kind, title:r.title, detail:r.detail||"",
+      siteId:r.site_id, byId:r.requested_by, status:r.status, date:(r.created_at||"").slice(0,10),
+      resourceId:r.resource_id})),
+    notifications: rows.notifications.map(n=>({id:n.id, toPersonId:n.recipient_id, title:n.title,
+      body:n.body||"", page:n.page||"notifications", taskId:n.work_order_id||"",
+      read:!!n.is_read, at:fmtStamp(n.created_at)})),
+    permissions,
+    counters:{task:0, notif:0, req:0, sched:0, person:0}
+  };
+}
+async function enterCloud(user){
+  cloudUser = user; MODE = "cloud";
+  $("modeBadge").textContent = "☁️ 正式模式 · 雲端數據";
+  $("modeBadge").className = "cloud-badge";
+  $("app").innerHTML = '<div class="skeleton"></div><p class="muted" style="text-align:center">載入雲端數據中…</p>';
+  try{
+    await loadCloudData();
+    currentPage = "overview"; render(); subscribeRealtime();
+    toast("歡迎返嚟，"+me().name+"（"+ROLES[me().role].label+"）");
+    if(!cloudProfile.siteId && ROLES[cloudProfile.role].scope!=="company")
+      toast("你帳戶未指派站點，請通知管理層指派角色同站點。","error");
+  }catch(e){
+    console.error(e);
+    $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card">'+
+      '<h1>雲端數據載入失敗</h1><div class="alert warn">'+esc(sbErrorMsg(e))+"</div>"+
+      '<p class="small">如果你係管理員：請確認已喺 Supabase SQL Editor 運行 supabase/schema.sql，'+
+      '同埋 Authentication 已啟用 Email 登入。</p>'+
+      '<div class="btn-row"><button class="btn" onclick="enterCloud(cloudUser)">重新載入</button>'+
+      '<button class="btn secondary" onclick="enterDemo()">先用示範模式</button>'+
+      '<button class="btn warn" onclick="logoutCloud()">登出</button></div></div></div>';
+  }
+}
+async function refreshCloud(){
+  if(MODE!=="cloud") return;
+  try{ await loadCloudData(); render(); }
+  catch(e){ cloudFail(e); }
+}
+function refreshCloudSoon(){
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(()=>{ if(!$("modalBack").classList.contains("show")) refreshCloud(); }, 600);
+}
+function subscribeRealtime(){
+  unsubscribeRealtime();
+  if(!sb || !cloudUser) return;
+  try{
+    realtimeChannel = sb.channel("cleanops-"+cloudUser.id)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",
+        filter:"recipient_id=eq."+cloudUser.id}, payload=>{
+          toast("🔔 "+((payload.new&&payload.new.title)||"有新通知"));
+          refreshCloudSoon();
+        })
+      .on("postgres_changes",{event:"*",schema:"public",table:"work_orders"}, ()=>refreshCloudSoon())
+      .subscribe();
+  }catch(e){ console.error("Realtime 訂閱失敗，改用輪詢", e); }
+  /* 輪詢後備：每 60 秒查未讀數 */
+  pollTimer = setInterval(async ()=>{
+    if(MODE!=="cloud" || !sb) return;
+    try{
+      const {count, error} = await sb.from("notifications")
+        .select("id",{count:"exact",head:true})
+        .eq("recipient_id",cloudUser.id).eq("is_read",false);
+      if(error) return;
+      const bc = $("bellCount");
+      bc.style.display = count ? "inline-flex" : "none"; bc.textContent = count||0;
+    }catch(e){ /* 靜默，下一輪再試 */ }
+  }, 60000);
+}
+function unsubscribeRealtime(){
+  if(realtimeChannel && sb){ try{ sb.removeChannel(realtimeChannel); }catch(e){} }
+  realtimeChannel = null;
+  if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+}
+/* 相片：signed URL 顯示私有 bucket 相片 */
+async function signedPhotoUrl(path){
+  if(!path) return "";
+  const {data, error} = await sb.storage.from("work-photos").createSignedUrl(path, 3600);
+  if(error){ console.error(error); return ""; }
+  return data.signedUrl;
+}
+async function uploadPhotoBlob(orderId, which, blob){
+  const path = orderId+"/"+which+"-"+Date.now()+".jpg";
+  const {error} = await sb.storage.from("work-photos")
+    .upload(path, blob, {contentType:"image/jpeg", upsert:false});
+  if(error) throw error;
+  return path;
+}
+
 /* ---------- 啟動 ---------- */
-render();
+async function initApp(){
+  if(window.supabase && window.supabase.createClient){
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  }
+  document.addEventListener("visibilitychange", ()=>{
+    if(!document.hidden && MODE==="cloud") refreshCloudSoon();
+  });
+  if(!sb){ showAuth("login"); return; }
+  try{
+    const {data, error} = await sb.auth.getSession();
+    if(error) throw error;
+    if(data.session && data.session.user){ enterCloud(data.session.user); return; }
+  }catch(e){ console.error(e); }
+  showAuth("login");
+}
+initApp();
 </script>
 </body>
 </html>
