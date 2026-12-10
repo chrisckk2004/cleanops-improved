@@ -502,7 +502,7 @@ function toast(msg,kind){
 let currentPage = "overview";
 let ui = { taskQ:"", taskStatus:"all", taskSite:"all", taskMine:false, taskToday:true, taskShowDone:false,
            queueFilter:"all", resTab:"people", resQ:"", kbQ:"", kbCat:"全部", docQ:"", docStatus:"all",
-           reportSite:"all", reportDays:7, reportMode:"date", reportDate:"" };
+           reportSite:"all", reportDays:7, reportMode:"date", reportDate:"", recordFilter:"today", recordDate:"" };
 
 function go(page){
   if(!can(page)){ toast("你目前的角色沒有此功能的權限","error"); return; }
@@ -1390,14 +1390,30 @@ async function fillRecordPhotos(){
   }
 }
 function viewRecords(){
-  const list = (state.workRecords||[]).slice()
+  const filter = ui.recordFilter || "today";
+  const picked = ui.recordDate || todayStr();
+  const from7 = dstr(addDays(new Date(),-6));
+  const list = (state.workRecords||[]).filter(r=>
+      filter==="today" ? r.date===todayStr()
+      : filter==="7d" ? (r.date>=from7 && r.date<=todayStr())
+      : r.date===picked)
     .sort((a,b)=>(b.date+" "+b.time).localeCompare(a.date+" "+a.time));
   setTimeout(fillRecordPhotos, 50);
   return "<h1>工作記錄</h1>"+
     '<p class="muted">外圍隊隊員同隊長記錄每日工作項目、地點、內容同相片。隊長可以更改或刪除團隊記錄。</p>'+
     '<div class="btn-row"><button class="btn" onclick="openRecordEdit()">➕ 新增工作記錄</button></div>'+
+    '<div class="toolbar">'+
+    [["today","今日"],["7d","最近 7 天"],["date","指定日期"]].map(o=>
+      '<button class="btn '+(filter===o[0]?"":"secondary")+'" onclick="ui.recordFilter=\''+o[0]+'\';render()">'+o[1]+"</button>").join("")+
+    (filter==="date"
+      ? '<input type="date" value="'+picked+'" onchange="ui.recordDate=this.value;render()" aria-label="指定日期">'
+      : "")+
+    "</div>"+
+    '<p class="small">'+(filter==="today"?"今日（"+fmtDate(todayStr())+"）"
+      : filter==="7d"?"最近 7 天（"+fmtDate(from7)+" 至 "+fmtDate(todayStr())+"）"
+      : fmtDate(picked))+" · 共 "+list.length+" 條記錄</p>"+
     (list.length ? '<div class="grid cards">'+list.map(recordCard).join("")+"</div>"
-      : emptyState("📝","暫時沒有工作記錄。撳「新增工作記錄」開始。"))+
+      : emptyState("📚","呢段期間暫時沒有工作記錄。撳「新增工作記錄」開始，或者揀其他日期。"))+
     (isManagerRole() ? viewWorkReport() : "");
 }
 function openRecordEdit(id){
