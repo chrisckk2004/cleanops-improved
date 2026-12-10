@@ -242,17 +242,18 @@ const PAGES = {
   admin:        {label:"後台",     ico:"⚙️"},
   records:      {label:"工作記錄", ico:"📚"},
   hr:           {label:"人事",     ico:"👥"},
+  company:      {label:"公司",     ico:"📢"},
   notifications:{label:"通知",     ico:"🔔"}
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","notifications","hr","records"],
-  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","notifications","hr","records"],
-  supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr"],
-  leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr"],
-  cleaner:    ["overview","tasks","records","attendance","knowledge","documents","notifications","hr"],
-  worker:     ["overview","tasks","records","attendance","knowledge","documents","notifications","hr"],
-  technician: ["overview","tasks","records","attendance","resources","knowledge","documents","notifications","hr"]
+  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","company","notifications","hr","records"],
+  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","company","notifications","hr","records"],
+  supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","company","notifications","hr"],
+  leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","company","notifications","hr"],
+  cleaner:    ["overview","tasks","records","attendance","knowledge","documents","company","notifications","hr"],
+  worker:     ["overview","tasks","records","attendance","knowledge","documents","company","notifications","hr"],
+  technician: ["overview","tasks","records","attendance","resources","knowledge","documents","company","notifications","hr"]
 };
 /* 後台權限矩陣可開關的功能頁 */
 const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents"];
@@ -428,7 +429,7 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, leaveRequests:[], workRecords:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, leaveRequests:[], workRecords:[], companyPosts:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -555,7 +556,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, hr:viewHR, records:viewRecords, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, notifications:viewNotifications };
   app.innerHTML = (views[currentPage] || viewOverview)();
 }
 function kpiCard(num,label,sub){
@@ -1691,6 +1692,84 @@ async function deleteLocation(id){
   save(); render(); toast("工作地點已刪除（示範模式）。");
 }
 
+/* ---------- 公司模組：所有員工 / 公司通告 / 公司條例 ---------- */
+function viewCompany(){
+  const posts = state.companyPosts||[];
+  const section = (kind,title,ico)=>{
+    const list = posts.filter(p=>p.kind===kind && (p.isActive!==false || isCompanyRole()))
+      .sort((a,b)=>(b.isPinned-a.isPinned)||String(b.createdAt).localeCompare(String(a.createdAt)));
+    return "<h2>"+ico+" "+title+"</h2>"+
+      (isCompanyRole()?'<div class="btn-row"><button class="btn" onclick="openCompanyPost(\''+kind+'\')">➕ 發佈'+title+'</button></div>':"")+
+      (list.length?'<div class="grid cards">'+list.map(p=>
+        '<article class="card"><div class="task-head">'+
+        (p.isPinned?'<span class="badge pri-high">📌 置頂</span>':"")+
+        (p.isActive===false?'<span class="badge st-cancelled">已停用</span>':"")+
+        '<span class="small">'+esc(String(p.createdAt||"").slice(0,10))+"</span></div>"+
+        '<div class="task-title">'+esc(p.title)+"</div><p>"+esc(p.body)+"</p>"+
+        (isCompanyRole()?'<div class="btn-row"><button class="btn secondary" onclick="openCompanyPost(\''+kind+'\',\''+p.id+'\')">✏️ 更改</button>'+
+          '<button class="btn warn" onclick="deleteCompanyPost(\''+p.id+'\')">刪除</button></div>':"")+
+        "</article>").join("")+"</div>"
+      :'<p class="small">暫時未有'+title+"。</p>");
+  };
+  const staff = [...state.people].filter(p=>p.isActive!==false)
+    .sort((a,b)=>String(a.code||"").localeCompare(String(b.code||"")));
+  const staffHtml = "<h2>👥 所有員工（"+staff.length+" 人）</h2>"+
+    '<div class="table-wrap"><table><thead><tr><th>員工</th><th>職位</th><th>站點</th><th>工作地點</th>'+
+    (isManagerRole()?"<th>電話</th>":"")+"</tr></thead><tbody>"+
+    staff.map(p=>"<tr><td>"+esc(p.name)+(p.code?' <span class="small">'+esc(p.code)+"</span>":"")+"</td><td>"+
+      ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+
+      esc(p.workLocationId?locationName(p.workLocationId):"—")+"</td>"+
+      (isManagerRole()?"<td>"+esc(p.phone||"—")+"</td>":"")+"</tr>").join("")+
+    "</tbody></table></div>";
+  return "<h1>公司</h1>"+section("notice","公司通告","📢")+
+    section("regulation","公司條例","📜")+staffHtml;
+}
+function openCompanyPost(kind,id){
+  const p = id ? (state.companyPosts||[]).find(x=>x.id===id) : null;
+  const label = kind==="notice"?"公司通告":"公司條例";
+  openModal(modalHead((p?"更改":"發佈")+label)+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">標題 <span class="req">*</span><input type="text" id="cpTitle" value="'+esc(p?p.title:"")+'"></label>'+
+    '<label class="field">內容<textarea id="cpBody" rows="5">'+esc(p?p.body:"")+"</textarea></label>"+
+    '<label class="field">置頂<select id="cpPinned">'+
+    '<option value="0"'+(!p||!p.isPinned?" selected":"")+'>否</option>'+
+    '<option value="1"'+(p&&p.isPinned?" selected":"")+'>是（置頂顯示）</option></select></label>'+
+    '<label class="field">狀態<select id="cpActive">'+
+    '<option value="1"'+(!p||p.isActive!==false?" selected":"")+'>發佈中</option>'+
+    '<option value="0"'+(p&&p.isActive===false?" selected":"")+'>停用（員工睇唔到）</option></select></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveCompanyPost(\''+kind+'\','+(p?"'"+p.id+"'":"null")+')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveCompanyPost(kind,id){
+  const title = $("cpTitle").value.trim();
+  if(!title){ formError("請填標題。"); return; }
+  const payload = {kind, title, body:$("cpBody").value.trim(),
+    is_pinned:$("cpPinned").value==="1", is_active:$("cpActive").value==="1"};
+  if(MODE==="cloud"){
+    const q = id ? sb.from("company_posts").update(payload).eq("id",id)
+                 : sb.from("company_posts").insert(Object.assign({created_by:me().id},payload));
+    const {error} = await q;
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud(); toast("已發佈，員工喺「公司」頁睇到。"); return;
+  }
+  state.companyPosts = state.companyPosts||[];
+  if(id){ const p=state.companyPosts.find(x=>x.id===id);
+    Object.assign(p,{title,body:payload.body,isPinned:payload.is_pinned,isActive:payload.is_active}); }
+  else state.companyPosts.unshift({id:"CP"+Date.now(),kind,title,body:payload.body,
+    isPinned:payload.is_pinned,isActive:payload.is_active,createdAt:todayStr()});
+  save(); closeModal(); render(); toast("已發佈（示範模式）。");
+}
+async function deleteCompanyPost(id){
+  if(!confirm("確定刪除呢則資料？")) return;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("company_posts").delete().eq("id",id);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); toast("已刪除。"); return;
+  }
+  state.companyPosts=(state.companyPosts||[]).filter(x=>x.id!==id);
+  save(); render(); toast("已刪除（示範模式）。");
+}
+
 /* ---------- 主管／隊長工作台 ---------- */
 function queueItems(){
   const tasks = scopedTasks();
@@ -2574,6 +2653,7 @@ async function loadCloudData(){
     schedules: sb.from("schedules").select("*").gte("work_date",dstr(monday)).lte("work_date",dstr(addDays(monday,6))),
     requests: sb.from("queue_items").select("*").order("created_at",{ascending:false}).limit(100),
     permissions: sb.from("permissions").select("*"),
+    companyPosts: sb.from("company_posts").select("*").order("created_at",{ascending:false}).limit(200),
     leaveRequests: sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(200),
     workRecords: sb.from("work_records").select("*").order("work_date",{ascending:false}).limit(500)
   };
@@ -2646,6 +2726,8 @@ async function loadCloudData(){
     leaveRequests: rows.leaveRequests.map(r=>({id:r.id, personId:r.profile_id, type:r.leave_type,
       startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
       status:r.status, decisionNote:r.decision_note||""})),
+    companyPosts: rows.companyPosts.map(p=>({id:p.id, kind:p.kind, title:p.title, body:p.body||"",
+      isPinned:p.is_pinned, isActive:p.is_active, createdAt:p.created_at})),
     workRecords: rows.workRecords.map(r=>({id:r.id, personId:r.profile_id, siteId:r.site_id,
       item:r.item, location:r.location||"", locationId:r.location_id||null, content:r.content||"",
       date:r.work_date, time:(r.work_time||"").slice(0,5), photoPaths:r.photo_paths||[]})),
