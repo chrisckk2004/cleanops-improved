@@ -719,6 +719,12 @@ async function openTask(id){
     if((t.beforePhotoPath && !beforeSrc) || (t.afterPhotoPath && !afterSrc))
       toast("有相片載入失敗，可能係權限或網絡問題。","error");
   }
+  let dispatchHtml = "";
+  if(MODE==="cloud" && t.dispatchPhotoPaths && t.dispatchPhotoPaths.length){
+    const urls = await Promise.all(t.dispatchPhotoPaths.map(p=>signedPhotoUrl(p)));
+    dispatchHtml = "<h3>派工相片</h3><div class=\"photo-preview\">"+
+      urls.filter(Boolean).map(u=>'<figure><img src="'+u+'" alt="派工相片"></figure>').join("")+"</div>";
+  }
   const photos = (beforeSrc||afterSrc) ?
     '<h3>回報相片</h3><div class="photo-preview">'+
     (beforeSrc?'<figure><img src="'+beforeSrc+'" alt="施工前相片"><figcaption>施工前</figcaption></figure>':"")+
@@ -734,7 +740,7 @@ async function openTask(id){
     (t.reportDesc?'<p><strong>完成描述：</strong>'+esc(t.reportDesc)+"</p>":"")+
     (t.abnormalNote?'<div class="alert warn"><strong>異常事項：</strong>'+esc(t.abnormalNote)+"</div>":"")+
     (t.reviewNote?'<div class="alert info"><strong>審核意見：</strong>'+esc(t.reviewNote)+"</div>":"")+
-    photos+
+    dispatchHtml+photos+
     (actions?'<div class="btn-row">'+actions+"</div>":'<p class="small">此工單目前無需你操作。</p>')+
     "<h3>處理時間線</h3><ul class=\"timeline\">"+
     t.timeline.map(x=>"<li><strong>"+esc(x.text)+'</strong><br><span class="small">'+esc(x.at)+" · "+esc(x.by)+"</span></li>").join("")+
@@ -1714,6 +1720,12 @@ function openAssign(taskId){
     '<label class="field">優先級<select id="asPri">'+Object.keys(PRIORITY).map(k=>
       '<option value="'+k+'"'+(t&&t.priority===k?" selected":"")+">"+PRIORITY[k]+"</option>").join("")+"</select></label>"+
     '<label class="field">工作描述<textarea id="asDesc" placeholder="工作內容、標準及注意事項">'+(t?esc(t.desc):"")+"</textarea></label>"+
+    '<div class="field"><span>派工相片（可多張，畀員工睇現場情況）</span><div class="btn-row">'+
+    '<label class="btn secondary" style="cursor:pointer">📷 拍攝相片'+
+    '<input type="file" id="asPhotosCam" accept="image/*" capture="environment" multiple style="display:none"></label>'+
+    '<label class="btn secondary" style="cursor:pointer">🖼️ 選擇檔案'+
+    '<input type="file" id="asPhotosFile" accept="image/*" multiple style="display:none"></label>'+
+    "</div></div>"+
     '<div class="btn-row"><button class="btn" onclick="submitAssign('+(t?"'"+t.id+"'":"null")+')">📤 '+(t?"確認分派":"派工並通知員工")+"</button>"+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
@@ -1725,11 +1737,34 @@ async function submitAssign(taskId){
       assignee_id:$("asPerson").value, work_date:date, start_time:time,
       priority:$("asPri").value, description:$("asDesc").value.trim(),
       status:"pending_accept"};
-    const q = taskId
-      ? sb.from("work_orders").update(payload).eq("id",taskId)
-      : sb.from("work_orders").insert(Object.assign({created_by:me().id}, payload));
-    const {error} = await q;
-    if(error){ cloudFail(error); return; }
+    const files = [...($("asPhotosCam").files||[]), ...($("asPhotosFile").files||[])];
+    let orderId = taskId;
+    if(taskId){
+      const {error} = await sb.from("work_orders").update(payload).eq("id",taskId);
+      if(error){ cloudFail(error); return; }
+    }else{
+      const {data, error} = await sb.from("work_orders")
+        .insert(Object.assign({created_by:me().id}, payload)).select("id").single();
+      if(error){ cloudFail(error); return; }
+      orderId = data.id;
+    }
+    if(files.length){
+      try{
+        const cur = taskId ? (state.tasks.find(x=>x.id===taskId)||{}).dispatchPhotoPaths||[] : [];
+        const paths = [];
+        for(const file of files){
+          const ext = (file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+          const path = orderId+"/dispatch-"+Date.now()+"-"+paths.length+"."+ext;
+          const {error} = await sb.storage.from("work-photos")
+            .upload(path, file, {contentType:file.type||"image/jpeg", upsert:false});
+          if(error) throw error;
+          paths.push(path);
+        }
+        const {error} = await sb.from("work_orders")
+          .update({dispatch_photo_paths:[...cur, ...paths]}).eq("id",orderId);
+        if(error) throw error;
+      }catch(e){ console.error(e); toast("工單已派，但相片上傳失敗，請再試分派時補上。","error"); }
+    }
     closeModal(); await refreshCloud();
     toast("已派工，對方會收到通知。");
     return;
@@ -2413,7 +2448,7 @@ async function loadCloudData(){
     tasks: rows.tasks.map(t=>({id:t.id, title:t.title, type:t.type, siteId:t.site_id,
       assigneeId:t.assignee_id, date:t.work_date, time:(t.start_time||"").slice(0,5)||"--:--",
       priority:t.priority, status:t.status, desc:t.description||"", special:t.special||"",
-      beforePhoto:"", afterPhoto:"", beforePhotoPath:t.before_photo_path||"", afterPhotoPath:t.after_photo_path||"",
+      beforePhoto:"", afterPhoto:"", beforePhotoPath:t.before_photo_path||"", afterPhotoPath:t.after_photo_path||"", dispatchPhotoPaths:t.dispatch_photo_paths||[],
       reportDesc:t.report_desc||"", abnormalNote:t.abnormal_note||"", reviewNote:t.review_note||"",
       timeline: events.filter(e=>e.work_order_id===t.id).map(e=>({
         at:fmtStamp(e.created_at), by:nameOf(e.actor_id),
