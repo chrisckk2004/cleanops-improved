@@ -249,17 +249,22 @@ const PAGES = {
   hr:           {label:"人事",     ico:"👥"},
   company:      {label:"公司",     ico:"📢"},
   analytics:    {label:"數據分析", ico:"📈"},
+  materials:    {label:"物資管理", ico:"🧴"},
+  equipment:    {label:"設備管理", ico:"🔧"},
+  movements:{label:"出入庫轉移盤點記錄", date:m=>String(m.createdAt||"").slice(0,10), cols:["日期","類型","項目","數量","備註"],
+    row:m=>[String(m.createdAt||"").slice(0,10),MOVE_LABEL[m.kind]||m.kind,m.resourceName,m.qty,m.note],
+    list:()=>state.movements||[]},
   notifications:{label:"通知",     ico:"🔔"}
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","analytics","company","notifications","hr","records"],
-  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","analytics","company","notifications","hr","records"],
-  supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","analytics","company","notifications","hr"],
-  leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","company","notifications","hr"],
-  cleaner:    ["overview","tasks","records","attendance","knowledge","documents","company","notifications","hr"],
-  worker:     ["overview","tasks","records","attendance","knowledge","documents","company","notifications","hr"],
-  technician: ["overview","tasks","records","attendance","resources","knowledge","documents","company","notifications","hr"]
+  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","materials","equipment","analytics","company","notifications","hr","records"],
+  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","analytics","company","notifications","hr","records"],
+  supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","analytics","company","notifications","hr"],
+  leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
+  cleaner:    ["overview","tasks","records","attendance","knowledge","documents","materials","company","notifications","hr"],
+  worker:     ["overview","tasks","records","attendance","knowledge","documents","materials","company","notifications","hr"],
+  technician: ["overview","tasks","records","attendance","resources","knowledge","documents","materials","equipment","company","notifications","hr"]
 };
 /* 後台權限矩陣可開關的功能頁 */
 const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents"];
@@ -435,7 +440,7 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, leaveRequests:[], workRecords:[], companyPosts:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, leaveRequests:[], workRecords:[], companyPosts:[], movements:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -562,7 +567,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, materials:viewMaterials, equipment:viewEquipment, notifications:viewNotifications };
   app.innerHTML = (views[currentPage] || viewOverview)();
 }
 function kpiCard(num,label,sub){
@@ -1944,6 +1949,217 @@ function exportData(kind){
   toast("已開啟列印預覽，揀「儲存為 PDF」就得。");
 }
 
+/* ---------- 物資管理 + 設備管理（倉庫/盤點/轉移/維修） ---------- */
+const MOVE_LABEL = {in:"入庫",out:"出庫",transfer:"轉移",count:"盤點",repair:"維修",add:"新增"};
+function scopedMaterials(){
+  return myScope()==="company" ? state.materials : state.materials.filter(x=>x.siteId===me().siteId);
+}
+function scopedEquipment(){
+  return myScope()==="company" ? state.equipment : state.equipment.filter(x=>x.siteId===me().siteId);
+}
+function warehouseSummary(){
+  const bySite = {};
+  state.materials.forEach(m=>{ bySite[m.siteId]=(bySite[m.siteId]||0)+1; });
+  const wh = state.sites.filter(s=>s.isWarehouse);
+  return "<h2>🏭 倉庫管理</h2>"+
+    (wh.length?'<div class="grid cards">'+wh.map(s=>
+      '<article class="card"><div class="task-title">🏭 '+esc(s.name)+'</div><p class="small">'+
+      esc(s.area||"")+" · 物資項目 "+(bySite[s.id]||0)+" 項 · 設備 "+
+      state.equipment.filter(e=>e.siteId===s.id).length+" 部</p></article>").join("")+"</div>"
+    :'<p class="small">未設定倉庫站點，管理層可喺站點資料標記倉庫。</p>')+
+    '<div class="table-wrap"><table><thead><tr><th>站點/倉庫</th><th>物資項目</th><th>低庫存</th><th>設備</th></tr></thead><tbody>'+
+    state.sites.map(s=>"<tr><td>"+(s.isWarehouse?"🏭 ":"📍 ")+esc(s.name)+"</td><td>"+
+      state.materials.filter(m=>m.siteId===s.id).length+"</td><td>"+
+      state.materials.filter(m=>m.siteId===s.id&&m.stock<m.safety).length+"</td><td>"+
+      state.equipment.filter(e=>e.siteId===s.id).length+"</td></tr>").join("")+
+    "</tbody></table></div>";
+}
+function movementHistory(){
+  const list = (state.movements||[]).slice(0,30);
+  return "<h2>🧾 出入庫/轉移/盤點/維修記錄</h2>"+
+    (list.length?'<div class="table-wrap"><table><thead><tr><th>日期</th><th>類型</th><th>項目</th><th>數量</th><th>備註</th></tr></thead><tbody>'+
+      list.map(m=>"<tr><td>"+esc(String(m.createdAt||"").slice(0,10))+"</td><td>"+MOVE_LABEL[m.kind]+
+        "</td><td>"+esc(m.resourceName)+"</td><td>"+m.qty+"</td><td>"+esc(m.note)+"</td></tr>").join("")+
+      "</tbody></table></div>"
+    :'<p class="small">暫時未有記錄。</p>');
+}
+function viewMaterials(){
+  const list = scopedMaterials();
+  const low = list.filter(x=>x.stock<x.safety);
+  return "<h1>🧴 物資管理</h1>"+
+    (low.length?'<div class="alert warn">⚠️ '+low.length+" 項物資低於安全庫存："+
+      low.map(x=>esc(x.name)).join("、")+"</div>":"")+
+    (isManagerRole()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資</button></div>':"")+
+    (list.length?'<div class="grid cards">'+list.map(x=>{
+      const isLow = x.stock<x.safety;
+      return '<article class="card"><div class="task-head"><span class="tag">'+esc(site(x.siteId).name)+"</span>"+
+        (isLow?'<span class="badge pri-urgent">⚠️ 低庫存</span>':'<span class="badge st-completed">存量充足</span>')+"</div>"+
+        '<div class="task-title">'+esc(x.name)+"</div>"+
+        '<p class="small">現存 '+x.stock+" "+esc(x.unit)+" · 安全線 "+x.safety+" "+esc(x.unit)+"</p>"+
+        '<div class="btn-row"><button class="btn secondary small-btn" onclick="requestMaterial(\''+x.id+'\')">📥 申請申領</button>'+
+        (isManagerRole()?
+          '<button class="btn secondary small-btn" onclick="openStockAction(\''+x.id+'\',\'in\')">入庫</button>'+
+          '<button class="btn secondary small-btn" onclick="openStockAction(\''+x.id+'\',\'out\')">出庫</button>'+
+          '<button class="btn secondary small-btn" onclick="openTransfer(\''+x.id+'\')">轉移</button>'+
+          '<button class="btn secondary small-btn" onclick="openStockAction(\''+x.id+'\',\'count\')">盤點</button>':"")+
+        "</div></article>"; }).join("")+"</div>"
+    :emptyState("🧴","暫時冇物資記錄。"))+
+    warehouseSummary()+movementHistory();
+}
+function viewEquipment(){
+  const list = scopedEquipment();
+  const due = list.filter(e=>e.nextMaint && e.nextMaint<=addDaysStr(todayStr(),14));
+  return "<h1>🔧 設備管理</h1>"+
+    (due.length?'<div class="alert warn">🛠️ '+due.length+" 部設備兩星期內到期保養："+
+      due.map(e=>esc(e.name)).join("、")+"</div>":"")+
+    (isManagerRole()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'equipment\')">➕ 新增設備</button></div>':"")+
+    (list.length?'<div class="grid cards">'+list.map(e=>
+      '<article class="card"><div class="task-head"><span class="tag">'+esc(site(e.siteId).name)+"</span>"+
+      '<span class="badge '+(e.status==="正常"?"st-completed":e.status==="待維修"?"pri-urgent":"st-pending_accept")+'">'+esc(e.status)+"</span></div>"+
+      '<div class="task-title">'+esc(e.name)+"</div>"+
+      '<p class="small">編號 '+(esc(e.code)||"—")+" · 下次保養 "+(e.nextMaint||"未定")+"</p>"+
+      '<div class="btn-row"><button class="btn secondary small-btn" onclick="requestRepair(\''+e.id+'\')">🛠️ 申請維修</button>'+
+      (isManagerRole()?
+        '<button class="btn secondary small-btn" onclick="openEquipStatus(\''+e.id+'\')">更改狀態</button>'+
+        '<button class="btn secondary small-btn" onclick="openEquipTransfer(\''+e.id+'\')">轉移站點</button>':"")+
+      "</div></article>").join("")+"</div>"
+    :emptyState("🔧","暫時冇設備記錄。"))+
+    movementHistory();
+}
+function addDaysStr(base,n){ return dstr(addDays(new Date(base+"T00:00:00"),n)); }
+function openAddResource(kind){
+  const isMat = kind==="material";
+  openModal(modalHead(isMat?"新增物資":"新增設備")+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">名稱 <span class="req">*</span><input type="text" id="rsName"></label>'+
+    '<label class="field">站點/倉庫<select id="rsSite">'+state.sites.map(s=>
+      '<option value="'+s.id+'">'+(s.isWarehouse?"🏭 ":"")+esc(s.name)+"</option>").join("")+"</select></label>"+
+    (isMat
+      ? '<label class="field">初始庫存<input type="number" id="rsStock" value="0" min="0"></label>'+
+        '<label class="field">安全庫存<input type="number" id="rsSafety" value="5" min="0"></label>'+
+        '<label class="field">單位<input type="text" id="rsUnit" value="件"></label>'
+      : '<label class="field">設備編號<input type="text" id="rsCode"></label>'+
+        '<label class="field">下次保養日期<input type="date" id="rsMaint"></label>')+
+    '<div class="btn-row"><button class="btn" onclick="saveResource(\''+kind+'\')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function logMovement(resourceId,name,kind,qty,fromSite,toSite,note){
+  if(MODE!=="cloud") return;
+  await sb.from("inventory_movements").insert({resource_id:resourceId||null,resource_name:name,
+    kind,qty,from_site_id:fromSite||null,to_site_id:toSite||null,note:note||"",created_by:me().id});
+}
+async function saveResource(kind){
+  const name = $("rsName").value.trim();
+  if(!name){ formError("請填名稱。"); return; }
+  const siteId = $("rsSite").value;
+  if(MODE==="cloud"){
+    const payload = kind==="material"
+      ? {kind,name,site_id:siteId,stock:Number($("rsStock").value||0),
+         safety_stock:Number($("rsSafety").value||0),unit:$("rsUnit").value.trim()||"件",status:"正常"}
+      : {kind,name,site_id:siteId,code:$("rsCode").value.trim(),
+         next_maint_date:$("rsMaint").value||null,status:"正常",stock:1,safety_stock:1,unit:"部"};
+    const {data,error} = await sb.from("resources").insert(payload).select("id").single();
+    if(error){ cloudFail(error); return; }
+    await logMovement(data.id,name,"add",payload.stock||1,null,siteId,"新增"+(kind==="material"?"物資":"設備"));
+    closeModal(); await refreshCloud(); toast("已新增。"); return;
+  }
+  toast("示範模式請用正式模式管理物資設備。","error");
+}
+function openStockAction(id,kind){
+  const x = state.materials.find(m=>m.id===id); if(!x) return;
+  const label = {in:"入庫",out:"出庫",count:"盤點（輸入實際數量）"}[kind];
+  openModal(modalHead(label+" — "+x.name)+
+    '<div class="form-error" id="formError"></div>'+
+    '<p class="small">現存 '+x.stock+" "+esc(x.unit)+"（"+esc(site(x.siteId).name)+"）</p>"+
+    '<label class="field">數量<input type="number" id="stQty" min="0" value="'+(kind==="count"?x.stock:"")+'"></label>'+
+    '<label class="field">備註<input type="text" id="stNote"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveStockAction(\''+id+'\',\''+kind+'\')">確認'+label+'</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveStockAction(id,kind){
+  const x = state.materials.find(m=>m.id===id); if(!x) return;
+  const qty = Number($("stQty").value);
+  if(!(qty>=0)){ formError("請輸入正確數量。"); return; }
+  const next = kind==="in" ? x.stock+qty : kind==="out" ? Math.max(0,x.stock-qty) : qty;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("resources").update({stock:next}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    await logMovement(id,x.name,kind,qty,x.siteId,x.siteId,$("stNote").value.trim());
+    closeModal(); await refreshCloud(); toast(MOVE_LABEL[kind]+"完成，現存 "+next+" "+x.unit+"。"); return;
+  }
+  x.stock = next; save(); closeModal(); render(); toast(MOVE_LABEL[kind]+"完成（示範模式）。");
+}
+function openTransfer(id){
+  const x = state.materials.find(m=>m.id===id); if(!x) return;
+  openModal(modalHead("轉移物資 — "+x.name)+
+    '<div class="form-error" id="formError"></div>'+
+    '<p class="small">由 '+esc(site(x.siteId).name)+" 轉出，現存 "+x.stock+" "+esc(x.unit)+"</p>"+
+    '<label class="field">轉往站點/倉庫<select id="tfSite">'+state.sites.filter(s=>s.id!==x.siteId).map(s=>
+      '<option value="'+s.id+'">'+(s.isWarehouse?"🏭 ":"")+esc(s.name)+"</option>").join("")+"</select></label>"+
+    '<label class="field">數量<input type="number" id="tfQty" min="1" max="'+x.stock+'"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveTransfer(\''+id+'\')">確認轉移</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveTransfer(id){
+  const x = state.materials.find(m=>m.id===id); if(!x) return;
+  const qty = Number($("tfQty").value), dest = $("tfSite").value;
+  if(!(qty>0) || qty>x.stock){ formError("數量要大過 0 同唔可以多過現存。"); return; }
+  if(MODE==="cloud"){
+    const {error} = await sb.from("resources").update({stock:x.stock-qty}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    const exist = state.materials.find(m=>m.siteId===dest && m.name===x.name);
+    if(exist) await sb.from("resources").update({stock:exist.stock+qty}).eq("id",exist.id);
+    else await sb.from("resources").insert({kind:"material",name:x.name,site_id:dest,
+      stock:qty,safety_stock:x.safety,unit:x.unit,status:"正常"});
+    await logMovement(id,x.name,"transfer",qty,x.siteId,dest,
+      "由"+site(x.siteId).name+"轉往"+site(dest).name);
+    closeModal(); await refreshCloud(); toast("轉移完成。"); return;
+  }
+  toast("示範模式請用正式模式轉移。","error");
+}
+function openEquipStatus(id){
+  const e = state.equipment.find(x=>x.id===id); if(!e) return;
+  openModal(modalHead("設備狀態 — "+e.name)+
+    '<label class="field">狀態<select id="eqStatus">'+
+    ["正常","待維修","維修中","已報廢"].map(s=>'<option'+(e.status===s?" selected":"")+">"+s+"</option>").join("")+"</select></label>"+
+    '<label class="field">下次保養日期<input type="date" id="eqMaint" value="'+(e.nextMaint||"")+'"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveEquipStatus(\''+id+'\')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveEquipStatus(id){
+  const e = state.equipment.find(x=>x.id===id); if(!e) return;
+  const status = $("eqStatus").value;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("resources")
+      .update({status,next_maint_date:$("eqMaint").value||null}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    if(status!=="正常") await logMovement(id,e.name,"repair",1,e.siteId,e.siteId,"狀態更改為"+status);
+    closeModal(); await refreshCloud(); toast("設備狀態已更新。"); return;
+  }
+  e.status=status; save(); closeModal(); render(); toast("已更新（示範模式）。");
+}
+function openEquipTransfer(id){
+  const e = state.equipment.find(x=>x.id===id); if(!e) return;
+  openModal(modalHead("轉移設備 — "+e.name)+
+    '<p class="small">現時喺 '+esc(site(e.siteId).name)+"</p>"+
+    '<label class="field">轉往站點/倉庫<select id="eqSite">'+state.sites.filter(s=>s.id!==e.siteId).map(s=>
+      '<option value="'+s.id+'">'+(s.isWarehouse?"🏭 ":"")+esc(s.name)+"</option>").join("")+"</select></label>"+
+    '<div class="btn-row"><button class="btn" onclick="saveEquipTransfer(\''+id+'\')">確認轉移</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveEquipTransfer(id){
+  const e = state.equipment.find(x=>x.id===id); if(!e) return;
+  const dest = $("eqSite").value;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("resources").update({site_id:dest}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    await logMovement(id,e.name,"transfer",1,e.siteId,dest,
+      "設備由"+site(e.siteId).name+"轉往"+site(dest).name);
+    closeModal(); await refreshCloud(); toast("設備已轉移。"); return;
+  }
+  e.siteId=dest; save(); closeModal(); render(); toast("已轉移（示範模式）。");
+}
+
 /* ---------- 主管／隊長工作台 ---------- */
 function queueItems(){
   const tasks = scopedTasks();
@@ -2890,6 +3106,7 @@ async function loadCloudData(){
     schedules: sb.from("schedules").select("*").gte("work_date",dstr(monday)).lte("work_date",dstr(addDays(monday,6))),
     requests: sb.from("queue_items").select("*").order("created_at",{ascending:false}).limit(100),
     permissions: sb.from("permissions").select("*"),
+    movements: sb.from("inventory_movements").select("*").order("created_at",{ascending:false}).limit(200),
     companyPosts: sb.from("company_posts").select("*").order("created_at",{ascending:false}).limit(200),
     leaveRequests: sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(200),
     workRecords: sb.from("work_records").select("*").order("work_date",{ascending:false}).limit(500)
@@ -2918,7 +3135,7 @@ async function loadCloudData(){
   state = {
     version:1, currentRole:cloudProfile.role,
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
-      latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m})),
+      latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse})),
     locations: rows.locations.map(l=>({id:l.id, name:l.name, siteId:l.site_id, isActive:l.is_active})),
     people,
     tasks: rows.tasks.map(t=>({id:t.id, title:t.title, type:t.type, siteId:t.site_id,
@@ -2963,6 +3180,8 @@ async function loadCloudData(){
     leaveRequests: rows.leaveRequests.map(r=>({id:r.id, personId:r.profile_id, type:r.leave_type,
       startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
       status:r.status, decisionNote:r.decision_note||""})),
+    movements: rows.movements.map(m=>({id:m.id, resourceName:m.resource_name, kind:m.kind,
+      qty:Number(m.qty), note:m.note||"", createdAt:m.created_at})),
     companyPosts: rows.companyPosts.map(p=>({id:p.id, kind:p.kind, title:p.title, body:p.body||"",
       isPinned:p.is_pinned, isActive:p.is_active, createdAt:p.created_at})),
     workRecords: rows.workRecords.map(r=>({id:r.id, personId:r.profile_id, siteId:r.site_id,
