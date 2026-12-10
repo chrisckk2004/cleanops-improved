@@ -262,8 +262,8 @@ const PAGES = {
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","analytics","company","notifications","hr","records"],
-  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","analytics","company","notifications","hr","records"],
+  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","analytics","company","notifications","hr","records","attendance"],
+  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","analytics","company","notifications","hr","records","attendance"],
   supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","analytics","company","notifications","hr"],
   leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
   cleaner:    ["overview","tasks","records","attendance","knowledge","documents","materials","company","notifications","hr"],
@@ -627,7 +627,7 @@ function viewOverview(){
   h += viewBossCockpit();
   /* 快捷操作：按角色顯示，全部有實際功能 */
   const actions = [];
-  if(can("attendance")) actions.push('<button class="btn" onclick="go(\'attendance\')">🕘 打卡</button>');
+  if(can("attendance")) actions.push('<button class="btn" onclick="go(\'attendance\')">🕘 '+(needsClockIn()?"打卡":"各地盤出勤")+"</button>");
   if(can("tasks")) actions.push('<button class="btn secondary" onclick="go(\'tasks\')">🧹 查看工單</button>');
   if(isManagerRole() && can("workbench")) actions.push('<button class="btn secondary" onclick="openAssign()">➕ 派工</button>');
   if(isManagerRole() && can("workbench")) actions.push('<button class="btn secondary" onclick="go(\'workbench\')">🗂️ 待處理佇列</button>');
@@ -943,10 +943,50 @@ function gpsCell(lat,lng){
   const q = Number(lat).toFixed(6)+","+Number(lng).toFixed(6);
   return '<a href="https://www.google.com/maps?q='+q+'" target="_blank" rel="noopener">📍 '+q+'</a>';
 }
+/* 各地盤上班人員情況：除清潔員/外圍隊員外可睇（公司層級全部地盤，主管/隊長/維修員自己地盤） */
+function canViewRoster(){ return !["cleaner","worker"].includes(me().role); }
+function viewSiteRoster(){
+  if(!canViewRoster()) return "";
+  const m = me(), date = ui.rosterDate || todayStr();
+  const people = state.people.filter(p=>p.isActive!==false &&
+    (isCompanyRole() || p.siteId===m.siteId));
+  const att = state.attendance.filter(a=>a.date===date);
+  const siteIds = [...new Set(people.map(p=>p.siteId||"none"))];
+  let h = "<h2>🏢 各地盤上班人員情況</h2>"+
+    '<div class="toolbar"><label>日期 <input type="date" value="'+date+
+    '" onchange="ui.rosterDate=this.value;render()"></label>'+
+    '<span class="small">'+(isCompanyRole()?"全公司所有地盤":"只顯示你所屬地盤")+"</span></div>";
+  if(!people.length) return h+emptyState("👥","暫時冇員工資料。");
+  for(const sid of siteIds){
+    const staff = people.filter(p=>(p.siteId||"none")===sid);
+    const clockStaff = staff.filter(p=>needsClockIn(p.role));
+    const rowsAtt = clockStaff.map(p=>att.find(a=>a.personId===p.id));
+    const onDuty = rowsAtt.filter(a=>a&&a.clockIn&&!a.clockOut).length;
+    const absent = rowsAtt.filter(a=>!a).length;
+    const late = rowsAtt.filter(a=>a&&a.late).length;
+    h += '<div class="card"><h3>📍 '+esc(sid==="none"?"未指派地盤":site(sid).name)+
+      ' <span class="small">在崗 '+onDuty+" / "+clockStaff.length+
+      " · 未打卡 "+absent+" · 遲到 "+late+"</span></h3>"+
+      '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>工作地點</th>'+
+      "<th>上班</th><th>上班 GPS</th><th>下班</th><th>下班 GPS</th><th>狀態</th></tr></thead><tbody>"+
+      staff.map(p=>{
+        const a = att.find(x=>x.personId===p.id);
+        const st = !needsClockIn(p.role) ? '<span class="badge st-unassigned">不用打卡</span>'
+          : !a ? '<span class="badge st-pending_accept">未打卡</span>'
+          : a.clockOut ? '<span class="badge st-unassigned">已下班</span>'
+          : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':"");
+        return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+
+          esc(locationName(p.workLocationId)||"—")+"</td><td>"+(a?a.clockIn:"—")+"</td><td>"+
+          (a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(a&&a.clockOut?a.clockOut:"—")+"</td><td>"+
+          (a?gpsCell(a.outLat,a.outLng):"—")+"</td><td>"+st+"</td></tr>";
+      }).join("")+"</tbody></table></div></div>";
+  }
+  return h;
+}
 function viewAttendance(){
   const m = me(), a = myAttendanceToday();
   if(!needsClockIn(m.role))
-    return "<h1>出勤打卡</h1>"+emptyState("🕘","董事及管理層不用打卡。其他階級員工須於上班及下班時打卡，系統會記錄時間同 GPS 地點。");
+    return "<h1>出勤打卡</h1>"+emptyState("🕘","董事及管理層不用打卡。以下係各地盤上班人員情況。")+viewSiteRoster();
   const status = !a ? '<span class="badge st-pending_accept">尚未打卡</span>'
     : a.clockOut ? '<span class="badge st-unassigned">已下班</span>'
     : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':"");
@@ -973,6 +1013,7 @@ function viewAttendance(){
         : '<span class="badge st-pending_accept">定位未確認</span>')+
       "</td></tr>").join("")+"</tbody></table></div>"
     : emptyState("🕘","暫時沒有出勤紀錄。打卡後紀錄會顯示在這裡。");
+  h += viewSiteRoster();
   return h;
 }
 function geoDistanceM(lat1,lon1,lat2,lon2){
