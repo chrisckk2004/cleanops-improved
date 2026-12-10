@@ -1224,7 +1224,7 @@ function openEmployeeEdit(id){
     '<label class="field">站點<select id="empSite">'+siteOpts+"</select></label>"+
     '<label class="field">入職日期<input type="date" id="empHire" value="'+esc(p.hireDate||"")+'"></label>'+
     '<label class="field">工作地點<select id="empWorkLoc"><option value="">（未指派）</option>'+
-    (state.locations||[]).map(l=>'<option value="'+l.id+'"'+(p.workLocationId===l.id?" selected":"")+">"+esc(l.name)+"（"+esc(site(l.siteId).name)+"）</option>").join("")+"</select></label>"+
+    visibleLocations().map(l=>'<option value="'+l.id+'"'+(p.workLocationId===l.id?" selected":"")+">"+esc(l.name)+"（"+esc(site(l.siteId).name)+"）</option>").join("")+"</select></label>"+
     '<label class="field">大假全年日數<input type="number" id="empAnnual" min="0" step="0.5" value="'+leaveEntitlement(p,"annual")+'"></label>'+
     '<label class="field">例假全年日數<input type="number" id="empRest" min="0" step="0.5" value="'+leaveEntitlement(p,"rest")+'"></label>'+
     '<label class="field">事假全年日數<input type="number" id="empPersonal" min="0" step="0.5" value="'+leaveEntitlement(p,"personal")+'"></label>'+
