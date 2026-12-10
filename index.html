@@ -135,6 +135,11 @@ th{background:var(--teal-light);color:var(--navy)}
 .bar{height:1.05rem;background:#e2ecec;border-radius:6px;overflow:hidden}
 .bar>div{height:100%;background:var(--teal)}
 .photo-preview{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.4rem}
+.bar-row{display:flex;align-items:center;gap:.6rem;margin:.35rem 0}
+.bar-label{flex:0 0 8.5rem;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-track{flex:1;height:.9rem;background:#e8eef2;border-radius:99px;overflow:hidden}
+.bar-fill{display:block;height:100%;background:#0e7c86;border-radius:99px}
+.kpi-num{font-size:1.9rem;font-weight:800;line-height:1.2}
 .kb-media{margin:.6rem 0}
 .kb-media iframe,.kb-media video{width:100%;aspect-ratio:16/9;border:1px solid var(--border);border-radius:12px;background:#000}
 .kb-media iframe[src$='.pdf']{aspect-ratio:auto;height:65vh;background:#fff}
@@ -243,13 +248,14 @@ const PAGES = {
   records:      {label:"工作記錄", ico:"📚"},
   hr:           {label:"人事",     ico:"👥"},
   company:      {label:"公司",     ico:"📢"},
+  analytics:    {label:"數據分析", ico:"📈"},
   notifications:{label:"通知",     ico:"🔔"}
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","company","notifications","hr","records"],
-  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","company","notifications","hr","records"],
-  supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","company","notifications","hr"],
+  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","analytics","company","notifications","hr","records"],
+  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","analytics","company","notifications","hr","records"],
+  supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","analytics","company","notifications","hr"],
   leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","company","notifications","hr"],
   cleaner:    ["overview","tasks","records","attendance","knowledge","documents","company","notifications","hr"],
   worker:     ["overview","tasks","records","attendance","knowledge","documents","company","notifications","hr"],
@@ -556,7 +562,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, notifications:viewNotifications };
   app.innerHTML = (views[currentPage] || viewOverview)();
 }
 function kpiCard(num,label,sub){
@@ -1770,6 +1776,174 @@ async function deleteCompanyPost(id){
   save(); render(); toast("已刪除（示範模式）。");
 }
 
+/* ---------- 數據分析 + 全功能數據輸出中心 ---------- */
+function periodRange(mode, base){
+  base = base || todayStr();
+  if(mode==="all") return {from:"0000-01-01", to:"9999-12-31", label:"全部期間"};
+  const d = new Date(base+"T00:00:00");
+  if(mode==="week"){
+    const monday = addDays(d, -((d.getDay()+6)%7));
+    const sunday = addDays(monday, 6);
+    return {from:dstr(monday), to:dstr(sunday),
+      label:fmtDate(dstr(monday))+" 至 "+fmtDate(dstr(sunday))+"（星期）"};
+  }
+  if(mode==="month"){
+    const first = new Date(d.getFullYear(), d.getMonth(), 1);
+    const last = new Date(d.getFullYear(), d.getMonth()+1, 0);
+    return {from:dstr(first), to:dstr(last), label:d.getFullYear()+"年"+(d.getMonth()+1)+"月"};
+  }
+  return {from:base, to:base, label:fmtDate(base)};
+}
+function inPeriod(dateStr, range){ return dateStr && dateStr>=range.from && dateStr<=range.to; }
+function barChart(title, entries){
+  const max = Math.max(1, ...entries.map(e=>e[1]));
+  return "<h3>"+title+"</h3>"+(entries.length?entries.map(e=>
+    '<div class="bar-row"><span class="bar-label">'+esc(e[0])+'</span>'+
+    '<span class="bar-track"><span class="bar-fill" style="width:'+Math.round(e[1]/max*100)+'%"></span></span>'+
+    '<strong>'+e[1]+"</strong></div>").join(""):'<p class="small">期間內冇數據。</p>');
+}
+function countBy(list, fn){
+  const m = {};
+  list.forEach(x=>{ const k = fn(x)||"—"; m[k]=(m[k]||0)+1; });
+  return Object.entries(m).sort((a,b)=>b[1]-a[1]);
+}
+function viewAnalytics(){
+  const mode = ui.anMode||"month", base = ui.anDate||todayStr();
+  const range = periodRange(mode, base);
+  const tasks = state.tasks.filter(t=>inPeriod(t.date,range));
+  const done = tasks.filter(t=>t.status==="completed").length;
+  const att = state.attendance.filter(a=>inPeriod(a.date,range));
+  const late = att.filter(a=>a.late).length;
+  const records = (state.workRecords||[]).filter(r=>inPeriod(r.date,range));
+  const leaves = (state.leaveRequests||[]).filter(r=>inPeriod(r.startDate,range));
+  const reqs = state.requests.filter(r=>inPeriod(r.date,range));
+  const lowStock = state.materials.filter(m=>m.stock<=m.safety).length;
+  const kbTotal = state.kb.length;
+  const kbRead = state.kb.filter(a=>a.readBy.length).length;
+  const pct = (a,b)=> b? Math.min(100,Math.round(a/b*100))+"%" : "—";
+  const kpi = (label,value,sub)=>'<article class="card kpi"><div class="small">'+label+
+    '</div><div class="kpi-num">'+value+'</div><div class="small">'+sub+"</div></article>";
+  return "<h1>📈 數據分析</h1>"+
+    '<div class="card"><div class="toolbar">'+
+    '<select onchange="ui.anMode=this.value;render()" aria-label="分析期間">'+
+    [["date","按日"],["week","按星期"],["month","按月"],["all","全部"]].map(o=>
+      '<option value="'+o[0]+'"'+(mode===o[0]?" selected":"")+">"+o[1]+"</option>").join("")+"</select>"+
+    '<input type="date" value="'+base+'" onchange="ui.anDate=this.value;render()" aria-label="選擇日期">'+
+    "</div><p><strong>"+esc(range.label)+"</strong></p></div>"+
+    '<div class="grid cards">'+
+    kpi("工單總數",tasks.length,"完成 "+done+" · 完成率 "+pct(done,tasks.length))+
+    kpi("打卡記錄",att.length,"遲到 "+late+" · 準時率 "+pct(att.length-late,att.length))+
+    kpi("工作記錄",records.length,"涉及員工 "+new Set(records.map(r=>r.personId)).size+" 人")+
+    kpi("假期申請",leaves.length,"待批 "+leaves.filter(r=>r.status==="pending").length+" 宗")+
+    kpi("物資/維修申請",reqs.length,"待處理 "+reqs.filter(r=>r.status==="pending").length+" 宗")+
+    kpi("低庫存物資",lowStock,"物資總數 "+state.materials.length+" 項")+
+    kpi("知識庫教材",kbTotal,"有人已讀 "+kbRead+" 篇 · "+pct(kbRead,kbTotal))+
+    kpi("員工總數",state.people.filter(p=>p.isActive!==false).length,"站點 "+state.sites.length+" 個")+
+    "</div>"+
+    '<div class="card">'+barChart("工單狀態分佈",countBy(tasks,t=>STATUS[t.status]||t.status))+"</div>"+
+    '<div class="card">'+barChart("工單類型分佈",countBy(tasks,t=>t.type))+"</div>"+
+    '<div class="card">'+barChart("各站點工單",countBy(tasks,t=>site(t.siteId).name))+"</div>"+
+    '<div class="card">'+barChart("員工工作記錄排行",countBy(records,r=>{const p=person(r.personId);return p?p.name:"—";}))+"</div>"+
+    '<div class="card">'+barChart("假期類型分佈",countBy(leaves,r=>({annual:"大假",rest:"例假",personal:"事假",sick:"病假",other:"其他"}[r.type]||r.type)))+"</div>"+
+    '<div class="card">'+barChart("申請類型分佈",countBy(reqs,r=>({material:"物資",repair:"維修",makeup:"補打卡",other:"其他"}[r.kind]||r.kind)))+"</div>"+
+    viewExportCenter();
+}
+const EXPORT_SETS = {
+  tasks:{label:"工單", date:t=>t.date, cols:["日期","時間","工單","類型","站點","被派人員","優先級","狀態","描述"],
+    row:t=>[t.date,t.time,t.title,t.type,site(t.siteId).name,(person(t.assigneeId)||{}).name||"未分派",PRIORITY[t.priority]||t.priority,STATUS[t.status]||t.status,t.desc||""],
+    list:()=>state.tasks},
+  records:{label:"工作記錄", date:r=>r.date, cols:["日期","時間","員工","工作項目","地點","工作內容","相片數量"],
+    row:r=>[r.date,r.time,(person(r.personId)||{}).name||"",r.item,r.location||site(r.siteId).name,r.content,(r.photoPaths||[]).length],
+    list:()=>state.workRecords||[]},
+  attendance:{label:"打卡記錄", date:a=>a.date, cols:["日期","員工","站點","上班","下班","遲到","GPS範圍內"],
+    row:a=>[a.date,(person(a.personId)||{}).name||"",site(a.siteId).name,a.clockIn||"",a.clockOut||"",a.late?"是":"否",a.inFence==null?"未確認":a.inFence?"是":"否"],
+    list:()=>state.attendance},
+  schedules:{label:"排班", date:s=>s.date, cols:["日期","員工","站點","開始","結束","班次"],
+    row:s=>[s.date,(person(s.personId)||{}).name||"",site(s.siteId).name,s.start,s.end,s.title],
+    list:()=>state.schedules},
+  leaves:{label:"假期申請", date:r=>r.startDate, cols:["員工","類型","開始","結束","日數","原因","狀態"],
+    row:r=>[(person(r.personId)||{}).name||"",{annual:"大假",rest:"例假",personal:"事假",sick:"病假",other:"其他"}[r.type]||r.type,r.startDate,r.endDate,r.days,r.reason,{pending:"待批",approved:"已批准",rejected:"已拒絕",cancelled:"已取消"}[r.status]||r.status],
+    list:()=>state.leaveRequests||[]},
+  requests:{label:"物資/維修/補打卡申請", date:r=>r.date, cols:["日期","類型","標題","詳情","站點","申請人","狀態"],
+    row:r=>[r.date,{material:"物資",repair:"維修",makeup:"補打卡",other:"其他"}[r.kind]||r.kind,r.title,r.detail,site(r.siteId).name,(person(r.byId)||{}).name||"",{pending:"待處理",approved:"已批准",rejected:"已拒絕"}[r.status]||r.status],
+    list:()=>state.requests},
+  people:{label:"員工名單", date:()=>null, cols:["員工編號","姓名","職位","站點","工作地點","電話","入職日期","大假","例假","事假"],
+    row:p=>[p.code||"",p.name,ROLES[p.role].label,site(p.siteId).name,p.workLocationId?locationName(p.workLocationId):"",p.phone||"",p.hireDate||"",p.annualLeave,p.restDays,p.personalLeave],
+    list:()=>state.people},
+  sites:{label:"站點", date:()=>null, cols:["站點","區域","人員數","今日工單"],
+    row:s=>[s.name,s.area||"",state.people.filter(p=>p.siteId===s.id).length,state.tasks.filter(t=>t.siteId===s.id&&t.date===todayStr()).length],
+    list:()=>state.sites},
+  locations:{label:"工作地點", date:()=>null, cols:["地點","所屬站點","狀態"],
+    row:l=>[l.name,site(l.siteId).name,l.isActive===false?"停用":"啟用"],
+    list:()=>state.locations||[]},
+  resources:{label:"物資", date:()=>null, cols:["物資","站點","庫存","安全庫存","單位"],
+    row:m=>[m.name,site(m.siteId).name,m.stock,m.safety,m.unit],
+    list:()=>state.materials},
+  equipment:{label:"設備", date:()=>null, cols:["設備","編號","站點","狀態","下次保養"],
+    row:e=>[e.name,e.code,site(e.siteId).name,e.status,e.nextMaint],
+    list:()=>state.equipment},
+  kb:{label:"知識庫教材", date:a=>a.updated, cols:["編號","分類","標題","教材類型","更新日期","已讀人數"],
+    row:a=>[a.code||"",a.cat,a.title,KB_MEDIA_LABEL[a.mediaType]||"無",a.updated,a.readBy.length],
+    list:()=>state.kb},
+  documents:{label:"文件", date:d=>d.expiry, cols:["文件","類型","版本","狀態","到期日"],
+    row:d=>[d.name,d.type,d.version,d.status,d.expiry],
+    list:()=>state.documents},
+  company:{label:"公司通告及條例", date:p=>String(p.createdAt||"").slice(0,10), cols:["日期","類別","標題","內容","置頂","狀態"],
+    row:p=>[String(p.createdAt||"").slice(0,10),p.kind==="notice"?"通告":"條例",p.title,p.body,p.isPinned?"是":"否",p.isActive===false?"停用":"發佈中"],
+    list:()=>state.companyPosts||[]},
+  notifications:{label:"通知", date:n=>String(n.at||"").slice(0,10), cols:["時間","收件人","標題","內容","已讀"],
+    row:n=>[n.at,(person(n.toPersonId)||{}).name||"",n.title,n.body,n.read?"是":"否"],
+    list:()=>state.notifications}
+};
+function exportRows(){
+  const set = EXPORT_SETS[ui.exportSet||"tasks"];
+  const range = periodRange(ui.exportMode||"month", ui.exportDate||todayStr());
+  const list = set.list().filter(x=>{ const d=set.date(x); return !d || inPeriod(d,range); });
+  return {set, range, list};
+}
+function viewExportCenter(){
+  const {set, range, list} = exportRows();
+  return "<h2>📤 數據輸出中心</h2>"+
+    '<div class="card"><p class="small">所有功能數據都可以按日、星期、月輸出 PDF、Word、Excel。</p>'+
+    '<div class="toolbar"><select onchange="ui.exportSet=this.value;render()" aria-label="選擇數據">'+
+    Object.entries(EXPORT_SETS).map(([k,v])=>'<option value="'+k+'"'+((ui.exportSet||"tasks")===k?" selected":"")+">"+v.label+"</option>").join("")+"</select>"+
+    '<select onchange="ui.exportMode=this.value;render()" aria-label="輸出期間">'+
+    [["date","按日"],["week","按星期"],["month","按月"],["all","全部"]].map(o=>
+      '<option value="'+o[0]+'"'+((ui.exportMode||"month")===o[0]?" selected":"")+">"+o[1]+"</option>").join("")+"</select>"+
+    '<input type="date" value="'+(ui.exportDate||todayStr())+'" onchange="ui.exportDate=this.value;render()" aria-label="選擇日期"></div>'+
+    "<p><strong>"+esc(set.label)+"</strong> · "+esc(range.label)+" · 共 "+list.length+" 條</p>"+
+    '<div class="btn-row"><button class="btn" onclick="exportData(\'pdf\')">輸出 PDF</button>'+
+    '<button class="btn secondary" onclick="exportData(\'word\')">輸出 Word</button>'+
+    '<button class="btn secondary" onclick="exportData(\'excel\')">輸出 Excel</button></div></div>';
+}
+function exportData(kind){
+  const {set, range, list} = exportRows();
+  const name = "新發清潔-"+set.label+"-"+(ui.exportMode||"month")+"-"+range.from;
+  const rows = list.map(set.row);
+  if(kind==="excel"){
+    const csv = [set.cols].concat(rows)
+      .map(row=>row.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    downloadBlob(csv,"text/csv;charset=utf-8",name+".csv");
+    toast("Excel 檔案已輸出（CSV 格式，Excel 可直接開啟）。"); return;
+  }
+  const html = "<html><head><meta charset='utf-8'><title>"+esc(name)+"</title></head><body>"+
+    "<h1>新發清潔 — "+esc(set.label)+"</h1><p>期間："+esc(range.label)+" · 共 "+list.length+
+    " 條 · 產生日期："+todayStr()+"</p>"+
+    '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%"><thead><tr>'+
+    set.cols.map(c=>"<th>"+esc(c)+"</th>").join("")+"</tr></thead><tbody>"+
+    rows.map(row=>"<tr>"+row.map(c=>"<td>"+esc(String(c==null?"":c))+"</td>").join("")+"</tr>").join("")+
+    "</tbody></table></body></html>";
+  if(kind==="word"){
+    downloadBlob(html,"application/msword;charset=utf-8",name+".doc");
+    toast("Word 檔案已輸出。"); return;
+  }
+  const win = window.open("","_blank");
+  if(!win){ toast("瀏覽器阻擋咗新視窗，請允許彈出視窗再試。","error"); return; }
+  win.document.write(html+"<script>setTimeout(function(){window.print()},800)<\/script>");
+  win.document.close();
+  toast("已開啟列印預覽，揀「儲存為 PDF」就得。");
+}
+
 /* ---------- 主管／隊長工作台 ---------- */
 function queueItems(){
   const tasks = scopedTasks();
@@ -2470,9 +2644,27 @@ function exportCsv(){
 
 /* ---------- 後台：權限矩陣與重置 ---------- */
 function viewAdmin(){
+  const counts = [["工單",state.tasks.length],["工作記錄",(state.workRecords||[]).length],
+    ["打卡",state.attendance.length],["排班",state.schedules.length],
+    ["假期申請",(state.leaveRequests||[]).length],["申請",state.requests.length],
+    ["員工",state.people.length],["站點",state.sites.length],
+    ["工作地點",(state.locations||[]).length],["物資",state.materials.length],
+    ["設備",state.equipment.length],["知識庫",state.kb.length],
+    ["文件",state.documents.length],["通告條例",(state.companyPosts||[]).length],
+    ["通知",state.notifications.length]];
   let h = "<h1>後台管理</h1>"+
+    '<div class="chips">'+[["admin-overview","數據總覽"],["admin-analytics","數據分析"],
+      ["admin-export","數據輸出"],["admin-perm","權限"],["admin-sites","站點地點"],
+      ["admin-report","工作報告"],["admin-maint","維護"]].map(c=>
+      '<button class="chip" onclick="document.getElementById(\''+c[0]+'\').scrollIntoView({behavior:\'smooth\'})">'+c[1]+"</button>").join("")+"</div>"+
+    '<h2 id="admin-overview">數據總覽</h2><div class="grid cards">'+
+    counts.map(c=>'<article class="card kpi"><div class="small">'+c[0]+
+      '</div><div class="kpi-num">'+c[1]+"</div></article>").join("")+"</div>"+
+    '<div id="admin-analytics"></div>'+viewAnalytics()+
+    '<div id="admin-export"></div>'+
+
     '<div class="alert info">權限矩陣開關會即時影響該角色的導航入口：關閉的功能不會出現在導航，也不會留下按了無反應的死按鈕。</div>'+
-    "<h2>角色權限矩陣</h2>"+'<div class="table-wrap"><table><thead><tr><th>角色</th>'+
+    "<h2 id=\"admin-perm\">角色權限矩陣</h2>"+'<div class="table-wrap"><table><thead><tr><th>角色</th>'+
     MATRIX_PAGES.map(p=>"<th>"+PAGES[p].label+"</th>").join("")+"</tr></thead><tbody>"+
     Object.keys(ROLES).map(r=>"<tr><td><strong>"+ROLES[r].label+"</strong></td>"+
       MATRIX_PAGES.map(p=>{
@@ -2484,11 +2676,11 @@ function viewAdmin(){
       }).join("")+"</tr>").join("")+
     "</tbody></table></div>"+
     '<p class="small">「—」表示該角色本身不設此功能（例如前線員工不設後台）。</p>'+
-    "<h2>站點</h2>"+'<div class="grid cards">'+state.sites.map(s=>
+    "<h2 id=\"admin-sites\">站點</h2>"+'<div class="grid cards">'+state.sites.map(s=>
       '<article class="card"><div class="task-title">📍 '+esc(s.name)+'</div><p class="small">'+esc(s.area)+
       " · 人員 "+state.people.filter(p=>p.siteId===s.id).length+" 人 · 今日工單 "+
       state.tasks.filter(t=>t.siteId===s.id && t.date===todayStr()).length+" 張</p></article>").join("")+"</div>"+
-    viewLocationsAdmin()+viewWorkReport()+
+    viewLocationsAdmin()+'<div id="admin-report"></div>'+viewWorkReport()+'<div id="admin-maint"></div>'+
     (MODE==="cloud"
       ? "<h2>維護</h2>"+'<div class="card"><p><strong>正式模式維護</strong></p>'+
         '<p class="small">正式雲端數據唔設一鍵重置，避免誤刪真數據。資料庫備份同還原請喺 Supabase Dashboard 處理。</p></div>'
