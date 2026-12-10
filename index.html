@@ -237,17 +237,18 @@ const PAGES = {
   documents:    {label:"文件",     ico:"📄"},
   reports:      {label:"報表",     ico:"📊"},
   admin:        {label:"後台",     ico:"⚙️"},
+  records:      {label:"工作記錄", ico:"📝"},
   hr:           {label:"人事",     ico:"👥"},
   notifications:{label:"通知",     ico:"🔔"}
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","notifications","hr"],
-  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","notifications","hr"],
-  supervisor: ["overview","tasks","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr"],
-  leader:     ["overview","tasks","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr"],
+  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","notifications","hr","records"],
+  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","notifications","hr","records"],
+  supervisor: ["overview","tasks","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr","records"],
+  leader:     ["overview","tasks","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr","records"],
   cleaner:    ["overview","tasks","attendance","knowledge","documents","notifications","hr"],
-  worker:     ["overview","tasks","attendance","knowledge","documents","notifications","hr"],
+  worker:     ["overview","tasks","attendance","knowledge","documents","notifications","hr","records"],
   technician: ["overview","tasks","attendance","resources","knowledge","documents","notifications","hr"]
 };
 /* 後台權限矩陣可開關的功能頁 */
@@ -424,7 +425,7 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, leaveRequests:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, leaveRequests:[], workRecords:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -501,7 +502,7 @@ function toast(msg,kind){
 let currentPage = "overview";
 let ui = { taskQ:"", taskStatus:"all", taskSite:"all", taskMine:false, taskToday:true, taskShowDone:false,
            queueFilter:"all", resTab:"people", resQ:"", kbQ:"", kbCat:"全部", docQ:"", docStatus:"all",
-           reportSite:"all", reportDays:7 };
+           reportSite:"all", reportDays:7, reportMode:"date", reportDate:"" };
 
 function go(page){
   if(!can(page)){ toast("你目前的角色沒有此功能的權限","error"); return; }
@@ -551,7 +552,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, hr:viewHR, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, records:viewRecords, notifications:viewNotifications };
   app.innerHTML = (views[currentPage] || viewOverview)();
 }
 function kpiCard(num,label,sub){
@@ -1358,6 +1359,229 @@ async function submitAddEmployee(){
   }
 }
 
+/* ---------- 外圍隊工作記錄 + 工作報告 ---------- */
+function canEditRecord(r){
+  return r.personId===me().id || isCompanyRole() ||
+    (state.currentRole==="leader" && r.siteId && r.siteId===me().siteId);
+}
+function recordCard(r){
+  const p = person(r.personId);
+  const photos = (r.photoPaths||[]).map(path=>
+    '<img class="record-photo" data-record-photo="'+esc(path)+'" alt="工作相片" style="max-width:160px;border-radius:8px;margin:4px">').join("");
+  return '<article class="card"><div class="task-head"><strong>'+esc(r.item)+"</strong>"+
+    '<span class="badge st-completed">'+r.date+" "+r.time+"</span></div>"+
+    '<div class="meta"><span>👤 '+esc(p?p.name:"—")+"</span>"+
+    "<span>📍 "+esc(r.location||site(r.siteId).name)+"</span></div>"+
+    (r.content?'<p>'+esc(r.content)+"</p>":"")+
+    (photos?'<div>'+photos+"</div>":"")+
+    (canEditRecord(r)
+      ? '<div class="btn-row"><button class="btn secondary" onclick="openRecordEdit(\''+r.id+'\')">✏️ 更改</button>'+
+        '<button class="btn warn" onclick="deleteRecord(\''+r.id+'\')">🗑️ 刪除</button></div>' : "")+
+    "</article>";
+}
+async function fillRecordPhotos(){
+  if(MODE!=="cloud") return;
+  const imgs = document.querySelectorAll("[data-record-photo]");
+  for(const img of imgs){
+    if(img.src) continue;
+    const {data, error} = await sb.storage.from("work-records")
+      .createSignedUrl(img.dataset.recordPhoto, 3600);
+    if(!error && data) img.src = data.signedUrl;
+  }
+}
+function viewRecords(){
+  const list = (state.workRecords||[]).slice()
+    .sort((a,b)=>(b.date+" "+b.time).localeCompare(a.date+" "+a.time));
+  setTimeout(fillRecordPhotos, 50);
+  return "<h1>工作記錄</h1>"+
+    '<p class="muted">外圍隊隊員同隊長記錄每日工作項目、地點、內容同相片。隊長可以更改或刪除團隊記錄。</p>'+
+    '<div class="btn-row"><button class="btn" onclick="openRecordEdit()">➕ 新增工作記錄</button></div>'+
+    (list.length ? '<div class="grid cards">'+list.map(recordCard).join("")+"</div>"
+      : emptyState("📝","暫時沒有工作記錄。撳「新增工作記錄」開始。"))+
+    (isManagerRole() ? viewWorkReport() : "");
+}
+function openRecordEdit(id){
+  const r = id ? (state.workRecords||[]).find(x=>x.id===id) : null;
+  openModal(modalHead(r?"更改工作記錄":"新增工作記錄")+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">工作項目 <span class="req">*</span><input type="text" id="wrItem" value="'+esc(r?r.item:"")+'" placeholder="例如：公園草地修剪"></label>'+
+    '<label class="field">地點<input type="text" id="wrLocation" value="'+esc(r?r.location:"")+'" placeholder="例如：海濱公園東門"></label>'+
+    '<label class="field">工作內容<textarea id="wrContent" placeholder="做咗啲乜、完成情況、有冇異常">'+esc(r?r.content:"")+"</textarea></label>"+
+    '<label class="field">日期<input type="date" id="wrDate" value="'+(r?r.date:todayStr())+'"></label>'+
+    '<label class="field">時間<input type="time" id="wrTime" value="'+(r?r.time:nowTime())+'"></label>'+
+    '<label class="field">相片（拍攝或上傳，可多張）<input type="file" id="wrPhotos" accept="image/*" capture="environment" multiple></label>'+
+    (r && r.photoPaths && r.photoPaths.length
+      ? '<p class="small">現有相片 '+r.photoPaths.length+' 張；新相片會加喺後面。</p>' : "")+
+    '<div class="btn-row"><button class="btn" id="wrBtn" onclick="submitRecord('+(r?"'"+r.id+"'":"")+")\">儲存記錄</button>"+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function submitRecord(id){
+  const item = $("wrItem").value.trim();
+  if(!item){ formError("請填工作項目。"); return; }
+  const payload = {item, location:$("wrLocation").value.trim(),
+    content:$("wrContent").value.trim(), date:$("wrDate").value||todayStr(),
+    time:$("wrTime").value||nowTime()};
+  const files = $("wrPhotos").files ? [...$("wrPhotos").files] : [];
+  if(MODE!=="cloud"){
+    state.workRecords = state.workRecords || [];
+    if(id){ const r = state.workRecords.find(x=>x.id===id); Object.assign(r,payload); }
+    else state.workRecords.unshift({id:"WR"+Date.now(), personId:me().id, siteId:me().siteId,
+      photoPaths:[], ...payload});
+    save(); closeModal(); render(); toast("工作記錄已儲存（示範模式，相片只限正式模式）。"); return;
+  }
+  const btn = $("wrBtn"); btn.disabled = true; btn.textContent = "儲存中…";
+  try{
+    let recordId = id, existingPaths = [];
+    if(id){
+      const cur = (state.workRecords||[]).find(x=>x.id===id);
+      existingPaths = cur ? (cur.photoPaths||[]) : [];
+      const {error} = await sb.from("work_records").update({
+        item:payload.item, location:payload.location, content:payload.content,
+        work_date:payload.date, work_time:payload.time,
+        updated_at:new Date().toISOString()}).eq("id",id);
+      if(error) throw error;
+    }else{
+      const {data, error} = await sb.from("work_records").insert({
+        profile_id:me().id, site_id:me().siteId, item:payload.item,
+        location:payload.location, content:payload.content,
+        work_date:payload.date, work_time:payload.time})
+        .select("id").single();
+      if(error) throw error;
+      recordId = data.id;
+    }
+    const newPaths = [];
+    for(const file of files){
+      const ext = (file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+      const path = recordId+"/photo-"+Date.now()+"-"+newPaths.length+"."+ext;
+      const {error} = await sb.storage.from("work-records")
+        .upload(path, file, {contentType:file.type||"image/jpeg", upsert:false});
+      if(error) throw error;
+      newPaths.push(path);
+    }
+    if(newPaths.length){
+      const {error} = await sb.from("work_records")
+        .update({photo_paths:[...existingPaths, ...newPaths]}).eq("id",recordId);
+      if(error) throw error;
+    }
+    closeModal(); await refreshCloud(); toast("工作記錄已儲存。");
+  }catch(e){
+    btn.disabled = false; btn.textContent = "儲存記錄";
+    formError(sbErrorMsg(e));
+  }
+}
+async function deleteRecord(id){
+  if(!confirm("確定刪除呢條工作記錄？")) return;
+  if(MODE==="cloud"){
+    const r = (state.workRecords||[]).find(x=>x.id===id);
+    if(r && r.photoPaths && r.photoPaths.length)
+      await sb.storage.from("work-records").remove(r.photoPaths);
+    const {error} = await sb.from("work_records").delete().eq("id",id);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); toast("工作記錄已刪除。"); return;
+  }
+  state.workRecords = (state.workRecords||[]).filter(x=>x.id!==id);
+  save(); render(); toast("工作記錄已刪除（示範模式）。");
+}
+/* 後台工作報告：按日 / 星期 / 月篩選，輸出 PDF / Word / Excel */
+function reportRange(){
+  const mode = ui.reportMode || "date";
+  const base = ui.reportDate || todayStr();
+  const d = new Date(base+"T00:00:00");
+  if(mode==="date") return {from:base, to:base, label:fmtDate(base)};
+  if(mode==="week"){
+    const monday = addDays(d, -((d.getDay()+6)%7));
+    const sunday = addDays(monday, 6);
+    return {from:dstr(monday), to:dstr(sunday),
+      label:fmtDate(dstr(monday))+" 至 "+fmtDate(dstr(sunday))+"（星期）"};
+  }
+  const first = new Date(d.getFullYear(), d.getMonth(), 1);
+  const last = new Date(d.getFullYear(), d.getMonth()+1, 0);
+  return {from:dstr(first), to:dstr(last),
+    label:d.getFullYear()+"年"+(d.getMonth()+1)+"月"};
+}
+function reportRecords(){
+  const {from,to} = reportRange();
+  return (state.workRecords||[]).filter(r=>r.date>=from && r.date<=to)
+    .sort((a,b)=>(a.date+" "+a.time).localeCompare(b.date+" "+b.time));
+}
+function viewWorkReport(){
+  const {label} = reportRange();
+  const list = reportRecords();
+  setTimeout(fillRecordPhotos, 50);
+  return "<h2>工作報告（外圍隊工作記錄）</h2>"+
+    '<div class="card"><div class="toolbar">'+
+    '<select onchange="ui.reportMode=this.value;render()" aria-label="報告期間">'+
+    [["date","按日期"],["week","按星期"],["month","按月"]].map(o=>
+      '<option value="'+o[0]+'"'+((ui.reportMode||"date")===o[0]?" selected":"")+">"+o[1]+"</option>").join("")+"</select>"+
+    '<input type="date" value="'+(ui.reportDate||todayStr())+'" onchange="ui.reportDate=this.value;render()" aria-label="選擇日期">'+
+    "</div>"+
+    "<p><strong>"+esc(label)+"</strong> · 共 "+list.length+" 條記錄</p>"+
+    '<div class="btn-row">'+
+    '<button class="btn" onclick="exportReport(\'pdf\')">輸出 PDF</button>'+
+    '<button class="btn secondary" onclick="exportReport(\'word\')">輸出 Word</button>'+
+    '<button class="btn secondary" onclick="exportReport(\'excel\')">輸出 Excel</button></div></div>'+
+    (list.length ? '<div class="grid cards">'+list.map(recordCard).join("")+"</div>"
+      : emptyState("📝","呢段期間暫時沒有工作記錄。"));
+}
+async function reportHtml(withPhotos){
+  const {label} = reportRange();
+  const list = reportRecords();
+  let rows = "";
+  for(const r of list){
+    const p = person(r.personId);
+    let photoHtml = "";
+    if(withPhotos && MODE==="cloud" && r.photoPaths && r.photoPaths.length){
+      for(const path of r.photoPaths){
+        const {data} = await sb.storage.from("work-records").createSignedUrl(path, 3600);
+        if(data) photoHtml += '<img src="'+data.signedUrl+'" style="max-width:220px;margin:4px">';
+      }
+    }else if(r.photoPaths && r.photoPaths.length){
+      photoHtml = r.photoPaths.length+" 張相片";
+    }
+    rows += "<tr><td>"+r.date+" "+r.time+"</td><td>"+esc(p?p.name:"—")+"</td><td>"+
+      esc(r.item)+"</td><td>"+esc(r.location||site(r.siteId).name)+"</td><td>"+
+      esc(r.content)+"</td><td>"+photoHtml+"</td></tr>";
+  }
+  return "<h1>CleanOps 工作報告</h1><p>期間："+esc(label)+" · 共 "+list.length+
+    " 條記錄 · 產生日期："+todayStr()+"</p>"+
+    '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%">'+
+    "<thead><tr><th>日期時間</th><th>員工</th><th>工作項目</th><th>地點</th><th>工作內容</th><th>相片</th></tr></thead>"+
+    "<tbody>"+rows+"</tbody></table>";
+}
+function downloadBlob(content, type, filename){
+  const blob = new Blob(["\ufeff"+content], {type});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+async function exportReport(kind){
+  const {from} = reportRange();
+  const name = "工作報告-"+(ui.reportMode||"date")+"-"+from;
+  if(kind==="excel"){
+    const list = reportRecords();
+    const csv = [["日期","時間","員工","工作項目","地點","工作內容","相片數量"]]
+      .concat(list.map(r=>{ const p=person(r.personId);
+        return [r.date,r.time,p?p.name:"",r.item,r.location||site(r.siteId).name,
+          r.content,(r.photoPaths||[]).length]; }))
+      .map(row=>row.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    downloadBlob(csv, "text/csv;charset=utf-8", name+".csv");
+    toast("Excel 檔案已輸出（CSV 格式，Excel 可直接開啟）。"); return;
+  }
+  const html = "<html><head><meta charset='utf-8'><title>"+name+"</title></head><body>"+
+    await reportHtml(kind==="pdf")+"</body></html>";
+  if(kind==="word"){
+    downloadBlob(html, "application/msword;charset=utf-8", name+".doc");
+    toast("Word 檔案已輸出。"); return;
+  }
+  const win = window.open("", "_blank");
+  if(!win){ toast("瀏覽器阻擋咗新視窗，請允許彈出視窗再試。","error"); return; }
+  win.document.write(html+
+    "<script>setTimeout(function(){window.print()},800)<\/script>");
+  win.document.close();
+  toast("已開啟列印預覽，揀「儲存為 PDF」就得。");
+}
+
 /* ---------- 主管／隊長工作台 ---------- */
 function queueItems(){
   const tasks = scopedTasks();
@@ -1927,6 +2151,7 @@ function viewAdmin(){
       '<article class="card"><div class="task-title">📍 '+esc(s.name)+'</div><p class="small">'+esc(s.area)+
       " · 人員 "+state.people.filter(p=>p.siteId===s.id).length+" 人 · 今日工單 "+
       state.tasks.filter(t=>t.siteId===s.id && t.date===todayStr()).length+" 張</p></article>").join("")+"</div>"+
+    viewWorkReport()+
     (MODE==="cloud"
       ? "<h2>維護</h2>"+'<div class="card"><p><strong>正式模式維護</strong></p>'+
         '<p class="small">正式雲端數據唔設一鍵重置，避免誤刪真數據。資料庫備份同還原請喺 Supabase Dashboard 處理。</p></div>'
@@ -2135,7 +2360,8 @@ async function loadCloudData(){
     schedules: sb.from("schedules").select("*").gte("work_date",dstr(monday)).lte("work_date",dstr(addDays(monday,6))),
     requests: sb.from("queue_items").select("*").order("created_at",{ascending:false}).limit(100),
     permissions: sb.from("permissions").select("*"),
-    leaveRequests: sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(200)
+    leaveRequests: sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(200),
+    workRecords: sb.from("work_records").select("*").order("work_date",{ascending:false}).limit(500)
   };
   const keys = Object.keys(queries);
   const results = await Promise.all(keys.map(k=>queries[k]));
@@ -2205,6 +2431,9 @@ async function loadCloudData(){
     leaveRequests: rows.leaveRequests.map(r=>({id:r.id, personId:r.profile_id, type:r.leave_type,
       startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
       status:r.status, decisionNote:r.decision_note||""})),
+    workRecords: rows.workRecords.map(r=>({id:r.id, personId:r.profile_id, siteId:r.site_id,
+      item:r.item, location:r.location||"", content:r.content||"",
+      date:r.work_date, time:(r.work_time||"").slice(0,5), photoPaths:r.photo_paths||[]})),
     permissions,
     counters:{task:0, notif:0, req:0, sched:0, person:0}
   };
