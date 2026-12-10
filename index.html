@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>CleanOps 改進版 — 清潔及外圍隊工作管理系統</title>
+<title>新發清潔 — 清潔及外圍隊工作管理系統</title>
 <style>
 :root{
   --navy:#0f3b4c; --teal:#0e7c7b; --teal-dark:#0a5f5e; --teal-light:#e3f2f1;
@@ -181,7 +181,7 @@ footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);fo
 </head>
 <body>
 <header>
-  <div class="logo">Clean<span>Ops</span> 改進版</div>
+  <div class="logo">新發<span>清潔</span></div>
   <span class="demo-badge" id="modeBadge">載入中…</span>
   <div class="header-spacer"></div>
   <button class="bell" id="bellBtn" onclick="go('notifications')" aria-label="通知中心">🔔 通知<span class="count" id="bellCount" style="display:none">0</span></button>
@@ -192,7 +192,7 @@ footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);fo
   <div class="identity" id="identityLine"></div>
 </header>
 <main id="app" aria-live="polite"></main>
-<footer id="pageFooter">CleanOps 改進版 — 正式模式使用 Supabase 真登入同雲端數據；示範模式資料只存此瀏覽器 localStorage。</footer>
+<footer id="pageFooter">新發清潔 — 正式模式使用 Supabase 真登入同雲端數據；示範模式資料只存此瀏覽器 localStorage。</footer>
 <nav class="bottom" id="bottomNav" aria-label="主要導航"></nav>
 <div class="modal-back" id="modalBack" onclick="if(event.target===this)closeModal()">
   <div class="modal" role="dialog" aria-modal="true" id="modalBox"></div>
@@ -202,7 +202,7 @@ footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);fo
 <script>
 "use strict";
 /* ============================================================
-   CleanOps 改進版 — 單檔應用
+   新發清潔 — 單檔應用
    正式模式：Supabase Auth + Postgres + Storage + Realtime（RLS 把關）
    示範模式：localStorage 示範資料 + 角色切換，與正式數據完全分隔
    ============================================================ */
@@ -527,8 +527,8 @@ function render(){
   ha.style.display = "flex";
   ha.textContent = MODE==="cloud" ? "登出" : "返回登入";
   $("pageFooter").textContent = MODE==="cloud"
-    ? "CleanOps 改進版（正式模式）— 數據儲存在 Supabase 雲端，按角色權限存取。"
-    : "CleanOps 改進版（示範模式）— 虛構示範資料，只存此瀏覽器 localStorage，不會傳送到伺服器。";
+    ? "新發清潔（正式模式）— 數據儲存在 Supabase 雲端，按角色權限存取。"
+    : "新發清潔（示範模式）— 虛構示範資料，只存此瀏覽器 localStorage，不會傳送到伺服器。";
   /* 角色切換器（只限示範模式） */
   const sel = $("roleSelect");
   sel.innerHTML = Object.keys(ROLES).map(r=>{
@@ -1569,7 +1569,7 @@ async function reportHtml(withPhotos){
       esc(r.item)+"</td><td>"+esc(r.location||site(r.siteId).name)+"</td><td>"+
       esc(r.content)+"</td><td>"+photoHtml+"</td></tr>";
   }
-  return "<h1>CleanOps 工作報告</h1><p>期間："+esc(label)+" · 共 "+list.length+
+  return "<h1>新發清潔工作報告</h1><p>期間："+esc(label)+" · 共 "+list.length+
     " 條記錄 · 產生日期："+todayStr()+"</p>"+
     '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%">'+
     "<thead><tr><th>日期時間</th><th>員工</th><th>工作項目</th><th>地點</th><th>工作內容</th><th>相片</th></tr></thead>"+
@@ -2313,7 +2313,7 @@ function showAuth(tab, msg){
       '<div class="btn-row"><button class="btn" id="authBtn" onclick="authForgot()">寄出重設連結</button></div>';
   }
   $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card">'+
-    '<div class="auth-logo">Clean<span>Ops</span> 改進版</div>'+
+    '<div class="auth-logo">新發<span>清潔</span></div>'+
     '<p style="text-align:center" class="muted">清潔及外圍隊工作管理系統（正式模式）</p>'+
     (msg?'<div class="alert info">'+esc(msg)+"</div>":"")+
     (cdnOk?"":'<div class="alert warn">登入元件載入失敗（網絡或 CDN 問題），正式登入暫時用唔到；你可以先用下面示範模式，或者重新整理再試。</div>')+

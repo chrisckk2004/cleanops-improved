@@ -1,4 +1,4 @@
-# CleanOps 改進版 — 清潔及外圍隊工作管理系統
+# 新發清潔 — 清潔及外圍隊工作管理系統
 
 一個手機優先的清潔／外圍隊營運管理系統，根據對原站 CleanOps Mobile 的深入研究重新設計，逐一修復原站已確認的問題（研究摘要見 [`docs/RESEARCH.md`](docs/RESEARCH.md)）。
 
