@@ -252,6 +252,7 @@ const PAGES = {
   materials:    {label:"物資管理", ico:"🧴"},
   equipment:    {label:"設備管理", ico:"🔧"},
   tenders:      {label:"投標系統", ico:"📑"},
+  safety:       {label:"安全巡查", ico:"🦺"},
   tenders:{label:"投標項目", date:t=>t.deadline||null, cols:["投標項目","客戶","地點","截止","狀態","人數","每月投標價","合約總價"],
     row:t=>{const c=tenderCalc(t);return [t.title,t.client,t.location,t.deadline||"",TENDER_STATUS[t.status]||t.status,t.headcount,Math.round(c.monthly),Math.round(c.contract)];},
     list:()=>state.tenders||[]},
@@ -262,9 +263,9 @@ const PAGES = {
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","analytics","company","notifications","hr","records","attendance"],
-  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","analytics","company","notifications","hr","records","attendance"],
-  supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","analytics","company","notifications","hr"],
+  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","company","notifications","hr","records","attendance"],
+  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","company","notifications","hr","records","attendance"],
+  supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","safety","analytics","company","notifications","hr"],
   leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
   cleaner:    ["overview","tasks","records","attendance","knowledge","documents","materials","company","notifications","hr"],
   worker:     ["overview","tasks","records","attendance","knowledge","documents","materials","company","notifications","hr"],
@@ -444,7 +445,7 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -571,7 +572,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, safety:viewSafety, notifications:viewNotifications };
   app.innerHTML = (views[currentPage] || viewOverview)();
 }
 function kpiCard(num,label,sub){
@@ -2621,6 +2622,185 @@ async function deleteTender(id){
 }
 
 
+/* ---------- 安全巡查（主管/管理層/董事） ---------- */
+const SAFETY_ITEMS = ["地面濕滑及告示牌","化學品存放及標籤","個人防護裝備（手套/口罩）",
+  "機械設備安全","高空作業安全","電線及插座","消防通道暢通","急救箱齊備","制服及儀容","垃圾處理及衛生"];
+const SAFETY_RESULT = {pass:"✅ 合格",improve:"⚠️ 需改善",fail:"❌ 不合格",na:"— 不適用"};
+function safetyActionsOf(id){ return (state.safetyActions||[]).filter(a=>a.inspectionId===id); }
+function viewSafety(){
+  if(!["director","management","supervisor"].includes(me().role))
+    return emptyState("🔒","安全巡查只限主管、管理層及董事。");
+  const list = [...(state.safetyInspections||[])].sort((a,b)=>b.date.localeCompare(a.date));
+  const overdue = (state.safetyActions||[]).filter(a=>a.status==="pending"&&a.dueDate&&a.dueDate<todayStr());
+  const openCount = list.filter(i=>i.status==="open").length;
+  return "<h1>🦺 安全巡查</h1>"+
+    '<p class="small">巡查地盤安全、記錄發現同改善建議、跟進事項到期提醒，可輸出巡查報告。</p>'+
+    (overdue.length?'<div class="alert warn">🔴 '+overdue.length+" 項跟進事項已逾期："+
+      overdue.map(a=>esc(a.title)).join("、")+"</div>":"")+
+    '<div class="grid cards">'+
+    '<article class="card kpi"><div class="small">巡查總數</div><div class="kpi-num">'+list.length+'</div><div class="small">未結案 '+openCount+"</div></article>"+
+    '<article class="card kpi"><div class="small">待跟進事項</div><div class="kpi-num">'+
+      (state.safetyActions||[]).filter(a=>a.status==="pending").length+'</div><div class="small">逾期 '+overdue.length+"</div></article>"+
+    '<article class="card kpi"><div class="small">不合格巡查</div><div class="kpi-num">'+
+      list.filter(i=>i.overall==="fail").length+'</div><div class="small">需改善 '+list.filter(i=>i.overall==="improve").length+"</div></article></div>"+
+    '<div class="btn-row"><button class="btn" onclick="openSafetyEdit()">➕ 新增巡查</button>'+
+    '<button class="btn secondary" onclick="exportSafetyReport()">📤 輸出巡查報告</button></div>'+
+    (list.length?'<div class="grid cards">'+list.map(i=>{
+      const acts = safetyActionsOf(i.id);
+      return '<article class="card"><div class="task-head"><span class="badge '+
+        (i.overall==="pass"?"st-completed":i.overall==="fail"?"st-abnormal":"st-pending_accept")+'">'+
+        SAFETY_RESULT[i.overall]+"</span>"+
+        '<span class="badge '+(i.status==="open"?"pri-high":"st-unassigned")+'">'+
+        (i.status==="open"?"跟進中":"已結案")+"</span></div>"+
+        '<div class="task-title">📍 '+esc(site(i.siteId).name)+(i.location?" · "+esc(i.location):"")+"</div>"+
+        '<p class="small">巡查日期 '+i.date+" · 巡查員 "+esc(i.inspectorId?person(i.inspectorId).name:"—")+"</p>"+
+        ((i.checklist||[]).length?'<p class="small">'+i.checklist.map(c=>esc(c.item)+"："+SAFETY_RESULT[c.result]).join("<br>")+"</p>":"")+
+        (i.findings?'<p>🔍 發現：'+esc(i.findings)+"</p>":"")+
+        (i.suggestions?'<p>💡 改善建議：'+esc(i.suggestions)+"</p>":"")+
+        ((i.photoPaths||[]).length?'<p class="small">📎 相片 '+i.photoPaths.length+" 張</p>":"")+
+        (acts.length?'<div><strong>📌 跟進事項</strong>'+acts.map(a=>
+          '<div class="btn-row" style="align-items:center"><span>'+
+          (a.status==="done"?"✅":"⏳")+" "+esc(a.title)+
+          (a.assigneeId?"（"+esc(person(a.assigneeId).name)+"）":"")+
+          (a.dueDate?" · 限期 "+a.dueDate:"")+
+          (a.status==="pending"&&a.dueDate&&a.dueDate<todayStr()?' <span class="badge pri-urgent">逾期</span>':"")+"</span>"+
+          (a.status==="pending"?'<button class="btn secondary small-btn" onclick="completeSafetyAction(\''+a.id+'\')">完成</button>':"")+
+          "</div>").join("")+"</div>":"")+
+        '<div class="btn-row"><button class="btn secondary small-btn" onclick="openSafetyEdit(\''+i.id+'\')">✏️ 修改</button>'+
+        '<button class="btn secondary small-btn" onclick="openSafetyAction(\''+i.id+'\')">📌 加跟進事項</button>'+
+        ((i.photoPaths||[]).length?'<button class="btn secondary small-btn" onclick="openSafetyPhotos(\''+i.id+'\')">📷 睇相</button>':"")+
+        (i.status==="open"?'<button class="btn secondary small-btn" onclick="closeSafety(\''+i.id+'\')">結案</button>':"")+
+        (isCompanyRole()?'<button class="btn warn small-btn" onclick="deleteSafety(\''+i.id+'\')">刪除</button>':"")+
+        "</div></article>";
+    }).join("")+"</div>"
+    :emptyState("🦺","暫時冇巡查記錄，撳「新增巡查」開始。"));
+}
+function openSafetyEdit(id){
+  const i = id ? (state.safetyInspections||[]).find(x=>x.id===id) : null;
+  const chk = {}; (i?i.checklist||[]:[]).forEach(c=>chk[c.item]=c.result);
+  const sites = state.sites.filter(s=>isCompanyRole()||s.id===me().siteId);
+  openModal(modalHead(i?"修改巡查":"新增安全巡查")+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">地盤 <span class="req">*</span><select id="sfSite">'+
+    sites.map(s=>'<option value="'+s.id+'"'+(i&&i.siteId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("")+"</select></label>"+
+    '<label class="field">巡查位置<input type="text" id="sfLocation" value="'+esc(i?i.location:"")+'" placeholder="例如：大堂、洗手間、停車場"></label>'+
+    '<label class="field">巡查日期<input type="date" id="sfDate" value="'+(i?i.date:todayStr())+'"></label>'+
+    "<h3>✅ 安全檢查清單</h3>"+
+    SAFETY_ITEMS.map((item,idx)=>'<label class="field">'+item+'<select id="sfChk'+idx+'">'+
+      Object.entries(SAFETY_RESULT).map(([k,label])=>'<option value="'+k+'"'+
+        ((chk[item]||"pass")===k?" selected":"")+">"+label+"</option>").join("")+"</select></label>").join("")+
+    '<label class="field">整體評級<select id="sfOverall">'+
+    [["pass","✅ 合格"],["improve","⚠️ 需改善"],["fail","❌ 不合格"]].map(([k,label])=>
+      '<option value="'+k+'"'+(i&&i.overall===k?" selected":"")+">"+label+"</option>").join("")+"</select></label>"+
+    '<label class="field">發現問題<textarea id="sfFindings" placeholder="記錄巡查發現嘅安全問題">'+esc(i?i.findings:"")+"</textarea></label>"+
+    '<label class="field">改善建議<textarea id="sfSuggestions" placeholder="建議點改善、邊個跟進">'+esc(i?i.suggestions:"")+"</textarea></label>"+
+    '<label class="field">巡查相片（拍攝或上傳，可多張）<input type="file" id="sfPhotos" multiple accept="image/*"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveSafety('+(i?"'"+i.id+"'":"null")+')">儲存巡查</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveSafety(id){
+  if(MODE!=="cloud"){ toast("安全巡查請用正式模式。","error"); return; }
+  const checklist = SAFETY_ITEMS.map((item,idx)=>({item,result:$("sfChk"+idx).value}));
+  const payload = {site_id:$("sfSite").value, location:$("sfLocation").value.trim(),
+    inspection_date:$("sfDate").value||todayStr(), overall:$("sfOverall").value, checklist,
+    findings:$("sfFindings").value.trim(), suggestions:$("sfSuggestions").value.trim()};
+  let inspId = id;
+  if(id){
+    const {error} = await sb.from("safety_inspections").update(payload).eq("id",id);
+    if(error){ cloudFail(error); return; }
+  }else{
+    const {data,error} = await sb.from("safety_inspections")
+      .insert(Object.assign({inspector_id:me().id},payload)).select("id").single();
+    if(error){ cloudFail(error); return; }
+    inspId = data.id;
+  }
+  const files = [...($("sfPhotos").files||[])];
+  if(files.length){
+    try{
+      const cur = id ? ((state.safetyInspections||[]).find(x=>x.id===id)||{}).photoPaths||[] : [];
+      const paths = [];
+      for(const file of files){
+        const ext = (file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
+        const path = inspId+"/"+Date.now()+"-"+paths.length+"."+ext;
+        const {error} = await sb.storage.from("safety-photos").upload(path,file,{contentType:file.type||undefined});
+        if(error) throw error;
+        paths.push(path);
+      }
+      const {error} = await sb.from("safety_inspections").update({photo_paths:[...cur,...paths]}).eq("id",inspId);
+      if(error) throw error;
+    }catch(e){ console.error(e); toast("巡查已儲存，但相片上傳失敗，請再試。","error"); }
+  }
+  closeModal(); await refreshCloud(); toast("巡查已儲存。");
+}
+function openSafetyAction(inspId){
+  const people = state.people.filter(p=>p.isActive!==false);
+  openModal(modalHead("加跟進事項")+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">跟進事項 <span class="req">*</span><input type="text" id="saTitle" placeholder="例如：更換損壞告示牌"></label>'+
+    '<label class="field">負責人<select id="saAssignee"><option value="">未指派</option>'+
+    people.map(p=>'<option value="'+p.id+'">'+esc(p.name)+"（"+ROLES[p.role].label+"）</option>").join("")+"</select></label>"+
+    '<label class="field">限期<input type="date" id="saDue" value="'+addDaysStr(todayStr(),7)+'"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveSafetyAction(\''+inspId+'\')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveSafetyAction(inspId){
+  const title = $("saTitle").value.trim();
+  if(!title){ formError("請填跟進事項。"); return; }
+  const assignee = $("saAssignee").value||null;
+  const {error} = await sb.from("safety_actions").insert({inspection_id:inspId,title,
+    assignee_id:assignee, due_date:$("saDue").value||null});
+  if(error){ cloudFail(error); return; }
+  if(assignee && assignee!==me().id){
+    await sb.from("notifications").insert({profile_id:assignee,kind:"safety",
+      title:"🦺 安全跟進事項",body:title+"（限期 "+($("saDue").value||"—")+"）"});
+  }
+  closeModal(); await refreshCloud(); toast("跟進事項已加入。");
+}
+async function completeSafetyAction(id){
+  const {error} = await sb.from("safety_actions").update({status:"done"}).eq("id",id);
+  if(error){ cloudFail(error); return; }
+  await refreshCloud(); toast("跟進事項已完成 ✅");
+}
+async function closeSafety(id){
+  const pending = safetyActionsOf(id).filter(a=>a.status==="pending").length;
+  if(pending && !confirm("仲有 "+pending+" 項跟進未完成，確定結案？")) return;
+  const {error} = await sb.from("safety_inspections").update({status:"closed"}).eq("id",id);
+  if(error){ cloudFail(error); return; }
+  await refreshCloud(); toast("巡查已結案。");
+}
+async function deleteSafety(id){
+  if(!confirm("確定刪除呢次巡查記錄？")) return;
+  const {error} = await sb.from("safety_inspections").delete().eq("id",id);
+  if(error){ cloudFail(error); return; }
+  await refreshCloud(); toast("巡查已刪除。");
+}
+async function openSafetyPhotos(id){
+  const i = (state.safetyInspections||[]).find(x=>x.id===id); if(!i) return;
+  const imgs = [];
+  for(const path of i.photoPaths||[]){
+    const {data} = await sb.storage.from("safety-photos").createSignedUrl(path,3600);
+    if(data) imgs.push('<img src="'+data.signedUrl+'" style="width:100%;border-radius:8px;margin:.3rem 0">');
+  }
+  openModal(modalHead("巡查相片 — "+site(i.siteId).name)+
+    (imgs.join("")||'<p class="small">未有相片。</p>')+
+    '<div class="btn-row"><button class="btn secondary" onclick="closeModal()">關閉</button></div>');
+}
+function exportSafetyReport(){
+  const list = [...(state.safetyInspections||[])].sort((a,b)=>b.date.localeCompare(a.date));
+  if(!list.length){ toast("暫時冇巡查記錄。","error"); return; }
+  const rows = list.map(i=>{
+    const acts = safetyActionsOf(i.id);
+    return [i.date,site(i.siteId).name,i.location,i.inspectorId?person(i.inspectorId).name:"",
+      SAFETY_RESULT[i.overall],i.findings,i.suggestions,
+      acts.map(a=>(a.status==="done"?"✅":"⏳")+a.title+(a.dueDate?"（限期"+a.dueDate+"）":"")).join("；"),
+      i.status==="open"?"跟進中":"已結案"];
+  });
+  const head = ["巡查日期","地盤","位置","巡查員","整體評級","發現問題","改善建議","跟進事項","狀態"];
+  const csv = [head,...rows].map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  downloadBlob(csv,"text/csv;charset=utf-8","安全巡查報告-"+todayStr()+".csv");
+  toast("巡查報告已輸出（Excel 可開啟）。");
+}
+
 /* ---------- 主管／隊長工作台 ---------- */
 function queueItems(){
   const tasks = scopedTasks();
@@ -3567,6 +3747,8 @@ async function loadCloudData(){
     schedules: sb.from("schedules").select("*").gte("work_date",dstr(monday)).lte("work_date",dstr(addDays(monday,6))),
     requests: sb.from("queue_items").select("*").order("created_at",{ascending:false}).limit(100),
     permissions: sb.from("permissions").select("*"),
+    safetyInspections: sb.from("safety_inspections").select("*").order("inspection_date",{ascending:false}).limit(200),
+    safetyActions: sb.from("safety_actions").select("*").order("created_at",{ascending:false}).limit(500),
     tenders: sb.from("tenders").select("*").order("deadline",{ascending:true}).limit(200),
     movements: sb.from("inventory_movements").select("*").order("created_at",{ascending:false}).limit(200),
     companyPosts: sb.from("company_posts").select("*").order("created_at",{ascending:false}).limit(200),
@@ -3642,6 +3824,11 @@ async function loadCloudData(){
     leaveRequests: rows.leaveRequests.map(r=>({id:r.id, personId:r.profile_id, type:r.leave_type,
       startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
       status:r.status, decisionNote:r.decision_note||""})),
+    safetyInspections: rows.safetyInspections.map(i=>({id:i.id,siteId:i.site_id,location:i.location||"",
+      date:i.inspection_date,inspectorId:i.inspector_id,overall:i.overall,checklist:i.checklist||[],
+      findings:i.findings||"",suggestions:i.suggestions||"",photoPaths:i.photo_paths||[],status:i.status})),
+    safetyActions: rows.safetyActions.map(a=>({id:a.id,inspectionId:a.inspection_id,title:a.title,
+      assigneeId:a.assignee_id,dueDate:a.due_date||"",status:a.status,note:a.note||""})),
     tenders: rows.tenders.map(t=>({id:t.id, title:t.title, client:t.client||"", location:t.location||"",
       areaSqft:t.area_sqft?Number(t.area_sqft):null, contractMonths:t.contract_months,
       deadline:t.deadline||"", status:t.status, headcount:Number(t.headcount),
