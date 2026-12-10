@@ -251,6 +251,10 @@ const PAGES = {
   analytics:    {label:"數據分析", ico:"📈"},
   materials:    {label:"物資管理", ico:"🧴"},
   equipment:    {label:"設備管理", ico:"🔧"},
+  tenders:      {label:"投標系統", ico:"📑"},
+  tenders:{label:"投標項目", date:t=>t.deadline||null, cols:["投標項目","客戶","地點","截止","狀態","人數","每月投標價","合約總價"],
+    row:t=>{const c=tenderCalc(t);return [t.title,t.client,t.location,t.deadline||"",TENDER_STATUS[t.status]||t.status,t.headcount,Math.round(c.monthly),Math.round(c.contract)];},
+    list:()=>state.tenders||[]},
   movements:{label:"出入庫轉移盤點記錄", date:m=>String(m.createdAt||"").slice(0,10), cols:["日期","類型","項目","數量","備註"],
     row:m=>[String(m.createdAt||"").slice(0,10),MOVE_LABEL[m.kind]||m.kind,m.resourceName,m.qty,m.note],
     list:()=>state.movements||[]},
@@ -258,8 +262,8 @@ const PAGES = {
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","materials","equipment","analytics","company","notifications","hr","records"],
-  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","analytics","company","notifications","hr","records"],
+  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","analytics","company","notifications","hr","records"],
+  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","analytics","company","notifications","hr","records"],
   supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","analytics","company","notifications","hr"],
   leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
   cleaner:    ["overview","tasks","records","attendance","knowledge","documents","materials","company","notifications","hr"],
@@ -440,7 +444,7 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, leaveRequests:[], workRecords:[], companyPosts:[], movements:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -567,7 +571,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, materials:viewMaterials, equipment:viewEquipment, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, notifications:viewNotifications };
   app.innerHTML = (views[currentPage] || viewOverview)();
 }
 function kpiCard(num,label,sub){
@@ -2218,6 +2222,167 @@ function viewBossCockpit(){
       : "");
 }
 
+/* ---------- 投標系統（董事/管理層專用） ---------- */
+const TENDER_STATUS = {preparing:"準備中",submitted:"已遞交",won:"已中標 🎉",lost:"未中標",cancelled:"已取消"};
+function tenderCalc(t){
+  const labor = t.headcount*t.avgSalary*(1+t.mpfPct/100)*t.reliefFactor;
+  const direct = labor+t.equipmentMonth+t.materialMonth+t.transportMonth+
+    t.uniformMonth+t.insuranceMonth+t.otherMonth;
+  const management = direct*t.managementPct/100;
+  const profit = (direct+management)*t.profitPct/100;
+  const monthly = direct+management+profit;
+  return {labor, direct, management, profit, monthly,
+    contract: monthly*t.contractMonths,
+    perSqft: t.areaSqft? monthly/t.areaSqft : null};
+}
+function money(n){ return "$"+Math.round(n).toLocaleString("en-HK"); }
+function viewTenders(){
+  if(!isCompanyRole()) return emptyState("🔒","投標系統只限董事及管理層。");
+  const list = [...(state.tenders||[])].sort((a,b)=>String(a.deadline||"9999").localeCompare(String(b.deadline||"9999")));
+  const soon = list.filter(t=>t.status==="preparing" && t.deadline &&
+    t.deadline>=todayStr() && t.deadline<=addDaysStr(todayStr(),7));
+  return "<h1>📑 投標系統</h1>"+
+    (soon.length?'<div class="alert warn">⏰ '+soon.length+" 個投標一星期內截止："+
+      soon.map(t=>esc(t.title)+"（"+t.deadline+"）").join("、")+"</div>":"")+
+    '<div class="btn-row"><button class="btn" onclick="openTenderEdit()">➕ 新增投標</button></div>'+
+    (list.length?'<div class="grid cards">'+list.map(t=>{
+      const c = tenderCalc(t);
+      return '<article class="card"><div class="task-head"><span class="badge '+
+        (t.status==="won"?"st-completed":t.status==="lost"||t.status==="cancelled"?"st-cancelled":"st-pending_accept")+'">'+
+        TENDER_STATUS[t.status]+"</span>"+
+        (t.deadline?'<span class="small">截止 '+t.deadline+"</span>":"")+"</div>"+
+        '<div class="task-title">'+esc(t.title)+"</div>"+
+        '<p class="small">'+esc(t.client)+(t.location?" · "+esc(t.location):"")+
+        " · 合約 "+t.contractMonths+" 個月 · 人手 "+t.headcount+" 人</p>"+
+        '<p>每月投標價 <strong>'+money(c.monthly)+"</strong> · 合約總價 <strong>"+money(c.contract)+"</strong>"+
+        (c.perSqft?" · 每呎 "+money(c.perSqft):"")+"</p>"+
+        '<p class="small">人工 '+money(c.labor)+" · 機械 "+money(t.equipmentMonth)+
+        " · 物料 "+money(t.materialMonth)+" · 管理費 "+money(c.management)+
+        " · 利潤 "+money(c.profit)+"</p>"+
+        (t.notes?'<p class="small">📝 '+esc(t.notes)+"</p>":"")+
+        ((t.docPaths||[]).length?'<p class="small">📎 投標文件 '+t.docPaths.length+" 份</p>":"")+
+        '<div class="btn-row"><button class="btn secondary small-btn" onclick="openTenderEdit(\''+t.id+'\')">✏️ 修改/計算</button>'+
+        ((t.docPaths||[]).length?'<button class="btn secondary small-btn" onclick="openTenderDocs(\''+t.id+'\')">📎 睇文件</button>':"")+
+        '<button class="btn warn small-btn" onclick="deleteTender(\''+t.id+'\')">刪除</button></div></article>';
+    }).join("")+"</div>"
+    :emptyState("📑","暫時冇投標項目，撳「新增投標」開始計算成本。"));
+}
+function tenderField(label,id,value,type,step){
+  return '<label class="field">'+label+'<input type="'+(type||"number")+'" id="'+id+
+    '" value="'+(value==null?"":value)+'"'+(step?' step="'+step+'"':"")+
+    ' oninput="tenderPreview()"></label>';
+}
+function openTenderEdit(id){
+  const t = id ? (state.tenders||[]).find(x=>x.id===id) : null;
+  const v = (k,d)=> t? t[k] : d;
+  openModal(modalHead(t?"修改投標":"新增投標")+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">投標項目 <span class="req">*</span><input type="text" id="tdTitle" value="'+esc(v("title",""))+'"></label>'+
+    '<label class="field">客戶/招標機構<input type="text" id="tdClient" value="'+esc(v("client",""))+'"></label>'+
+    '<label class="field">地點<input type="text" id="tdLocation" value="'+esc(v("location",""))+'"></label>'+
+    tenderField("面積（平方呎）","tdArea",v("areaSqft",""))+
+    tenderField("合約期（月）","tdMonths",v("contractMonths",12))+
+    '<label class="field">截止日期<input type="date" id="tdDeadline" value="'+(v("deadline","")||"")+'"></label>'+
+    '<label class="field">狀態<select id="tdStatus">'+Object.entries(TENDER_STATUS).map(([k,label])=>
+      '<option value="'+k+'"'+(v("status","preparing")===k?" selected":"")+">"+label+"</option>").join("")+"</select></label>"+
+    "<h3>👥 人手成本</h3>"+
+    tenderField("人數","tdHeadcount",v("headcount",1))+
+    tenderField("平均月薪（每人 $）","tdSalary",v("avgSalary",15000))+
+    tenderField("強積金 %","tdMpf",v("mpfPct",5),"number","0.1")+
+    tenderField("替更系數（假期/病假替補，1.15 = 多 15%）","tdRelief",v("reliefFactor",1.15),"number","0.01")+
+    "<h3>🔧 機械及物料（每月 $）</h3>"+
+    tenderField("機械（租用/折舊/維修）","tdEquipment",v("equipmentMonth",0))+
+    tenderField("物料（清潔用品消耗）","tdMaterial",v("materialMonth",0))+
+    tenderField("交通","tdTransport",v("transportMonth",0))+
+    tenderField("制服","tdUniform",v("uniformMonth",0))+
+    tenderField("保險","tdInsurance",v("insuranceMonth",0))+
+    tenderField("其他","tdOther",v("otherMonth",0))+
+    "<h3>💰 管理費及利潤</h3>"+
+    tenderField("管理費 %","tdManagement",v("managementPct",8),"number","0.1")+
+    tenderField("利潤 %","tdProfit",v("profitPct",10),"number","0.1")+
+    '<label class="field">備註<textarea id="tdNotes">'+esc(v("notes",""))+"</textarea></label>"+
+    '<label class="field">上傳投標文件（PDF/圖片，可多份）<input type="file" id="tdDocs" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx"></label>'+
+    '<div class="card" id="tdPreview"></div>'+
+    '<div class="btn-row"><button class="btn" onclick="saveTender('+(t?"'"+t.id+"'":"null")+')">儲存投標</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+  tenderPreview();
+}
+function tenderFormValues(){
+  const num = id=>Number(($(id)||{}).value||0);
+  return {headcount:num("tdHeadcount"),avgSalary:num("tdSalary"),mpfPct:num("tdMpf"),
+    reliefFactor:num("tdRelief")||1,equipmentMonth:num("tdEquipment"),materialMonth:num("tdMaterial"),
+    transportMonth:num("tdTransport"),uniformMonth:num("tdUniform"),insuranceMonth:num("tdInsurance"),
+    otherMonth:num("tdOther"),managementPct:num("tdManagement"),profitPct:num("tdProfit"),
+    contractMonths:num("tdMonths")||12,areaSqft:num("tdArea")||null};
+}
+function tenderPreview(){
+  const el = $("tdPreview"); if(!el) return;
+  const c = tenderCalc(tenderFormValues());
+  el.innerHTML = "<strong>💡 成本計算（每月）</strong><br>"+
+    "人工（含強積金及替更）"+money(c.labor)+" · 直接成本 "+money(c.direct)+
+    " · 管理費 "+money(c.management)+" · 利潤 "+money(c.profit)+
+    "<br>每月投標價 <strong>"+money(c.monthly)+"</strong> · 合約總價 <strong>"+money(c.contract)+"</strong>"+
+    (c.perSqft?" · 每呎 "+money(c.perSqft):"");
+}
+async function saveTender(id){
+  const title = $("tdTitle").value.trim();
+  if(!title){ formError("請填投標項目。"); return; }
+  const f = tenderFormValues();
+  const payload = {title, client:$("tdClient").value.trim(), location:$("tdLocation").value.trim(),
+    area_sqft:f.areaSqft, contract_months:f.contractMonths, deadline:$("tdDeadline").value||null,
+    status:$("tdStatus").value, headcount:f.headcount, avg_salary:f.avgSalary, mpf_pct:f.mpfPct,
+    relief_factor:f.reliefFactor, equipment_month:f.equipmentMonth, material_month:f.materialMonth,
+    transport_month:f.transportMonth, uniform_month:f.uniformMonth, insurance_month:f.insuranceMonth,
+    other_month:f.otherMonth, management_pct:f.managementPct, profit_pct:f.profitPct,
+    notes:$("tdNotes").value.trim()};
+  if(MODE!=="cloud"){ toast("投標系統請用正式模式。","error"); return; }
+  let tenderId = id;
+  if(id){
+    const {error} = await sb.from("tenders").update(payload).eq("id",id);
+    if(error){ cloudFail(error); return; }
+  }else{
+    const {data,error} = await sb.from("tenders")
+      .insert(Object.assign({created_by:me().id},payload)).select("id").single();
+    if(error){ cloudFail(error); return; }
+    tenderId = data.id;
+  }
+  const files = [...($("tdDocs").files||[])];
+  if(files.length){
+    try{
+      const cur = id ? ((state.tenders||[]).find(x=>x.id===id)||{}).docPaths||[] : [];
+      const paths = [];
+      for(const file of files){
+        const ext = (file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"");
+        const path = tenderId+"/"+Date.now()+"-"+paths.length+"."+ext;
+        const {error} = await sb.storage.from("tender-docs").upload(path,file,{contentType:file.type||undefined});
+        if(error) throw error;
+        paths.push(path);
+      }
+      const {error} = await sb.from("tenders").update({doc_paths:[...cur,...paths]}).eq("id",tenderId);
+      if(error) throw error;
+    }catch(e){ console.error(e); toast("投標已儲存，但文件上傳失敗，請再試。","error"); }
+  }
+  closeModal(); await refreshCloud(); toast("投標已儲存。");
+}
+async function openTenderDocs(id){
+  const t = (state.tenders||[]).find(x=>x.id===id); if(!t) return;
+  const links = [];
+  for(const path of t.docPaths||[]){
+    const {data} = await sb.storage.from("tender-docs").createSignedUrl(path,3600);
+    if(data) links.push('<div class="btn-row"><a class="btn secondary" href="'+data.signedUrl+
+      '" target="_blank" rel="noopener">📎 '+esc(path.split("/").pop())+"</a></div>");
+  }
+  openModal(modalHead("投標文件 — "+t.title)+
+    (links.join("")||'<p class="small">未有文件。</p>')+
+    '<div class="btn-row"><button class="btn secondary" onclick="closeModal()">關閉</button></div>');
+}
+async function deleteTender(id){
+  if(!confirm("確定刪除呢個投標項目？")) return;
+  const {error} = await sb.from("tenders").delete().eq("id",id);
+  if(error){ cloudFail(error); return; }
+  await refreshCloud(); toast("投標已刪除。");
+}
+
 /* ---------- 主管／隊長工作台 ---------- */
 function queueItems(){
   const tasks = scopedTasks();
@@ -3164,6 +3329,7 @@ async function loadCloudData(){
     schedules: sb.from("schedules").select("*").gte("work_date",dstr(monday)).lte("work_date",dstr(addDays(monday,6))),
     requests: sb.from("queue_items").select("*").order("created_at",{ascending:false}).limit(100),
     permissions: sb.from("permissions").select("*"),
+    tenders: sb.from("tenders").select("*").order("deadline",{ascending:true}).limit(200),
     movements: sb.from("inventory_movements").select("*").order("created_at",{ascending:false}).limit(200),
     companyPosts: sb.from("company_posts").select("*").order("created_at",{ascending:false}).limit(200),
     leaveRequests: sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(200),
@@ -3238,6 +3404,15 @@ async function loadCloudData(){
     leaveRequests: rows.leaveRequests.map(r=>({id:r.id, personId:r.profile_id, type:r.leave_type,
       startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
       status:r.status, decisionNote:r.decision_note||""})),
+    tenders: rows.tenders.map(t=>({id:t.id, title:t.title, client:t.client||"", location:t.location||"",
+      areaSqft:t.area_sqft?Number(t.area_sqft):null, contractMonths:t.contract_months,
+      deadline:t.deadline||"", status:t.status, headcount:Number(t.headcount),
+      avgSalary:Number(t.avg_salary), mpfPct:Number(t.mpf_pct), reliefFactor:Number(t.relief_factor),
+      equipmentMonth:Number(t.equipment_month), materialMonth:Number(t.material_month),
+      transportMonth:Number(t.transport_month), uniformMonth:Number(t.uniform_month),
+      insuranceMonth:Number(t.insurance_month), otherMonth:Number(t.other_month),
+      managementPct:Number(t.management_pct), profitPct:Number(t.profit_pct),
+      notes:t.notes||"", docPaths:t.doc_paths||[]})),
     movements: rows.movements.map(m=>({id:m.id, resourceName:m.resource_name, kind:m.kind,
       qty:Number(m.qty), note:m.note||"", createdAt:m.created_at})),
     companyPosts: rows.companyPosts.map(p=>({id:p.id, kind:p.kind, title:p.title, body:p.body||"",
