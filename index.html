@@ -237,17 +237,18 @@ const PAGES = {
   documents:    {label:"文件",     ico:"📄"},
   reports:      {label:"報表",     ico:"📊"},
   admin:        {label:"後台",     ico:"⚙️"},
+  hr:           {label:"人事",     ico:"👥"},
   notifications:{label:"通知",     ico:"🔔"}
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","notifications"],
-  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","notifications"],
-  supervisor: ["overview","tasks","attendance","workbench","schedule","resources","knowledge","documents","notifications"],
-  leader:     ["overview","tasks","attendance","workbench","schedule","resources","knowledge","documents","notifications"],
-  cleaner:    ["overview","tasks","attendance","knowledge","documents","notifications"],
-  worker:     ["overview","tasks","attendance","knowledge","documents","notifications"],
-  technician: ["overview","tasks","attendance","resources","knowledge","documents","notifications"]
+  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","notifications","hr"],
+  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","notifications","hr"],
+  supervisor: ["overview","tasks","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr"],
+  leader:     ["overview","tasks","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr"],
+  cleaner:    ["overview","tasks","attendance","knowledge","documents","notifications","hr"],
+  worker:     ["overview","tasks","attendance","knowledge","documents","notifications","hr"],
+  technician: ["overview","tasks","attendance","resources","knowledge","documents","notifications","hr"]
 };
 /* 後台權限矩陣可開關的功能頁 */
 const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents"];
@@ -423,7 +424,7 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, leaveRequests:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -550,7 +551,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, notifications:viewNotifications };
   app.innerHTML = (views[currentPage] || viewOverview)();
 }
 function kpiCard(num,label,sub){
@@ -1050,6 +1051,198 @@ async function submitMakeup(){
   notifyManagers(me().siteId,"補卡申請待審批",me().name+" 提交了補卡申請（"+date+" "+time+"）。","workbench","");
   save(); closeModal(); render();
   toast("補卡申請已提交，主管審批後會通知你。");
+}
+
+/* ---------- 人事管理 ---------- */
+const LEAVE_TYPES = {annual:"大假", rest:"例假", personal:"事假", sick:"病假", other:"其他假期"};
+const LEAVE_STATUS = {pending:"待審批", approved:"已批准", rejected:"已拒絕", cancelled:"已取消"};
+function isCompanyRole(){ return ["director","management"].includes(state.currentRole); }
+function leaveEntitlement(p, type){
+  if(type==="annual") return Number(p.annualLeave ?? 14);
+  if(type==="rest") return Number(p.restDays ?? 52);
+  if(type==="personal") return Number(p.personalLeave ?? 3);
+  return null;
+}
+function leaveUsed(personId, type){
+  const year = todayStr().slice(0,4);
+  return (state.leaveRequests||[])
+    .filter(r=>r.personId===personId && r.type===type && r.status==="approved" && r.startDate.startsWith(year))
+    .reduce((sum,r)=>sum+Number(r.days||0),0);
+}
+function leaveBalanceCard(p, type){
+  const total = leaveEntitlement(p,type), used = leaveUsed(p.id,type);
+  const pending = (state.leaveRequests||[])
+    .filter(r=>r.personId===p.id && r.type===type && r.status==="pending")
+    .reduce((sum,r)=>sum+Number(r.days||0),0);
+  return kpiCard(Math.max(0,total-used)+" 日", LEAVE_TYPES[type]+"剩餘",
+    "全年 "+total+" 日 · 已用 "+used+" 日"+(pending?" · 待審批 "+pending+" 日":""));
+}
+function leaveRow(r, showPerson, canDecide){
+  const p = person(r.personId);
+  const badge = r.status==="approved" ? "st-completed" : r.status==="pending" ? "st-pending_accept"
+    : r.status==="rejected" ? "st-abnormal" : "st-unassigned";
+  let actions = "";
+  if(canDecide && r.status==="pending")
+    actions = '<div class="btn-row"><button class="btn" onclick="decideLeave(\''+r.id+'\',true)">✅ 批准</button>'+
+      '<button class="btn warn" onclick="decideLeave(\''+r.id+'\',false)">❌ 拒絕</button></div>';
+  else if(r.personId===me().id && r.status==="pending")
+    actions = '<div class="btn-row"><button class="btn secondary" onclick="cancelLeave(\''+r.id+'\')">取消申請</button></div>';
+  return '<article class="card"><div class="task-head"><strong>'+LEAVE_TYPES[r.type]+" "+r.days+' 日</strong>'+
+    '<span class="badge '+badge+'">'+LEAVE_STATUS[r.status]+'</span></div>'+
+    '<div class="meta">'+(showPerson&&p?'<span>👤 '+esc(p.name)+"（"+ROLES[p.role].label+"）</span>":"")+
+    '<span>🗓️ '+r.startDate+" 至 "+r.endDate+"</span>"+
+    (r.reason?'<span>原因：'+esc(r.reason)+"</span>":"")+
+    (r.decisionNote?'<span>審批備註：'+esc(r.decisionNote)+"</span>":"")+"</div>"+actions+"</article>";
+}
+function viewHR(){
+  const m = me();
+  const month = todayStr().slice(0,7);
+  const myAtt = state.attendance.filter(a=>a.personId===m.id && a.date.startsWith(month));
+  const mySched = state.schedules.filter(x=>x.personId===m.id && x.date>=todayStr())
+    .sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
+  let h = "<h1>人事管理</h1>"+
+    '<div class="card"><div class="task-head"><strong>'+esc(m.name)+'</strong>'+
+    '<span class="badge st-completed">'+ROLES[m.role].label+"</span></div>"+
+    '<div class="meta"><span>員工編號：'+esc(m.code||"—")+"</span>"+
+    "<span>站點："+esc(site(m.siteId).name)+"</span>"+
+    "<span>手機："+esc(m.phone||"—")+"</span>"+
+    "<span>入職日期："+esc(m.hireDate||"—")+"</span>"+
+    "<span>本月打卡："+myAtt.length+" 日</span></div>"+
+    (mySched.length?'<p class="small">即將排班：'+mySched.map(x=>x.date+" "+x.start+"–"+x.end).join("；")+"</p>":"")+
+    "</div>"+
+    '<div class="grid kpi">'+leaveBalanceCard(m,"annual")+leaveBalanceCard(m,"rest")+
+    leaveBalanceCard(m,"personal")+"</div>"+
+    '<div class="btn-row"><button class="btn" onclick="openLeaveApply()">📝 申請假期</button></div>';
+  const mine = (state.leaveRequests||[]).filter(r=>r.personId===m.id)
+    .sort((a,b)=>b.startDate.localeCompare(a.startDate));
+  h += "<h2>我的假期申請</h2>"+(mine.length
+    ? '<div class="grid cards">'+mine.map(r=>leaveRow(r,false,false)).join("")+"</div>"
+    : emptyState("🌴","暫時沒有假期申請。撳「申請假期」向上司申請。"));
+  if(isManagerRole()){
+    const team = (state.leaveRequests||[])
+      .filter(r=>r.personId!==m.id && (isCompanyRole() ||
+        (person(r.personId) && person(r.personId).siteId===m.siteId)))
+      .sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1) || b.startDate.localeCompare(a.startDate));
+    h += "<h2>待審批假期申請（團隊）</h2>"+(team.length
+      ? '<div class="grid cards">'+team.map(r=>leaveRow(r,true,true)).join("")+"</div>"
+      : emptyState("✅","暫時沒有團隊假期申請。"));
+  }
+  if(isCompanyRole()){
+    const rows = state.people.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{
+      const bal = t=>Math.max(0,leaveEntitlement(p,t)-leaveUsed(p.id,t));
+      return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+
+        "</td><td>"+esc(p.phone||"—")+"</td><td>"+bal("annual")+" / "+leaveEntitlement(p,"annual")+
+        "</td><td>"+bal("rest")+" / "+leaveEntitlement(p,"rest")+
+        "</td><td>"+bal("personal")+" / "+leaveEntitlement(p,"personal")+
+        '</td><td><button class="btn secondary" onclick="openEmployeeEdit(\''+p.id+'\')">管理</button></td></tr>';
+    }).join("");
+    h += "<h2>所有員工（董事/管理層控制權）</h2>"+
+      '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>階級</th><th>站點</th><th>手機</th>'+
+      "<th>大假剩餘</th><th>例假剩餘</th><th>事假剩餘</th><th></th></tr></thead><tbody>"+rows+"</tbody></table></div>"+
+      '<p class="small">撳「管理」可以改員工姓名、編號、手機、階級、站點、入職日期同假期日數，或者停用帳戶。</p>';
+  }
+  return h;
+}
+function openLeaveApply(){
+  const t = todayStr();
+  openModal(modalHead("申請假期")+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">假期種類 <span class="req">*</span><select id="lvType">'+
+    Object.keys(LEAVE_TYPES).map(k=>'<option value="'+k+'">'+LEAVE_TYPES[k]+"</option>").join("")+"</select></label>"+
+    '<label class="field">開始日期 <span class="req">*</span><input type="date" id="lvStart" value="'+t+'"></label>'+
+    '<label class="field">結束日期 <span class="req">*</span><input type="date" id="lvEnd" value="'+t+'"></label>'+
+    '<label class="field">日數 <span class="req">*</span><input type="number" id="lvDays" min="0.5" step="0.5" value="1"></label>'+
+    '<label class="field">原因<textarea id="lvReason" placeholder="例如：家庭事務"></textarea></label>'+
+    '<p class="small">提交後上司（主管/隊長）同管理層會收到通知審批。</p>'+
+    '<div class="btn-row"><button class="btn" onclick="submitLeave()">提交申請</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function submitLeave(){
+  const type = $("lvType").value, start = $("lvStart").value, end = $("lvEnd").value;
+  const days = Number($("lvDays").value), reason = $("lvReason").value.trim();
+  if(!start || !end || end < start || !(days > 0)){ formError("請填正確日期同日數。"); return; }
+  const total = leaveEntitlement(me(), type);
+  if(total !== null && days > Math.max(0, total - leaveUsed(me().id, type))){
+    formError(LEAVE_TYPES[type]+"剩餘日數不足，請調整日數或聯絡管理層。"); return;
+  }
+  if(MODE==="cloud"){
+    const {error} = await sb.from("leave_requests").insert({
+      profile_id:me().id, leave_type:type, start_date:start, end_date:end,
+      days, reason, status:"pending"});
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud(); toast("假期申請已提交，等上司審批。"); return;
+  }
+  state.leaveRequests = state.leaveRequests || [];
+  state.leaveRequests.unshift({id:"L"+Date.now(), personId:me().id, type,
+    startDate:start, endDate:end, days, reason, status:"pending", decisionNote:""});
+  save(); closeModal(); render(); toast("假期申請已提交（示範模式）。");
+}
+async function decideLeave(id, approve){
+  const note = approve ? "" : (prompt("拒絕原因（可留空）：") || "");
+  if(MODE==="cloud"){
+    const {error} = await sb.from("leave_requests").update({
+      status:approve?"approved":"rejected", approver_id:me().id,
+      decision_note:note, decided_at:new Date().toISOString()}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); toast(approve?"已批准假期申請。":"已拒絕假期申請。"); return;
+  }
+  const r = (state.leaveRequests||[]).find(x=>x.id===id);
+  if(r){ r.status = approve?"approved":"rejected"; r.decisionNote = note; }
+  save(); render(); toast(approve?"已批准（示範模式）。":"已拒絕（示範模式）。");
+}
+async function cancelLeave(id){
+  if(MODE==="cloud"){
+    const {error} = await sb.from("leave_requests")
+      .update({status:"cancelled"}).eq("id",id).eq("profile_id",me().id);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); toast("已取消假期申請。"); return;
+  }
+  const r = (state.leaveRequests||[]).find(x=>x.id===id);
+  if(r) r.status = "cancelled";
+  save(); render(); toast("已取消（示範模式）。");
+}
+function openEmployeeEdit(id){
+  const p = person(id); if(!p) return;
+  const roleOpts = Object.keys(ROLES).map(r=>
+    '<option value="'+r+'"'+(p.role===r?" selected":"")+">"+ROLES[r].label+"</option>").join("");
+  const siteOpts = '<option value="">（未指派）</option>'+state.sites.map(s=>
+    '<option value="'+s.id+'"'+(p.siteId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("");
+  openModal(modalHead("管理員工 — "+esc(p.name))+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">姓名<input type="text" id="empName" value="'+esc(p.name)+'"></label>'+
+    '<label class="field">員工編號<input type="text" id="empCode" value="'+esc(p.code||"")+'"></label>'+
+    '<label class="field">手機號碼<input type="tel" id="empPhone" value="'+esc(p.phone||"")+'"></label>'+
+    '<label class="field">階級<select id="empRole">'+roleOpts+"</select></label>"+
+    '<label class="field">站點<select id="empSite">'+siteOpts+"</select></label>"+
+    '<label class="field">入職日期<input type="date" id="empHire" value="'+esc(p.hireDate||"")+'"></label>'+
+    '<label class="field">大假全年日數<input type="number" id="empAnnual" min="0" step="0.5" value="'+leaveEntitlement(p,"annual")+'"></label>'+
+    '<label class="field">例假全年日數<input type="number" id="empRest" min="0" step="0.5" value="'+leaveEntitlement(p,"rest")+'"></label>'+
+    '<label class="field">事假全年日數<input type="number" id="empPersonal" min="0" step="0.5" value="'+leaveEntitlement(p,"personal")+'"></label>'+
+    '<label class="field">帳戶狀態<select id="empActive">'+
+    '<option value="1" selected>啟用</option><option value="0">停用</option></select></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveEmployee(\''+p.id+'\')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveEmployee(id){
+  const patch = {
+    name:$("empName").value.trim(), code:$("empCode").value.trim(),
+    phone:$("empPhone").value.trim(), role:$("empRole").value,
+    siteId:$("empSite").value||null, hireDate:$("empHire").value||null,
+    annualLeave:Number($("empAnnual").value), restDays:Number($("empRest").value),
+    personalLeave:Number($("empPersonal").value), isActive:$("empActive").value==="1"
+  };
+  if(!patch.name){ formError("請填姓名。"); return; }
+  if(MODE==="cloud"){
+    const {error} = await sb.from("profiles").update({
+      name:patch.name, code:patch.code, phone:patch.phone, role:patch.role,
+      site_id:patch.siteId, hire_date:patch.hireDate,
+      annual_leave_days:patch.annualLeave, rest_days:patch.restDays,
+      personal_leave_days:patch.personalLeave, is_active:patch.isActive}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud(); toast("員工資料已更新。"); return;
+  }
+  const p = person(id); Object.assign(p, patch);
+  save(); closeModal(); render(); toast("員工資料已更新（示範模式）。");
 }
 
 /* ---------- 主管／隊長工作台 ---------- */
@@ -1810,12 +2003,14 @@ async function loadCloudData(){
   if(prof.error) throw prof.error;
   if(!prof.data) throw new Error("找不到你嘅員工檔案（profile）。可能註冊剛完成、系統未同步，請稍後重新整理；如持續出現，請聯絡管理層。");
   cloudProfile = {id:prof.data.id, name:prof.data.name||cloudUser.email, role:prof.data.role,
-    siteId:prof.data.site_id||null, phone:prof.data.phone||"", code:prof.data.code||"", email:prof.data.email||cloudUser.email};
+    siteId:prof.data.site_id||null, phone:prof.data.phone||"", code:prof.data.code||"", email:prof.data.email||cloudUser.email,
+    hireDate:prof.data.hire_date||"", annualLeave:prof.data.annual_leave_days,
+    restDays:prof.data.rest_days, personalLeave:prof.data.personal_leave_days};
   const since = dstr(addDays(new Date(),-30));
   const monday = addDays(new Date(), -((new Date().getDay()+6)%7));
   const queries = {
     sites: sb.from("sites").select("*").eq("is_active",true).order("name"),
-    people: sb.from("profiles").select("*").eq("is_active",true).order("name"),
+    people: sb.from("profiles").select("*").order("name"),
     tasks: sb.from("work_orders").select("*").gte("work_date",since).order("work_date").order("start_time"),
     attendance: sb.from("attendance").select("*").gte("work_date",since).order("work_date",{ascending:false}),
     notifications: sb.from("notifications").select("*").eq("recipient_id",cloudUser.id)
@@ -1826,7 +2021,8 @@ async function loadCloudData(){
     documents: sb.from("documents").select("*").order("name"),
     schedules: sb.from("schedules").select("*").gte("work_date",dstr(monday)).lte("work_date",dstr(addDays(monday,6))),
     requests: sb.from("queue_items").select("*").order("created_at",{ascending:false}).limit(100),
-    permissions: sb.from("permissions").select("*")
+    permissions: sb.from("permissions").select("*"),
+    leaveRequests: sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(200)
   };
   const keys = Object.keys(queries);
   const results = await Promise.all(keys.map(k=>queries[k]));
@@ -1840,7 +2036,9 @@ async function loadCloudData(){
     events = ev.data || [];
   }
   const people = rows.people.map(p=>({id:p.id, name:p.name||p.email, role:p.role,
-    siteId:p.site_id||null, phone:p.phone||"", code:p.code||"", email:p.email||""}));
+    siteId:p.site_id||null, phone:p.phone||"", code:p.code||"", email:p.email||"",
+    hireDate:p.hire_date||"", annualLeave:p.annual_leave_days,
+    restDays:p.rest_days, personalLeave:p.personal_leave_days}));
   if(!people.some(p=>p.id===cloudProfile.id)) people.push(cloudProfile);
   const nameOf = id => { const p = people.find(x=>x.id===id); return p ? p.name : "系統"; };
   const permissions = {};
@@ -1891,6 +2089,9 @@ async function loadCloudData(){
     notifications: rows.notifications.map(n=>({id:n.id, toPersonId:n.recipient_id, title:n.title,
       body:n.body||"", page:n.page||"notifications", taskId:n.work_order_id||"",
       read:!!n.is_read, at:fmtStamp(n.created_at)})),
+    leaveRequests: rows.leaveRequests.map(r=>({id:r.id, personId:r.profile_id, type:r.leave_type,
+      startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
+      status:r.status, decisionNote:r.decision_note||""})),
     permissions,
     counters:{task:0, notif:0, req:0, sched:0, person:0}
   };
