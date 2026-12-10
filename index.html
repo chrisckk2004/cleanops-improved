@@ -2222,84 +2222,243 @@ function viewBossCockpit(){
       : "");
 }
 
-/* ---------- 投標系統（董事/管理層專用） ---------- */
+/* ---------- 投標系統（董事/管理層專用，參考香港清潔合約投標成本表） ---------- */
 const TENDER_STATUS = {preparing:"準備中",submitted:"已遞交",won:"已中標 🎉",lost:"未中標",cancelled:"已取消"};
-function tenderCalc(t){
-  const labor = t.headcount*t.avgSalary*(1+t.mpfPct/100)*t.reliefFactor;
-  const direct = labor+t.equipmentMonth+t.materialMonth+t.transportMonth+
-    t.uniformMonth+t.insuranceMonth+t.otherMonth;
-  const management = direct*t.managementPct/100;
-  const profit = (direct+management)*t.profitPct/100;
-  const monthly = direct+management+profit;
-  return {labor, direct, management, profit, monthly,
-    contract: monthly*t.contractMonths,
-    perSqft: t.areaSqft? monthly/t.areaSqft : null};
+const TENDER_DEFAULTS = {
+  assumptions:{workDays:26,hoursPerDay:8,mpfPct:5,labourDays:13,annualDays:7,
+    reliefRate:1,managementPct:8,profitPct:10,contingencyPct:3,taxPct:0,
+    minMarginPct:5,guarantee:0,setupCost:0},
+  staffLines:[
+    {role:"清潔員（日更）",count:8,salary:11500,allowance:500,other:0},
+    {role:"清潔員（夜更）",count:2,salary:13000,allowance:800,other:0},
+    {role:"領班",count:1,salary:16000,allowance:1000,other:0},
+    {role:"主管／巡查",count:1,salary:22000,allowance:1500,other:0},
+    {role:"兼職／替假人員",count:1,salary:8000,allowance:0,other:0}],
+  equipmentLines:[
+    {name:"洗地機",qty:1,price:36000,lifeMonths:60,maint:500,energy:400},
+    {name:"吸塵機",qty:2,price:4500,lifeMonths:48,maint:120,energy:80},
+    {name:"高壓水機",qty:1,price:12000,lifeMonths:48,maint:180,energy:150},
+    {name:"升降／特殊設備租賃",qty:0,price:0,lifeMonths:1,maint:0,energy:0},
+    {name:"其他設備",qty:1,price:3000,lifeMonths:36,maint:80,energy:50}],
+  consumableLines:[
+    {cat:"化學物品",name:"地板清潔劑",qty:20,unit:"公升",unitCost:45,supplier:"本地供應商",note:"按實際濃度及用量調整"},
+    {cat:"化學物品",name:"玻璃清潔劑",qty:12,unit:"公升",unitCost:38,supplier:"本地供應商",note:""},
+    {cat:"化學物品",name:"消毒劑／漂白水",qty:15,unit:"公升",unitCost:30,supplier:"本地供應商",note:""},
+    {cat:"紙品",name:"廁紙／抹手紙",qty:1,unit:"月包裝",unitCost:2800,supplier:"供應商報價",note:"按人流調整"},
+    {cat:"垃圾袋",name:"不同尺寸垃圾袋",qty:1,unit:"月批",unitCost:1800,supplier:"供應商報價",note:""},
+    {cat:"工具耗材",name:"拖把、抹布、刷具",qty:1,unit:"月批",unitCost:1200,supplier:"供應商報價",note:""},
+    {cat:"個人防護",name:"手套、口罩、護目鏡",qty:1,unit:"月批",unitCost:900,supplier:"供應商報價",note:""}],
+  insuranceLines:[
+    {cat:"保險",name:"僱員補償保險（年度保費）",qty:1,unit:"年",unitCost:18000,oneOff:0,annual:true,note:"按保險報價更新"},
+    {cat:"保險",name:"公眾責任保險（年度保費）",qty:1,unit:"年",unitCost:12000,oneOff:0,annual:true,note:"按合約最低保額更新"},
+    {cat:"保險",name:"其他保險／保證",qty:1,unit:"年",unitCost:5000,oneOff:0,annual:true,note:"如適用"},
+    {cat:"特別要求",name:"高空／玻璃幕牆工作",qty:0,unit:"次／月",unitCost:0,oneOff:0,annual:false,note:"包括專業承包、設備或培訓"},
+    {cat:"特別要求",name:"深層清潔／開荒",qty:0,unit:"次／月",unitCost:0,oneOff:0,annual:false,note:"按合約頻率輸入"},
+    {cat:"特別要求",name:"消毒／蟲害處理",qty:0,unit:"次／月",unitCost:0,oneOff:0,annual:false,note:"可包括外判成本"},
+    {cat:"特別要求",name:"夜間／假日加班津貼",qty:0,unit:"小時／月",unitCost:0,oneOff:0,annual:false,note:"按合約指定時段輸入"},
+    {cat:"特別要求",name:"制服／培訓／入場證",qty:0,unit:"批／月",unitCost:0,oneOff:0,annual:false,note:"一次性成本可填右欄"}]
+};
+function tenderData(t){
+  t = t||{};
+  const a = Object.assign({},TENDER_DEFAULTS.assumptions,t.assumptions||{});
+  return {assumptions:a,
+    staffLines:(t.staffLines&&t.staffLines.length)?t.staffLines:JSON.parse(JSON.stringify(TENDER_DEFAULTS.staffLines)),
+    equipmentLines:(t.equipmentLines&&t.equipmentLines.length)?t.equipmentLines:JSON.parse(JSON.stringify(TENDER_DEFAULTS.equipmentLines)),
+    consumableLines:(t.consumableLines&&t.consumableLines.length)?t.consumableLines:JSON.parse(JSON.stringify(TENDER_DEFAULTS.consumableLines)),
+    insuranceLines:(t.insuranceLines&&t.insuranceLines.length)?t.insuranceLines:JSON.parse(JSON.stringify(TENDER_DEFAULTS.insuranceLines))};
 }
-function money(n){ return "$"+Math.round(n).toLocaleString("en-HK"); }
+function tenderCalc(t){
+  const d = tenderData(t), a = d.assumptions, months = t.contractMonths||12;
+  const staffRows = d.staffLines.map(r=>{
+    const daily = a.workDays? r.salary/a.workDays : 0;
+    const basic = r.count*r.salary, allowance = r.count*(r.allowance||0);
+    const mpf = basic*a.mpfPct/100;
+    const labour = r.count*daily*a.labourDays/12*a.reliefRate;
+    const annual = r.count*daily*a.annualDays/12*a.reliefRate;
+    return {...r,daily,basic,allowance,mpf,labour,annual,
+      total:basic+allowance+mpf+labour+annual+(r.other||0)};
+  });
+  const equipRows = d.equipmentLines.map(r=>{
+    const depreciation = r.lifeMonths? r.qty*r.price/r.lifeMonths : 0;
+    return {...r,depreciation,total:depreciation+r.qty*((r.maint||0)+(r.energy||0))};
+  });
+  const consRows = d.consumableLines.map(r=>({...r,total:r.qty*r.unitCost}));
+  const insRows = d.insuranceLines.map(r=>({...r,
+    total:r.annual? r.qty*r.unitCost/12 : r.qty*r.unitCost}));
+  const sum = rows=>rows.reduce((s,r)=>s+r.total,0);
+  const staffMonth=sum(staffRows), equipMonth=sum(equipRows),
+        consMonth=sum(consRows), insMonth=sum(insRows);
+  const oneOff = d.insuranceLines.reduce((s,r)=>s+(r.oneOff||0),0);
+  const directMonth = staffMonth+equipMonth+consMonth+insMonth;
+  const directContract = directMonth*months+oneOff;
+  const management = directContract*a.managementPct/100;
+  const contingency = directContract*a.contingencyPct/100;
+  const costBase = directContract+management+contingency+(a.guarantee||0)+(a.setupCost||0);
+  const profit = costBase*a.profitPct/100;
+  const preTax = costBase+profit;
+  const tax = preTax*a.taxPct/100;
+  const total = preTax+tax;
+  return {staffRows,equipRows,consRows,insRows,staffMonth,equipMonth,consMonth,insMonth,
+    oneOff,directMonth,directContract,management,contingency,costBase,profit,preTax,tax,total,
+    monthly: months? total/months:0, margin: total? profit/total*100:0,
+    perSqft: t.areaSqft? (total/months)/t.areaSqft : null,
+    headcount: d.staffLines.reduce((s,r)=>s+(r.count||0),0)};
+}
+function money(n){ return "$"+Math.round(n||0).toLocaleString("en-HK"); }
 function viewTenders(){
   if(!isCompanyRole()) return emptyState("🔒","投標系統只限董事及管理層。");
   const list = [...(state.tenders||[])].sort((a,b)=>String(a.deadline||"9999").localeCompare(String(b.deadline||"9999")));
   const soon = list.filter(t=>t.status==="preparing" && t.deadline &&
     t.deadline>=todayStr() && t.deadline<=addDaysStr(todayStr(),7));
   return "<h1>📑 投標系統</h1>"+
+    '<p class="small">參考香港清潔合約投標成本表：輸入假設 → 人員/機械/化學耗材/保險特別要求明細 → 自動計直接成本、管理費、不可預見費、利潤同建議投標價。</p>'+
     (soon.length?'<div class="alert warn">⏰ '+soon.length+" 個投標一星期內截止："+
       soon.map(t=>esc(t.title)+"（"+t.deadline+"）").join("、")+"</div>":"")+
     '<div class="btn-row"><button class="btn" onclick="openTenderEdit()">➕ 新增投標</button></div>'+
     (list.length?'<div class="grid cards">'+list.map(t=>{
-      const c = tenderCalc(t);
+      const c = tenderCalc(t), a = tenderData(t).assumptions;
+      const comp = [["人員",c.staffMonth],["機械",c.equipMonth],["化學耗材",c.consMonth],["保險特別",c.insMonth]]
+        .map(x=>x[0]+" "+(c.directMonth?Math.round(x[1]/c.directMonth*100):0)+"%").join(" · ");
       return '<article class="card"><div class="task-head"><span class="badge '+
         (t.status==="won"?"st-completed":t.status==="lost"||t.status==="cancelled"?"st-cancelled":"st-pending_accept")+'">'+
         TENDER_STATUS[t.status]+"</span>"+
         (t.deadline?'<span class="small">截止 '+t.deadline+"</span>":"")+"</div>"+
         '<div class="task-title">'+esc(t.title)+"</div>"+
         '<p class="small">'+esc(t.client)+(t.location?" · "+esc(t.location):"")+
-        " · 合約 "+t.contractMonths+" 個月 · 人手 "+t.headcount+" 人</p>"+
-        '<p>每月投標價 <strong>'+money(c.monthly)+"</strong> · 合約總價 <strong>"+money(c.contract)+"</strong>"+
+        " · 合約 "+t.contractMonths+" 個月 · 人手 "+c.headcount+" 人</p>"+
+        '<p>建議投標總價 <strong>'+money(c.total)+"</strong> · 每月平均 <strong>"+money(c.monthly)+"</strong>"+
         (c.perSqft?" · 每呎 "+money(c.perSqft):"")+"</p>"+
-        '<p class="small">人工 '+money(c.labor)+" · 機械 "+money(t.equipmentMonth)+
-        " · 物料 "+money(t.materialMonth)+" · 管理費 "+money(c.management)+
-        " · 利潤 "+money(c.profit)+"</p>"+
+        '<p class="small">直接成本/合約 '+money(c.directContract)+" · 毛利率 "+c.margin.toFixed(1)+"%"+
+        (c.margin<a.minMarginPct?' <span class="badge pri-urgent">⚠️ 低於最低毛利率 '+a.minMarginPct+"%</span>":"")+"</p>"+
+        '<p class="small">成本構成：'+comp+"</p>"+
         (t.notes?'<p class="small">📝 '+esc(t.notes)+"</p>":"")+
         ((t.docPaths||[]).length?'<p class="small">📎 投標文件 '+t.docPaths.length+" 份</p>":"")+
         '<div class="btn-row"><button class="btn secondary small-btn" onclick="openTenderEdit(\''+t.id+'\')">✏️ 修改/計算</button>'+
+        '<button class="btn secondary small-btn" onclick="exportTender(\''+t.id+'\')">📤 輸出摘要</button>'+
         ((t.docPaths||[]).length?'<button class="btn secondary small-btn" onclick="openTenderDocs(\''+t.id+'\')">📎 睇文件</button>':"")+
         '<button class="btn warn small-btn" onclick="deleteTender(\''+t.id+'\')">刪除</button></div></article>';
     }).join("")+"</div>"
-    :emptyState("📑","暫時冇投標項目，撳「新增投標」開始計算成本。"));
+    :emptyState("📑","暫時冇投標項目，撳「新增投標」開始計算成本。"))+
+    '<div class="card"><h3>✅ 投標檢查清單</h3><ul>'+
+    ["按投標年度更新法定假日／勞工假及年假 provision",
+     "包括休息日、病假、替假、招聘流失及培訓覆蓋成本",
+     "核對保險種類、保額及僱員補償保險要求",
+     "包括夜間、假日、高空、玻璃幕牆、深層清潔或消毒等特別工作",
+     "確認機械由承包商提供、租用或由客戶提供",
+     "確認化學品、紙品、垃圾袋及個人防護用品供應責任",
+     "把一次性開辦、制服、入場證、培訓及文件成本計入",
+     "建議報價符合最低毛利率及現金流要求"]
+     .map(x=>"<li>"+x+"</li>").join("")+"</ul></div>";
 }
-function tenderField(label,id,value,type,step){
-  return '<label class="field">'+label+'<input type="'+(type||"number")+'" id="'+id+
-    '" value="'+(value==null?"":value)+'"'+(step?' step="'+step+'"':"")+
-    ' oninput="tenderPreview()"></label>';
+let tenderDraft = null;
+function tf(label,path,value,type,step){
+  return '<label class="field">'+label+'<input type="'+(type||"number")+'" data-tf="'+path+
+    '" value="'+(value==null?"":esc(String(value)))+'"'+(step?' step="'+step+'"':"")+
+    ' oninput="tenderInput(this)"></label>';
+}
+function tenderInput(el){
+  const path = el.dataset.tf.split(".");
+  let obj = tenderDraft;
+  for(let i=0;i<path.length-1;i++) obj = obj[path[i]];
+  const last = path[path.length-1];
+  obj[last] = el.type==="number" ? Number(el.value||0) : el.value;
+  tenderPreview();
+}
+function lineRow(section,i,fields){
+  return '<div class="card" style="margin:.5rem 0"><div class="btn-row" style="justify-content:space-between">'+
+    "<strong>第 "+(i+1)+" 行</strong>"+
+    '<button class="btn warn small-btn" onclick="tenderRemoveLine(\''+section+"',"+i+')">刪除行</button></div>'+
+    fields+"</div>";
+}
+function tenderFormHtml(){
+  const d = tenderDraft, a = d.assumptions;
+  return "<h3>📋 輸入假設</h3>"+
+    tf("每月工作日（日）","assumptions.workDays",a.workDays)+
+    tf("每日工作時數（小時）","assumptions.hoursPerDay",a.hoursPerDay)+
+    tf("僱主 MPF 比率 %","assumptions.mpfPct",a.mpfPct,"number","0.1")+
+    tf("勞工假／法定假日 provision（日/年）","assumptions.labourDays",a.labourDays)+
+    tf("年假 provision（日/年）","assumptions.annualDays",a.annualDays)+
+    tf("替補／休假覆蓋率（1 = 全額替補）","assumptions.reliefRate",a.reliefRate,"number","0.01")+
+    tf("管理費率 %","assumptions.managementPct",a.managementPct,"number","0.1")+
+    tf("預期利潤率 %","assumptions.profitPct",a.profitPct,"number","0.1")+
+    tf("不可預見費率 %","assumptions.contingencyPct",a.contingencyPct,"number","0.1")+
+    tf("報價稅率／其他附加 %","assumptions.taxPct",a.taxPct,"number","0.1")+
+    tf("最低可接受毛利率 %","assumptions.minMarginPct",a.minMarginPct,"number","0.1")+
+    tf("預留現金／履約保證金 $","assumptions.guarantee",a.guarantee)+
+    tf("一次性開辦成本 $（制服、培訓、入場、文件）","assumptions.setupCost",a.setupCost)+
+    "<h3>👥 人員成本（按職位/班次）</h3>"+
+    d.staffLines.map((r,i)=>lineRow("staffLines",i,
+      tf("職位／班次","staffLines."+i+".role",r.role,"text")+
+      tf("人數","staffLines."+i+".count",r.count)+
+      tf("每人每月工資 $","staffLines."+i+".salary",r.salary)+
+      tf("每人每月津貼 $","staffLines."+i+".allowance",r.allowance)+
+      tf("其他／月 $","staffLines."+i+".other",r.other))).join("")+
+    '<div class="btn-row"><button class="btn secondary" onclick="tenderAddLine(\'staffLines\')">➕ 加職位行</button></div>'+
+    "<h3>🔧 機械成本</h3>"+
+    d.equipmentLines.map((r,i)=>lineRow("equipmentLines",i,
+      tf("機械／設備","equipmentLines."+i+".name",r.name,"text")+
+      tf("數量","equipmentLines."+i+".qty",r.qty)+
+      tf("單件購置／租賃價 $","equipmentLines."+i+".price",r.price)+
+      tf("使用年限（月）","equipmentLines."+i+".lifeMonths",r.lifeMonths)+
+      tf("每月維修保養／台 $","equipmentLines."+i+".maint",r.maint)+
+      tf("每月電池／燃油／充電 $","equipmentLines."+i+".energy",r.energy))).join("")+
+    '<div class="btn-row"><button class="btn secondary" onclick="tenderAddLine(\'equipmentLines\')">➕ 加機械行</button></div>'+
+    "<h3>🧴 化學及耗材</h3>"+
+    d.consumableLines.map((r,i)=>lineRow("consumableLines",i,
+      tf("類別","consumableLines."+i+".cat",r.cat,"text")+
+      tf("品項","consumableLines."+i+".name",r.name,"text")+
+      tf("每月用量","consumableLines."+i+".qty",r.qty,"number","0.1")+
+      tf("單位","consumableLines."+i+".unit",r.unit,"text")+
+      tf("單位成本 $","consumableLines."+i+".unitCost",r.unitCost)+
+      tf("供應商／品牌","consumableLines."+i+".supplier",r.supplier,"text")+
+      tf("備註","consumableLines."+i+".note",r.note,"text"))).join("")+
+    '<div class="btn-row"><button class="btn secondary" onclick="tenderAddLine(\'consumableLines\')">➕ 加耗材行</button></div>'+
+    "<h3>🛡️ 保險及特別要求</h3>"+
+    d.insuranceLines.map((r,i)=>lineRow("insuranceLines",i,
+      tf("類別","insuranceLines."+i+".cat",r.cat,"text")+
+      tf("項目","insuranceLines."+i+".name",r.name,"text")+
+      tf("數量／次數","insuranceLines."+i+".qty",r.qty,"number","0.1")+
+      tf("單位","insuranceLines."+i+".unit",r.unit,"text")+
+      tf("單位成本 $（保險填年度保費）","insuranceLines."+i+".unitCost",r.unitCost)+
+      '<label class="field">計法<select data-tf="insuranceLines.'+i+'.annual" onchange="tenderAnnual(this)">'+
+      '<option value="1"'+(r.annual?" selected":"")+'>年度保費（除12攤分）</option>'+
+      '<option value="0"'+(!r.annual?" selected":"")+'>每月成本（數量×單價）</option></select></label>'+
+      tf("一次性成本 $","insuranceLines."+i+".oneOff",r.oneOff)+
+      tf("備註","insuranceLines."+i+".note",r.note,"text"))).join("")+
+    '<div class="btn-row"><button class="btn secondary" onclick="tenderAddLine(\'insuranceLines\')">➕ 加保險/特別行</button></div>';
+}
+function tenderAnnual(el){
+  const path = el.dataset.tf.split(".");
+  tenderDraft[path[0]][path[1]].annual = el.value==="1";
+  tenderPreview();
+}
+function tenderAddLine(section){
+  const blank = {staffLines:{role:"",count:1,salary:0,allowance:0,other:0},
+    equipmentLines:{name:"",qty:1,price:0,lifeMonths:36,maint:0,energy:0},
+    consumableLines:{cat:"",name:"",qty:1,unit:"月批",unitCost:0,supplier:"",note:""},
+    insuranceLines:{cat:"特別要求",name:"",qty:0,unit:"次／月",unitCost:0,oneOff:0,annual:false,note:""}}[section];
+  tenderDraft[section].push(blank);
+  $("tdLines").innerHTML = tenderFormHtml(); tenderPreview();
+}
+function tenderRemoveLine(section,i){
+  tenderDraft[section].splice(i,1);
+  $("tdLines").innerHTML = tenderFormHtml(); tenderPreview();
 }
 function openTenderEdit(id){
   const t = id ? (state.tenders||[]).find(x=>x.id===id) : null;
-  const v = (k,d)=> t? t[k] : d;
+  tenderDraft = tenderData(t);
+  const v=(k,d)=> t? t[k] : d;
   openModal(modalHead(t?"修改投標":"新增投標")+
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">投標項目 <span class="req">*</span><input type="text" id="tdTitle" value="'+esc(v("title",""))+'"></label>'+
     '<label class="field">客戶/招標機構<input type="text" id="tdClient" value="'+esc(v("client",""))+'"></label>'+
     '<label class="field">地點<input type="text" id="tdLocation" value="'+esc(v("location",""))+'"></label>'+
-    tenderField("面積（平方呎）","tdArea",v("areaSqft",""))+
-    tenderField("合約期（月）","tdMonths",v("contractMonths",12))+
+    '<label class="field">面積（平方呎）<input type="number" id="tdArea" value="'+(v("areaSqft","")||"")+'" oninput="tenderPreview()"></label>'+
+    '<label class="field">合約期（月）<input type="number" id="tdMonths" value="'+v("contractMonths",12)+'" oninput="tenderPreview()"></label>'+
     '<label class="field">截止日期<input type="date" id="tdDeadline" value="'+(v("deadline","")||"")+'"></label>'+
     '<label class="field">狀態<select id="tdStatus">'+Object.entries(TENDER_STATUS).map(([k,label])=>
       '<option value="'+k+'"'+(v("status","preparing")===k?" selected":"")+">"+label+"</option>").join("")+"</select></label>"+
-    "<h3>👥 人手成本</h3>"+
-    tenderField("人數","tdHeadcount",v("headcount",1))+
-    tenderField("平均月薪（每人 $）","tdSalary",v("avgSalary",15000))+
-    tenderField("強積金 %","tdMpf",v("mpfPct",5),"number","0.1")+
-    tenderField("替更系數（假期/病假替補，1.15 = 多 15%）","tdRelief",v("reliefFactor",1.15),"number","0.01")+
-    "<h3>🔧 機械及物料（每月 $）</h3>"+
-    tenderField("機械（租用/折舊/維修）","tdEquipment",v("equipmentMonth",0))+
-    tenderField("物料（清潔用品消耗）","tdMaterial",v("materialMonth",0))+
-    tenderField("交通","tdTransport",v("transportMonth",0))+
-    tenderField("制服","tdUniform",v("uniformMonth",0))+
-    tenderField("保險","tdInsurance",v("insuranceMonth",0))+
-    tenderField("其他","tdOther",v("otherMonth",0))+
-    "<h3>💰 管理費及利潤</h3>"+
-    tenderField("管理費 %","tdManagement",v("managementPct",8),"number","0.1")+
-    tenderField("利潤 %","tdProfit",v("profitPct",10),"number","0.1")+
+    '<div id="tdLines">'+tenderFormHtml()+"</div>"+
     '<label class="field">備註<textarea id="tdNotes">'+esc(v("notes",""))+"</textarea></label>"+
     '<label class="field">上傳投標文件（PDF/圖片，可多份）<input type="file" id="tdDocs" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx"></label>'+
     '<div class="card" id="tdPreview"></div>'+
@@ -2307,35 +2466,46 @@ function openTenderEdit(id){
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
   tenderPreview();
 }
-function tenderFormValues(){
-  const num = id=>Number(($(id)||{}).value||0);
-  return {headcount:num("tdHeadcount"),avgSalary:num("tdSalary"),mpfPct:num("tdMpf"),
-    reliefFactor:num("tdRelief")||1,equipmentMonth:num("tdEquipment"),materialMonth:num("tdMaterial"),
-    transportMonth:num("tdTransport"),uniformMonth:num("tdUniform"),insuranceMonth:num("tdInsurance"),
-    otherMonth:num("tdOther"),managementPct:num("tdManagement"),profitPct:num("tdProfit"),
-    contractMonths:num("tdMonths")||12,areaSqft:num("tdArea")||null};
-}
 function tenderPreview(){
-  const el = $("tdPreview"); if(!el) return;
-  const c = tenderCalc(tenderFormValues());
-  el.innerHTML = "<strong>💡 成本計算（每月）</strong><br>"+
-    "人工（含強積金及替更）"+money(c.labor)+" · 直接成本 "+money(c.direct)+
-    " · 管理費 "+money(c.management)+" · 利潤 "+money(c.profit)+
-    "<br>每月投標價 <strong>"+money(c.monthly)+"</strong> · 合約總價 <strong>"+money(c.contract)+"</strong>"+
-    (c.perSqft?" · 每呎 "+money(c.perSqft):"");
+  const el = $("tdPreview"); if(!el || !tenderDraft) return;
+  const months = Number(($("tdMonths")||{}).value||12);
+  const area = Number(($("tdArea")||{}).value||0)||null;
+  const c = tenderCalc({...tenderDraft,contractMonths:months,areaSqft:area});
+  const a = tenderDraft.assumptions;
+  const row=(label,val)=>"<tr><td>"+label+"</td><td style='text-align:right'>"+money(val)+"</td></tr>";
+  el.innerHTML = "<strong>📊 月度成本彙總及建議投標價</strong>"+
+    '<table style="width:100%">'+
+    row("人員成本／月",c.staffMonth)+row("機械成本／月",c.equipMonth)+
+    row("化學及耗材／月",c.consMonth)+row("保險及特別要求／月",c.insMonth)+
+    row("直接成本／月",c.directMonth)+row("直接成本／合約（含一次性 "+money(c.oneOff)+"）",c.directContract)+
+    row("管理費 "+a.managementPct+"%",c.management)+
+    row("不可預見費 "+a.contingencyPct+"%",c.contingency)+
+    row("預留現金／履約保證金",a.guarantee)+row("一次性開辦成本",a.setupCost)+
+    row("成本基礎",c.costBase)+row("建議利潤 "+a.profitPct+"%",c.profit)+
+    row("稅率／其他附加 "+a.taxPct+"%",c.tax)+
+    "</table><p>建議投標總價 <strong>"+money(c.total)+"</strong> · 每月平均 <strong>"+
+    money(c.monthly)+"</strong>"+(c.perSqft?" · 每呎 "+money(c.perSqft):"")+
+    "<br>估算毛利率 <strong>"+c.margin.toFixed(1)+"%</strong>"+
+    (c.margin<a.minMarginPct?' <span class="badge pri-urgent">⚠️ 低於最低可接受毛利率 '+a.minMarginPct+"%</span>":"")+"</p>";
 }
 async function saveTender(id){
   const title = $("tdTitle").value.trim();
   if(!title){ formError("請填投標項目。"); return; }
-  const f = tenderFormValues();
-  const payload = {title, client:$("tdClient").value.trim(), location:$("tdLocation").value.trim(),
-    area_sqft:f.areaSqft, contract_months:f.contractMonths, deadline:$("tdDeadline").value||null,
-    status:$("tdStatus").value, headcount:f.headcount, avg_salary:f.avgSalary, mpf_pct:f.mpfPct,
-    relief_factor:f.reliefFactor, equipment_month:f.equipmentMonth, material_month:f.materialMonth,
-    transport_month:f.transportMonth, uniform_month:f.uniformMonth, insurance_month:f.insuranceMonth,
-    other_month:f.otherMonth, management_pct:f.managementPct, profit_pct:f.profitPct,
-    notes:$("tdNotes").value.trim()};
   if(MODE!=="cloud"){ toast("投標系統請用正式模式。","error"); return; }
+  const months = Number($("tdMonths").value||12);
+  const c = tenderCalc({...tenderDraft,contractMonths:months});
+  const payload = {title, client:$("tdClient").value.trim(), location:$("tdLocation").value.trim(),
+    area_sqft:Number($("tdArea").value||0)||null, contract_months:months,
+    deadline:$("tdDeadline").value||null, status:$("tdStatus").value,
+    headcount:c.headcount, avg_salary:0, mpf_pct:tenderDraft.assumptions.mpfPct,
+    relief_factor:tenderDraft.assumptions.reliefRate,
+    equipment_month:Math.round(c.equipMonth), material_month:Math.round(c.consMonth),
+    transport_month:0, uniform_month:0, insurance_month:Math.round(c.insMonth), other_month:0,
+    management_pct:tenderDraft.assumptions.managementPct,
+    profit_pct:tenderDraft.assumptions.profitPct, notes:$("tdNotes").value.trim(),
+    assumptions:tenderDraft.assumptions, staff_lines:tenderDraft.staffLines,
+    equipment_lines:tenderDraft.equipmentLines, consumable_lines:tenderDraft.consumableLines,
+    insurance_lines:tenderDraft.insuranceLines};
   let tenderId = id;
   if(id){
     const {error} = await sb.from("tenders").update(payload).eq("id",id);
@@ -2364,6 +2534,21 @@ async function saveTender(id){
   }
   closeModal(); await refreshCloud(); toast("投標已儲存。");
 }
+function exportTender(id){
+  const t = (state.tenders||[]).find(x=>x.id===id); if(!t) return;
+  const c = tenderCalc(t), a = tenderData(t).assumptions;
+  const rows = [["投標項目",t.title],["客戶",t.client],["地點",t.location],
+    ["合約期（月）",t.contractMonths],["截止日期",t.deadline||""],["狀態",TENDER_STATUS[t.status]],
+    ["人員成本／月",Math.round(c.staffMonth)],["機械成本／月",Math.round(c.equipMonth)],
+    ["化學及耗材／月",Math.round(c.consMonth)],["保險及特別要求／月",Math.round(c.insMonth)],
+    ["直接成本／合約",Math.round(c.directContract)],["管理費",Math.round(c.management)],
+    ["不可預見費",Math.round(c.contingency)],["成本基礎",Math.round(c.costBase)],
+    ["建議利潤",Math.round(c.profit)],["建議投標總價",Math.round(c.total)],
+    ["建議每月平均報價",Math.round(c.monthly)],["估算毛利率 %",c.margin.toFixed(1)]];
+  const csv = rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  downloadBlob(csv,"text/csv;charset=utf-8","投標摘要-"+t.title+".csv");
+  toast("投標摘要已輸出（Excel 可開啟）。");
+}
 async function openTenderDocs(id){
   const t = (state.tenders||[]).find(x=>x.id===id); if(!t) return;
   const links = [];
@@ -2382,6 +2567,7 @@ async function deleteTender(id){
   if(error){ cloudFail(error); return; }
   await refreshCloud(); toast("投標已刪除。");
 }
+
 
 /* ---------- 主管／隊長工作台 ---------- */
 function queueItems(){
@@ -3412,7 +3598,7 @@ async function loadCloudData(){
       transportMonth:Number(t.transport_month), uniformMonth:Number(t.uniform_month),
       insuranceMonth:Number(t.insurance_month), otherMonth:Number(t.other_month),
       managementPct:Number(t.management_pct), profitPct:Number(t.profit_pct),
-      notes:t.notes||"", docPaths:t.doc_paths||[]})),
+      notes:t.notes||"", docPaths:t.doc_paths||[], assumptions:t.assumptions||{}, staffLines:t.staff_lines||[], equipmentLines:t.equipment_lines||[], consumableLines:t.consumable_lines||[], insuranceLines:t.insurance_lines||[]})),
     movements: rows.movements.map(m=>({id:m.id, resourceName:m.resource_name, kind:m.kind,
       qty:Number(m.qty), note:m.note||"", createdAt:m.created_at})),
     companyPosts: rows.companyPosts.map(p=>({id:p.id, kind:p.kind, title:p.title, body:p.body||"",
