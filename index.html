@@ -2199,7 +2199,7 @@ function kbMediaHtml(a){
   }
   return '<div class="btn-row"><a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">🔗 開啟教材連結</a></div>';
 }
-function canEditKb(){ return isCompanyRole() || state.currentRole==="supervisor"; }
+function canEditKb(){ return isCompanyRole() || ["supervisor","leader"].includes(state.currentRole); }
 function openKbEdit(id){
   const a = id ? state.kb.find(x=>x.id===id) : null;
   openModal(modalHead(a?"編輯教材":"新增教材")+
@@ -2250,6 +2250,42 @@ async function saveKb(id){
   save(); closeModal(); render(); toast("教材已儲存（示範模式）。");
 }
 
+function openKbMedia(id,type){
+  const a = state.kb.find(x=>x.id===id); if(!a) return;
+  const isPdf = type==="pdf";
+  openModal(modalHead((isPdf?"📄 加入 PDF 教材":"🎬 加入視頻教材")+" — "+a.title)+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">'+(isPdf?"PDF 連結":"視頻連結（YouTube / Vimeo / MP4）")+
+    '<input type="url" id="kbmUrl" value="'+esc(a.mediaType===type?a.mediaUrl||"":"")+
+    '" placeholder="https://…（上傳檔案可留空）"></label>'+
+    '<label class="field">或上傳檔案<input type="file" id="kbmFile" accept="'+
+    (isPdf?"application/pdf":"video/*")+'"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveKbMedia(\''+id+'\',\''+type+'\')">儲存</button>'+
+    '<button class="btn secondary" onclick="openArticle(\''+id+'\')">返回</button></div>');
+}
+async function saveKbMedia(id,type){
+  let url = $("kbmUrl").value.trim();
+  const file = $("kbmFile").files && $("kbmFile").files[0];
+  if(!url && !file){ formError("請貼連結或者上傳檔案。"); return; }
+  if(MODE==="cloud"){
+    if(file){
+      const ext = (file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"");
+      const path = Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+      const {error} = await sb.storage.from("kb-media").upload(path,file,{contentType:file.type||undefined});
+      if(error){ cloudFail(error); return; }
+      url = sb.storage.from("kb-media").getPublicUrl(path).data.publicUrl;
+    }
+    const {error} = await sb.from("kb_articles")
+      .update({media_type:type, media_url:url}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); openArticle(id);
+    toast(type==="pdf"?"PDF 教材已加入。":"視頻教材已加入。"); return;
+  }
+  const a = state.kb.find(x=>x.id===id);
+  if(a){ a.mediaType=type; a.mediaUrl=url; }
+  save(); openArticle(id); toast("教材已加入（示範模式）。");
+}
+
 function viewKnowledge(){
   const cats = ["全部","清潔流程","安全指引","設備操作"];
   let list = state.kb;
@@ -2287,7 +2323,11 @@ function openArticle(id){
     '<div class="btn-row">'+(read
       ? '<span class="badge st-completed">✓ 你已確認閱讀此文章</span>'
       : '<button class="btn" onclick="markRead(\''+a.id+'\')">✓ 我已閱讀並明白</button>')+
-    '<button class="btn secondary" onclick="closeModal()">關閉</button></div>');
+    '<button class="btn secondary" onclick="closeModal()">關閉</button>'+
+    (canEditKb()
+      ? '<button class="btn secondary" onclick="openKbMedia(\''+a.id+'\',\'pdf\')">📄 PDF</button>'+
+        '<button class="btn secondary" onclick="openKbMedia(\''+a.id+'\',\'video\')">🎬 視頻</button>'
+      : "")+"</div>");
 }
 async function markRead(id){
   const a = state.kb.find(x=>x.id===id); if(!a) return;
