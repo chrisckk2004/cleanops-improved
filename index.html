@@ -1669,7 +1669,7 @@ function sbErrorMsg(e){
     return "雲端資料表尚未建立：請先喺 Supabase SQL Editor 運行 supabase/schema.sql，再重新整理。";
   if(/Invalid login credentials/i.test(m)) return "電郵或密碼不正確，請再試一次。";
   if(/Email not confirmed/i.test(m)) return "電郵尚未確認：請先㩒確認電郵入面嘅連結，或者聯絡管理層。";
-  if(/User already registered/i.test(m)) return "呢個電郵已經註冊咗，請直接登入。";
+  if(/User already registered/i.test(m)) return "呢個手機號碼或電郵已經註冊咗，請直接登入。";
   if(/Password should be at least/i.test(m)) return "密碼太短，請用至少 6 個字元。";
   if(/排程衝突/.test(m)) return m;
   if(/前線員工不可|不允許的工單狀態|只有管理層/.test(m)) return m;
@@ -1711,18 +1711,18 @@ function showAuth(tab, msg){
     '<button class="btn '+(authTab===t[0]?"":"secondary")+'" onclick="showAuth(\''+t[0]+'\')">'+t[1]+"</button>").join("");
   let form = "";
   if(authTab==="login"){
-    form = '<label class="field">電郵 <span class="req">*</span><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></label>'+
+    form = '<label class="field">手機號碼或電郵 <span class="req">*</span><input type="text" id="authEmail" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com"></label>'+
       '<label class="field">密碼 <span class="req">*</span><input type="password" id="authPassword" autocomplete="current-password"></label>'+
       '<div class="btn-row"><button class="btn" id="authBtn" onclick="authLogin()">登入正式系統</button></div>';
   }else if(authTab==="register"){
     form = '<label class="field">姓名 <span class="req">*</span><input type="text" id="authName" autocomplete="name" placeholder="例如：陳小明"></label>'+
-      '<label class="field">電郵 <span class="req">*</span><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></label>'+
+      '<label class="field">手機號碼或電郵 <span class="req">*</span><input type="text" id="authEmail" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com"></label>'+
       '<label class="field">密碼（至少 6 個字元）<span class="req">*</span><input type="password" id="authPassword" autocomplete="new-password"></label>'+
-      '<p class="small">新帳戶預設係清潔員，未指派站點；註冊後請通知管理層指派角色同站點。</p>'+
+      '<p class="small">可以用手機號碼或電郵註冊。新帳戶預設係清潔員，未指派站點；註冊後請通知管理層指派角色同站點。</p>'+
       '<div class="btn-row"><button class="btn" id="authBtn" onclick="authRegister()">註冊帳戶</button></div>';
   }else{
-    form = '<label class="field">電郵 <span class="req">*</span><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></label>'+
-      '<p class="small">我哋會寄重設密碼連結去你電郵。</p>'+
+    form = '<label class="field">手機號碼或電郵 <span class="req">*</span><input type="text" id="authEmail" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com"></label>'+
+      '<p class="small">用電郵註冊嘅帳戶，我哋會寄重設密碼連結去你電郵。用手機號碼註冊嘅帳戶忘記密碼，請聯絡管理層重設。</p>'+
       '<div class="btn-row"><button class="btn" id="authBtn" onclick="authForgot()">寄出重設連結</button></div>';
   }
   $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card">'+
@@ -1743,9 +1743,19 @@ function authBusy(on){
   if(on){ b.dataset.label = b.textContent; b.disabled = true; b.textContent = "處理中…"; }
   else { b.disabled = false; if(b.dataset.label) b.textContent = b.dataset.label; }
 }
+/* 登入識別：電郵照用；手機號碼轉成系統內部帳戶名（唔經 SMS，免費） */
+function normalizeLoginId(raw){
+  const v = (raw||"").trim();
+  if(v.includes("@")) return {email:v.toLowerCase(), phone:""};
+  let digits = v.replace(/[^0-9]/g,"");
+  if(digits.startsWith("852") && digits.length===11) digits = digits.slice(3);
+  if(digits.length < 8) return null;
+  return {email:digits+"@phone.cleanops.demo", phone:digits};
+}
 async function authLogin(){
-  const email = $("authEmail").value.trim(), password = $("authPassword").value;
-  if(!email || !password){ formError("請填寫電郵同密碼。"); return; }
+  const id = normalizeLoginId($("authEmail").value), password = $("authPassword").value;
+  if(!id || !password){ formError("請填寫正確手機號碼（至少 8 位）或電郵，同密碼。"); return; }
+  const email = id.email;
   if(!sb){ formError("登入元件未載入，請重新整理再試。"); return; }
   authBusy(true);
   const {data, error} = await sb.auth.signInWithPassword({email, password});
@@ -1754,20 +1764,22 @@ async function authLogin(){
   enterCloud(data.user);
 }
 async function authRegister(){
-  const name = $("authName").value.trim(), email = $("authEmail").value.trim(), password = $("authPassword").value;
-  if(!name || !email || password.length < 6){ formError("請填寫姓名、電郵，密碼至少 6 個字元。"); return; }
+  const name = $("authName").value.trim(), id = normalizeLoginId($("authEmail").value), password = $("authPassword").value;
+  if(!name || !id || password.length < 6){ formError("請填寫姓名、正確手機號碼（至少 8 位）或電郵，密碼至少 6 個字元。"); return; }
+  const email = id.email;
   if(!sb){ formError("登入元件未載入，請重新整理再試。"); return; }
   authBusy(true);
   const {data, error} = await sb.auth.signUp({email, password,
-    options:{data:{name}, emailRedirectTo: location.origin + location.pathname}});
+    options:{data:{name, phone:id.phone}, emailRedirectTo: location.origin + location.pathname}});
   authBusy(false);
   if(error){ cloudFail(error); return; }
   if(data.session && data.user){ enterCloud(data.user); }
   else showAuth("login","註冊成功！如果系統要求電郵確認，請先㩒確認電郵連結，然後登入；登入後記得通知管理層指派角色同站點。");
 }
 async function authForgot(){
-  const email = $("authEmail").value.trim();
-  if(!email){ formError("請填寫電郵。"); return; }
+  const raw = $("authEmail").value.trim();
+  if(!raw.includes("@")){ formError("用手機號碼註冊嘅帳戶唔可以電郵重設密碼，請聯絡管理層。"); return; }
+  const email = raw.toLowerCase();
   if(!sb){ formError("登入元件未載入，請重新整理再試。"); return; }
   authBusy(true);
   const {error} = await sb.auth.resetPasswordForEmail(email,
