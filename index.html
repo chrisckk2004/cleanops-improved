@@ -233,11 +233,11 @@ const PAGES = {
   workbench:    {label:"工作台",   ico:"🗂️"},
   schedule:     {label:"排程",     ico:"🗓️"},
   resources:    {label:"資源",     ico:"📦"},
-  knowledge:    {label:"知識庫",   ico:"📚"},
+  knowledge:    {label:"知識庫",   ico:"📝"},
   documents:    {label:"文件",     ico:"📄"},
   reports:      {label:"報表",     ico:"📊"},
   admin:        {label:"後台",     ico:"⚙️"},
-  records:      {label:"工作記錄", ico:"📝"},
+  records:      {label:"工作記錄", ico:"📚"},
   hr:           {label:"人事",     ico:"👥"},
   notifications:{label:"通知",     ico:"🔔"}
 };
@@ -1409,7 +1409,12 @@ function openRecordEdit(id){
     '<label class="field">工作內容<textarea id="wrContent" placeholder="做咗啲乜、完成情況、有冇異常">'+esc(r?r.content:"")+"</textarea></label>"+
     '<label class="field">日期<input type="date" id="wrDate" value="'+(r?r.date:todayStr())+'"></label>'+
     '<label class="field">時間<input type="time" id="wrTime" value="'+(r?r.time:nowTime())+'"></label>'+
-    '<label class="field">相片（拍攝或上傳，可多張）<input type="file" id="wrPhotos" accept="image/*" capture="environment" multiple></label>'+
+    '<div class="field"><span>相片（可多張）</span><div class="btn-row">'+
+    '<label class="btn secondary" style="cursor:pointer">📷 拍攝相片'+
+    '<input type="file" id="wrPhotosCam" accept="image/*" capture="environment" multiple style="display:none"></label>'+
+    '<label class="btn secondary" style="cursor:pointer">🖼️ 選擇檔案'+
+    '<input type="file" id="wrPhotosFile" accept="image/*" multiple style="display:none"></label>'+
+    "</div></div>"+
     (r && r.photoPaths && r.photoPaths.length
       ? '<p class="small">現有相片 '+r.photoPaths.length+' 張；新相片會加喺後面。</p>' : "")+
     '<div class="btn-row"><button class="btn" id="wrBtn" onclick="submitRecord('+(r?"'"+r.id+"'":"")+")\">儲存記錄</button>"+
@@ -1421,7 +1426,7 @@ async function submitRecord(id){
   const payload = {item, location:$("wrLocation").value.trim(),
     content:$("wrContent").value.trim(), date:$("wrDate").value||todayStr(),
     time:$("wrTime").value||nowTime()};
-  const files = $("wrPhotos").files ? [...$("wrPhotos").files] : [];
+  const files = [...($("wrPhotosCam").files||[]), ...($("wrPhotosFile").files||[])];
   if(MODE!=="cloud"){
     state.workRecords = state.workRecords || [];
     if(id){ const r = state.workRecords.find(x=>x.id===id); Object.assign(r,payload); }
