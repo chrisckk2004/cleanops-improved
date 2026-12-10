@@ -247,9 +247,9 @@ const ROLE_PAGES = {
   management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","notifications","hr","records"],
   supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr"],
   leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","notifications","hr"],
-  cleaner:    ["overview","tasks","attendance","knowledge","documents","notifications","hr"],
+  cleaner:    ["overview","tasks","records","attendance","knowledge","documents","notifications","hr"],
   worker:     ["overview","tasks","records","attendance","knowledge","documents","notifications","hr"],
-  technician: ["overview","tasks","attendance","resources","knowledge","documents","notifications","hr"]
+  technician: ["overview","tasks","records","attendance","resources","knowledge","documents","notifications","hr"]
 };
 /* 後台權限矩陣可開關的功能頁 */
 const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents"];
@@ -423,7 +423,7 @@ function seed(){
     permissions[r] = {};
     MATRIX_PAGES.forEach(p=>{ permissions[r][p] = ROLE_PAGES[r].includes(p); });
   });
-  return { version:1, currentRole:"supervisor", sites, people, tasks, attendance,
+  return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
     notifications, permissions, leaveRequests:[], workRecords:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
@@ -1111,7 +1111,7 @@ function viewHR(){
     '<div class="card"><div class="task-head"><strong>'+esc(m.name)+'</strong>'+
     '<span class="badge st-completed">'+ROLES[m.role].label+"</span></div>"+
     '<div class="meta"><span>員工編號：'+esc(m.code||"—")+"</span>"+
-    "<span>站點："+esc(site(m.siteId).name)+"</span>"+
+    "<span>站點："+esc(site(m.siteId).name)+"</span>"+"<span>工作地點："+esc(m.workLocationId?locationName(m.workLocationId):"—")+"</span>"+
     "<span>手機："+esc(m.phone||"—")+"</span>"+
     "<span>入職日期："+esc(m.hireDate||"—")+"</span>"+
     "<span>本月打卡："+myAtt.length+" 日</span></div>"+
@@ -1138,7 +1138,7 @@ function viewHR(){
   if(isCompanyRole()){
     const rows = state.people.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{
       const bal = t=>Math.max(0,leaveEntitlement(p,t)-leaveUsed(p.id,t));
-      return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+
+      return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+esc(p.workLocationId?locationName(p.workLocationId):"—")+
         "</td><td>"+esc(p.phone||"—")+"</td><td>"+bal("annual")+" / "+leaveEntitlement(p,"annual")+
         "</td><td>"+bal("rest")+" / "+leaveEntitlement(p,"rest")+
         "</td><td>"+bal("personal")+" / "+leaveEntitlement(p,"personal")+
@@ -1146,7 +1146,7 @@ function viewHR(){
     }).join("");
     h += "<h2>所有員工（董事/管理層控制權）</h2>"+
       '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>階級</th><th>站點</th><th>手機</th>'+
-      "<th>大假剩餘</th><th>例假剩餘</th><th>事假剩餘</th><th></th></tr></thead><tbody>"+rows+"</tbody></table></div>"+
+      "<th>工作地點</th><th>大假剩餘</th><th>例假剩餘</th><th>事假剩餘</th><th></th></tr></thead><tbody>"+rows+"</tbody></table></div>"+
       '<p class="small">撳「管理」可以改員工姓名、編號、手機、階級、站點、入職日期同假期日數，或者停用帳戶。</p>';
   }
   return h;
@@ -1223,6 +1223,8 @@ function openEmployeeEdit(id){
     '<label class="field">階級<select id="empRole">'+roleOpts+"</select></label>"+
     '<label class="field">站點<select id="empSite">'+siteOpts+"</select></label>"+
     '<label class="field">入職日期<input type="date" id="empHire" value="'+esc(p.hireDate||"")+'"></label>'+
+    '<label class="field">工作地點<select id="empWorkLoc"><option value="">（未指派）</option>'+
+    (state.locations||[]).map(l=>'<option value="'+l.id+'"'+(p.workLocationId===l.id?" selected":"")+">"+esc(l.name)+"（"+esc(site(l.siteId).name)+"）</option>").join("")+"</select></label>"+
     '<label class="field">大假全年日數<input type="number" id="empAnnual" min="0" step="0.5" value="'+leaveEntitlement(p,"annual")+'"></label>'+
     '<label class="field">例假全年日數<input type="number" id="empRest" min="0" step="0.5" value="'+leaveEntitlement(p,"rest")+'"></label>'+
     '<label class="field">事假全年日數<input type="number" id="empPersonal" min="0" step="0.5" value="'+leaveEntitlement(p,"personal")+'"></label>'+
@@ -1235,7 +1237,7 @@ async function saveEmployee(id){
   const patch = {
     name:$("empName").value.trim(), code:$("empCode").value.trim(),
     phone:$("empPhone").value.trim(), role:$("empRole").value,
-    siteId:$("empSite").value||null, hireDate:$("empHire").value||null,
+    siteId:$("empSite").value||null, hireDate:$("empHire").value||null, workLocationId:$("empWorkLoc").value||null,
     annualLeave:Number($("empAnnual").value), restDays:Number($("empRest").value),
     personalLeave:Number($("empPersonal").value), isActive:$("empActive").value==="1"
   };
@@ -1243,7 +1245,7 @@ async function saveEmployee(id){
   if(MODE==="cloud"){
     const {error} = await sb.from("profiles").update({
       name:patch.name, code:patch.code, phone:patch.phone, role:patch.role,
-      site_id:patch.siteId, hire_date:patch.hireDate,
+      site_id:patch.siteId, hire_date:patch.hireDate, work_location_id:patch.workLocationId,
       annual_leave_days:patch.annualLeave, rest_days:patch.restDays,
       personal_leave_days:patch.personalLeave, is_active:patch.isActive}).eq("id",id);
     if(error){ cloudFail(error); return; }
@@ -1273,6 +1275,7 @@ function openAddEmployee(){
     '<label class="field">站點<select id="neSite">'+siteOpts+"</select></label>"+
     '<label class="field">員工編號<input type="text" id="neCode" placeholder="例如：EMP-010"></label>'+
     '<label class="field">入職日期<input type="date" id="neHire" value="'+todayStr()+'"></label>'+
+    '<label class="field">工作地點<select id="neWorkLoc"><option value="">（未指派）</option>'+locationOptions(null)+"</select></label>"+
     '<label class="field">身份證號碼<input type="text" id="neIdNumber" placeholder="例如：A123456(7)"></label>'+
     '<label class="field">身份證相（拍攝或上傳）<input type="file" id="neIdDoc" accept="image/*" capture="environment"></label>'+
     '<label class="field">住址<textarea id="neAddress" placeholder="例如：九龍旺角彌敦道 100 號 10 樓 A 室"></textarea></label>'+
@@ -1330,7 +1333,7 @@ async function submitAddEmployee(){
     if(!newId) throw new Error("建立帳戶失敗：冇回傳員工 ID。");
     const prof = await sb.from("profiles").update({
       name, phone:phoneDigits, code:$("neCode").value.trim(), role, site_id:siteId||null,
-      hire_date:$("neHire").value||null,
+      hire_date:$("neHire").value||null, work_location_id:$("neWorkLoc").value||null,
       annual_leave_days:Number($("neAnnual").value||14),
       rest_days:Number($("neRest").value||52),
       personal_leave_days:Number($("nePersonal").value||3), is_active:true}).eq("id",newId);
@@ -1427,7 +1430,10 @@ function openRecordEdit(id){
   openModal(modalHead(r?"更改工作記錄":"新增工作記錄")+
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">工作項目 <span class="req">*</span><input type="text" id="wrItem" value="'+esc(r?r.item:"")+'" placeholder="例如：公園草地修剪"></label>'+
-    '<label class="field">地點<input type="text" id="wrLocation" value="'+esc(r?r.location:"")+'" placeholder="例如：海濱公園東門"></label>'+
+    (["cleaner","supervisor"].includes(state.currentRole)
+      ? '<label class="field">地點（固定自己工作地點）<input type="text" id="wrLocationFixed" value="'+
+        esc(r?r.location:(me().workLocationId?locationName(me().workLocationId):site(me().siteId).name))+'" disabled></label>'
+      : '<label class="field">地點<select id="wrLocation">'+locationOptions(r?r.locationId:me().workLocationId)+"</select></label>")+
     '<label class="field">工作內容<textarea id="wrContent" placeholder="做咗啲乜、完成情況、有冇異常">'+esc(r?r.content:"")+"</textarea></label>"+
     '<label class="field">日期<input type="date" id="wrDate" value="'+(r?r.date:todayStr())+'"></label>'+
     '<label class="field">時間<input type="time" id="wrTime" value="'+(r?r.time:nowTime())+'"></label>'+
@@ -1445,7 +1451,11 @@ function openRecordEdit(id){
 async function submitRecord(id){
   const item = $("wrItem").value.trim();
   if(!item){ formError("請填工作項目。"); return; }
-  const payload = {item, location:$("wrLocation").value.trim(),
+  const fixedRole = ["cleaner","supervisor"].includes(state.currentRole);
+  const locId = fixedRole ? (me().workLocationId||null) : ($("wrLocation") ? $("wrLocation").value : null);
+  const payload = {item, locationId:locId,
+    location:fixedRole ? (me().workLocationId?locationName(me().workLocationId):site(me().siteId).name)
+                       : locationName(locId),
     content:$("wrContent").value.trim(), date:$("wrDate").value||todayStr(),
     time:$("wrTime").value||nowTime()};
   const files = [...($("wrPhotosCam").files||[]), ...($("wrPhotosFile").files||[])];
@@ -1463,14 +1473,14 @@ async function submitRecord(id){
       const cur = (state.workRecords||[]).find(x=>x.id===id);
       existingPaths = cur ? (cur.photoPaths||[]) : [];
       const {error} = await sb.from("work_records").update({
-        item:payload.item, location:payload.location, content:payload.content,
+        item:payload.item, location:payload.location, location_id:payload.locationId, content:payload.content,
         work_date:payload.date, work_time:payload.time,
         updated_at:new Date().toISOString()}).eq("id",id);
       if(error) throw error;
     }else{
       const {data, error} = await sb.from("work_records").insert({
-        profile_id:me().id, site_id:me().siteId, item:payload.item,
-        location:payload.location, content:payload.content,
+        profile_id:me().id, site_id:((state.locations||[]).find(l=>l.id===payload.locationId)||{}).siteId||me().siteId, item:payload.item,
+        location:payload.location, location_id:payload.locationId, content:payload.content,
         work_date:payload.date, work_time:payload.time})
         .select("id").single();
       if(error) throw error;
@@ -1607,6 +1617,75 @@ async function exportReport(kind){
     "<script>setTimeout(function(){window.print()},800)<\/script>");
   win.document.close();
   toast("已開啟列印預覽，揀「儲存為 PDF」就得。");
+}
+
+/* 工作地點：按層次決定可見範圍；清潔員/主管固定自己工作地點 */
+function visibleLocations(){
+  const all = (state.locations||[]).filter(l=>l.isActive!==false);
+  if(isCompanyRole()) return all;
+  return all.filter(l=>l.siteId===me().siteId);
+}
+function locationName(id){
+  const l = (state.locations||[]).find(x=>x.id===id);
+  return l ? l.name : "—";
+}
+function locationOptions(selectedId){
+  return visibleLocations().map(l=>
+    '<option value="'+l.id+'"'+(selectedId===l.id?" selected":"")+">"+
+    esc(l.name)+"（"+esc(site(l.siteId).name)+"）</option>").join("");
+}
+function viewLocationsAdmin(){
+  if(!isCompanyRole()) return "";
+  const rows = (state.locations||[]).map(l=>
+    "<tr><td>"+esc(l.name)+"</td><td>"+esc(site(l.siteId).name)+"</td><td>"+
+    (l.isActive===false?"停用":"啟用")+"</td>"+
+    '<td><button class="btn secondary" onclick="openLocationEdit(\''+l.id+'\')">更改</button> '+
+    '<button class="btn warn" onclick="deleteLocation(\''+l.id+'\')">刪除</button></td></tr>').join("");
+  return "<h2>工作地點管理</h2>"+
+    '<p class="small">董事/管理層可以新增、更改、刪除工作地點。員工按層次睇到地點：董事/管理層全部，主管/隊長/前線只限自己站點；清潔員同主管固定自己工作地點。</p>'+
+    '<div class="btn-row"><button class="btn" onclick="openLocationEdit()">➕ 新增地點</button></div>'+
+    '<div class="table-wrap"><table><thead><tr><th>地點</th><th>所屬站點</th><th>狀態</th><th></th></tr></thead><tbody>'+
+    rows+"</tbody></table></div>";
+}
+function openLocationEdit(id){
+  const l = id ? (state.locations||[]).find(x=>x.id===id) : null;
+  openModal(modalHead(l?"更改工作地點":"新增工作地點")+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">地點名稱 <span class="req">*</span><input type="text" id="locName" value="'+esc(l?l.name:"")+'" placeholder="例如：海濱公園東門"></label>'+
+    '<label class="field">所屬站點<select id="locSite">'+state.sites.map(s=>
+      '<option value="'+s.id+'"'+(l&&l.siteId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("")+"</select></label>"+
+    '<label class="field">狀態<select id="locActive">'+
+    '<option value="1"'+(!l||l.isActive!==false?" selected":"")+'>啟用</option>'+
+    '<option value="0"'+(l&&l.isActive===false?" selected":"")+'>停用</option></select></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveLocation('+(l?"'"+l.id+"'":"null")+')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveLocation(id){
+  const name = $("locName").value.trim();
+  if(!name){ formError("請填地點名稱。"); return; }
+  const payload = {name, site_id:$("locSite").value, is_active:$("locActive").value==="1"};
+  if(MODE==="cloud"){
+    const q = id ? sb.from("locations").update(payload).eq("id",id)
+                 : sb.from("locations").insert(payload);
+    const {error} = await q;
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud(); toast("工作地點已儲存。"); return;
+  }
+  state.locations = state.locations || [];
+  if(id){ const l = state.locations.find(x=>x.id===id);
+    Object.assign(l,{name, siteId:payload.site_id, isActive:payload.is_active}); }
+  else state.locations.push({id:"LOC"+Date.now(), name, siteId:payload.site_id, isActive:payload.is_active});
+  save(); closeModal(); render(); toast("工作地點已儲存（示範模式）。");
+}
+async function deleteLocation(id){
+  if(!confirm("確定刪除呢個工作地點？員工同記錄嘅地點連結會清除。")) return;
+  if(MODE==="cloud"){
+    const {error} = await sb.from("locations").delete().eq("id",id);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); toast("工作地點已刪除。"); return;
+  }
+  state.locations = (state.locations||[]).filter(x=>x.id!==id);
+  save(); render(); toast("工作地點已刪除（示範模式）。");
 }
 
 /* ---------- 主管／隊長工作台 ---------- */
@@ -2207,7 +2286,7 @@ function viewAdmin(){
       '<article class="card"><div class="task-title">📍 '+esc(s.name)+'</div><p class="small">'+esc(s.area)+
       " · 人員 "+state.people.filter(p=>p.siteId===s.id).length+" 人 · 今日工單 "+
       state.tasks.filter(t=>t.siteId===s.id && t.date===todayStr()).length+" 張</p></article>").join("")+"</div>"+
-    viewWorkReport()+
+    viewLocationsAdmin()+viewWorkReport()+
     (MODE==="cloud"
       ? "<h2>維護</h2>"+'<div class="card"><p><strong>正式模式維護</strong></p>'+
         '<p class="small">正式雲端數據唔設一鍵重置，避免誤刪真數據。資料庫備份同還原請喺 Supabase Dashboard 處理。</p></div>'
@@ -2398,12 +2477,13 @@ async function loadCloudData(){
   if(!prof.data) throw new Error("找不到你嘅員工檔案（profile）。可能註冊剛完成、系統未同步，請稍後重新整理；如持續出現，請聯絡管理層。");
   cloudProfile = {id:prof.data.id, name:prof.data.name||cloudUser.email, role:prof.data.role,
     siteId:prof.data.site_id||null, phone:prof.data.phone||"", code:prof.data.code||"", email:prof.data.email||cloudUser.email,
-    hireDate:prof.data.hire_date||"", annualLeave:prof.data.annual_leave_days,
+    hireDate:prof.data.hire_date||"", workLocationId:prof.data.work_location_id||null, annualLeave:prof.data.annual_leave_days,
     restDays:prof.data.rest_days, personalLeave:prof.data.personal_leave_days};
   const since = dstr(addDays(new Date(),-30));
   const monday = addDays(new Date(), -((new Date().getDay()+6)%7));
   const queries = {
     sites: sb.from("sites").select("*").eq("is_active",true).order("name"),
+    locations: sb.from("locations").select("*").order("name"),
     people: sb.from("profiles").select("*").order("name"),
     tasks: sb.from("work_orders").select("*").gte("work_date",since).order("work_date").order("start_time"),
     attendance: sb.from("attendance").select("*").gte("work_date",since).order("work_date",{ascending:false}),
@@ -2432,7 +2512,7 @@ async function loadCloudData(){
   }
   const people = rows.people.map(p=>({id:p.id, name:p.name||p.email, role:p.role,
     siteId:p.site_id||null, phone:p.phone||"", code:p.code||"", email:p.email||"",
-    hireDate:p.hire_date||"", annualLeave:p.annual_leave_days,
+    hireDate:p.hire_date||"", workLocationId:p.work_location_id||null, annualLeave:p.annual_leave_days,
     restDays:p.rest_days, personalLeave:p.personal_leave_days}));
   if(!people.some(p=>p.id===cloudProfile.id)) people.push(cloudProfile);
   const nameOf = id => { const p = people.find(x=>x.id===id); return p ? p.name : "系統"; };
@@ -2444,6 +2524,7 @@ async function loadCloudData(){
     version:1, currentRole:cloudProfile.role,
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
       latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m})),
+    locations: rows.locations.map(l=>({id:l.id, name:l.name, siteId:l.site_id, isActive:l.is_active})),
     people,
     tasks: rows.tasks.map(t=>({id:t.id, title:t.title, type:t.type, siteId:t.site_id,
       assigneeId:t.assignee_id, date:t.work_date, time:(t.start_time||"").slice(0,5)||"--:--",
@@ -2488,7 +2569,7 @@ async function loadCloudData(){
       startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
       status:r.status, decisionNote:r.decision_note||""})),
     workRecords: rows.workRecords.map(r=>({id:r.id, personId:r.profile_id, siteId:r.site_id,
-      item:r.item, location:r.location||"", content:r.content||"",
+      item:r.item, location:r.location||"", locationId:r.location_id||null, content:r.content||"",
       date:r.work_date, time:(r.work_time||"").slice(0,5), photoPaths:r.photo_paths||[]})),
     permissions,
     counters:{task:0, notif:0, req:0, sched:0, person:0}
