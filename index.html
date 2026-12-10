@@ -2180,7 +2180,7 @@ async function requestRepair(id){
 
 /* ---------- 知識庫 ---------- */
 /* 知識庫教材：video / link / pdf */
-const KB_MEDIA_LABEL = {video:"🎬 影片教材", link:"🔗 連結教材", pdf:"📄 PDF 教材"};
+const KB_MEDIA_LABEL = {video:"🎬 影片教材", link:"🔗 連結教材", pdf:"📄 PDF 教材", image:"🖼️ 圖片教材"};
 function kbMediaHtml(a){
   if(!a.mediaUrl || !a.mediaType || a.mediaType==="none") return "";
   const url = a.mediaUrl;
@@ -2192,6 +2192,9 @@ function kbMediaHtml(a){
     if(vm) return '<div class="kb-media"><iframe src="https://player.vimeo.com/video/'+vm[1]+
       '" allowfullscreen loading="lazy" title="影片教材"></iframe></div>';
     return '<div class="kb-media"><video controls playsinline preload="metadata" src="'+esc(url)+'"></video></div>';
+  }
+  if(a.mediaType==="image"){
+    return '<div class="kb-media"><img src="'+esc(url)+'" alt="圖片教材" loading="lazy" style="width:100%;border-radius:12px;border:1px solid var(--border)"></div>';
   }
   if(a.mediaType==="pdf"){
     return '<div class="kb-media"><iframe src="'+esc(url)+'" loading="lazy" title="PDF 教材"></iframe></div>'+
@@ -2213,10 +2216,11 @@ function openKbEdit(id){
       '<option value="none"'+(!a||a.mediaType==="none"?" selected":"")+'>無</option>'+
       '<option value="video"'+(a&&a.mediaType==="video"?" selected":"")+'>🎬 影片（YouTube/Vimeo/MP4 連結或上傳）</option>'+
       '<option value="link"'+(a&&a.mediaType==="link"?" selected":"")+'>🔗 連結</option>'+
-      '<option value="pdf"'+(a&&a.mediaType==="pdf"?" selected":"")+'>📄 PDF（連結或上傳）</option></select></label>'+
+      '<option value="pdf"'+(a&&a.mediaType==="pdf"?" selected":"")+'>📄 PDF（連結或上傳）</option>'+
+      '<option value="image"'+(a&&a.mediaType==="image"?" selected":"")+'>🖼️ 圖片（連結或上傳）</option></select></label>'+
     '<label class="field">教材連結<input type="url" id="kbMediaUrl" value="'+esc(a?a.mediaUrl||"":"")+
       '" placeholder="https://…（上傳檔案可留空）"></label>'+
-    '<label class="field">或上傳檔案（PDF / 影片）<input type="file" id="kbMediaFile" accept="application/pdf,video/*"></label>'+
+    '<label class="field">或上傳檔案（PDF / 影片）<input type="file" id="kbMediaFile" accept="application/pdf,video/*,image/*"></label>'+
     '<div class="btn-row"><button class="btn" onclick="saveKb('+(a?"'"+a.id+"'":"null")+')">儲存教材</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
@@ -2233,7 +2237,7 @@ async function saveKb(id){
       const {error} = await sb.storage.from("kb-media").upload(path,file,{contentType:file.type||undefined});
       if(error){ cloudFail(error); return; }
       mediaUrl = sb.storage.from("kb-media").getPublicUrl(path).data.publicUrl;
-      if(mediaType==="none") mediaType = file.type.startsWith("video") ? "video" : "pdf";
+      if(mediaType==="none") mediaType = file.type.startsWith("video") ? "video" : file.type.startsWith("image") ? "image" : "pdf";
     }
     const payload = {title, category:$("kbCat").value, steps:steps.length?steps:[title],
       media_type:mediaType, media_url:mediaUrl};
@@ -2252,14 +2256,14 @@ async function saveKb(id){
 
 function openKbMedia(id,type){
   const a = state.kb.find(x=>x.id===id); if(!a) return;
-  const isPdf = type==="pdf";
-  openModal(modalHead((isPdf?"📄 加入 PDF 教材":"🎬 加入視頻教材")+" — "+a.title)+
+  const isPdf = type==="pdf", isImg = type==="image";
+  openModal(modalHead((isPdf?"📄 加入 PDF 教材":isImg?"🖼️ 加入圖片教材":"🎬 加入視頻教材")+" — "+a.title)+
     '<div class="form-error" id="formError"></div>'+
-    '<label class="field">'+(isPdf?"PDF 連結":"視頻連結（YouTube / Vimeo / MP4）")+
+    '<label class="field">'+(isPdf?"PDF 連結":isImg?"圖片連結":"視頻連結（YouTube / Vimeo / MP4）")+
     '<input type="url" id="kbmUrl" value="'+esc(a.mediaType===type?a.mediaUrl||"":"")+
     '" placeholder="https://…（上傳檔案可留空）"></label>'+
     '<label class="field">或上傳檔案<input type="file" id="kbmFile" accept="'+
-    (isPdf?"application/pdf":"video/*")+'"></label>'+
+    (isPdf?"application/pdf":isImg?"image/*":"video/*")+'"></label>'+
     '<div class="btn-row"><button class="btn" onclick="saveKbMedia(\''+id+'\',\''+type+'\')">儲存</button>'+
     '<button class="btn secondary" onclick="openArticle(\''+id+'\')">返回</button></div>');
 }
@@ -2279,7 +2283,7 @@ async function saveKbMedia(id,type){
       .update({media_type:type, media_url:url}).eq("id",id);
     if(error){ cloudFail(error); return; }
     await refreshCloud(); openArticle(id);
-    toast(type==="pdf"?"PDF 教材已加入。":"視頻教材已加入。"); return;
+    toast(type==="pdf"?"PDF 教材已加入。":type==="image"?"圖片教材已加入。":"視頻教材已加入。"); return;
   }
   const a = state.kb.find(x=>x.id===id);
   if(a){ a.mediaType=type; a.mediaUrl=url; }
@@ -2326,7 +2330,8 @@ function openArticle(id){
     '<button class="btn secondary" onclick="closeModal()">關閉</button>'+
     (canEditKb()
       ? '<button class="btn secondary" onclick="openKbMedia(\''+a.id+'\',\'pdf\')">📄 PDF</button>'+
-        '<button class="btn secondary" onclick="openKbMedia(\''+a.id+'\',\'video\')">🎬 視頻</button>'
+        '<button class="btn secondary" onclick="openKbMedia(\''+a.id+'\',\'video\')">🎬 視頻</button>'+
+        '<button class="btn secondary" onclick="openKbMedia(\''+a.id+'\',\'image\')">🖼️ 圖片</button>'
       : "")+"</div>");
 }
 async function markRead(id){
