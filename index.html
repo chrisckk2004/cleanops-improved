@@ -620,6 +620,7 @@ function viewOverview(){
     '<div class="card" style="margin-top:.8rem"><strong>今日進度</strong>'+
     '<div class="progress" role="progressbar" aria-valuenow="'+rate+'" aria-valuemin="0" aria-valuemax="100"><div style="width:'+rate+'%"></div></div>'+
     '<span class="small">完成率由工單數據即時計算，永遠介乎 0–100%。</span></div>';
+  h += viewBossCockpit();
   /* 快捷操作：按角色顯示，全部有實際功能 */
   const actions = [];
   if(can("attendance")) actions.push('<button class="btn" onclick="go(\'attendance\')">🕘 打卡</button>');
@@ -2158,6 +2159,63 @@ async function saveEquipTransfer(id){
     closeModal(); await refreshCloud(); toast("設備已轉移。"); return;
   }
   e.siteId=dest; save(); closeModal(); render(); toast("已轉移（示範模式）。");
+}
+
+/* 老闆駕駛艙：董事/管理層一頁睇晒公司狀況同待決事項 */
+function viewBossCockpit(){
+  if(!isCompanyRole()) return "";
+  const today = todayStr();
+  const month = periodRange("month", today);
+  const tasksToday = state.tasks.filter(t=>t.date===today && t.status!=="cancelled");
+  const doneToday = tasksToday.filter(t=>t.status==="completed").length;
+  const overdue = state.tasks.filter(t=>isOverdue(t)).length;
+  const pendingReview = state.tasks.filter(t=>t.status==="pending_review").length;
+  const abnormal = state.tasks.filter(t=>t.status==="abnormal").length;
+  const leavePending = (state.leaveRequests||[]).filter(r=>r.status==="pending").length;
+  const reqPending = state.requests.filter(r=>r.status==="pending").length;
+  const lowStock = state.materials.filter(m=>m.stock<m.safety);
+  const equipBad = state.equipment.filter(e=>e.status!=="正常");
+  const staff = state.people.filter(p=>p.isActive!==false && needsClockIn(p.role));
+  const attToday = state.attendance.filter(a=>a.date===today);
+  const absent = staff.filter(p=>!attToday.some(a=>a.personId===p.id));
+  const late = attToday.filter(a=>a.late).length;
+  const recordsToday = (state.workRecords||[]).filter(r=>r.date===today).length;
+  const alerts = [];
+  if(overdue) alerts.push(["🔴 "+overdue+" 張工單逾期","workbench"]);
+  if(abnormal) alerts.push(["⚠️ "+abnormal+" 張工單異常待處理","workbench"]);
+  if(pendingReview) alerts.push(["✔️ "+pendingReview+" 張工單待審核","workbench"]);
+  if(leavePending) alerts.push(["🌴 "+leavePending+" 宗假期申請待批","hr"]);
+  if(reqPending) alerts.push(["📥 "+reqPending+" 宗物資/維修申請待處理","workbench"]);
+  if(lowStock.length) alerts.push(["🧴 "+lowStock.length+" 項物資低庫存","materials"]);
+  if(equipBad.length) alerts.push(["🔧 "+equipBad.length+" 部設備待維修/異常","equipment"]);
+  if(absent.length) alerts.push(["🕘 "+absent.length+" 位員工今日未打卡","attendance"]);
+  if(late) alerts.push(["⏰ 今日 "+late+" 人遲到","analytics"]);
+  const siteRows = state.sites.map(s=>{
+    const ts = state.tasks.filter(t=>t.siteId===s.id && inPeriod(t.date,month) && t.status!=="cancelled");
+    const dn = ts.filter(t=>t.status==="completed").length;
+    return {name:s.name, total:ts.length, done:dn,
+      rate: ts.length?Math.round(dn/ts.length*100):null};
+  }).filter(x=>x.total).sort((a,b)=>(b.rate||0)-(a.rate||0));
+  const kpi=(label,value,sub)=>'<article class="card kpi"><div class="small">'+label+
+    '</div><div class="kpi-num">'+value+'</div><div class="small">'+sub+"</div></article>";
+  return "<h2>👑 老闆駕駛艙</h2>"+
+    '<div class="grid cards">'+
+    kpi("今日完成率", tasksToday.length?Math.round(doneToday/tasksToday.length*100)+"%":"—",
+      doneToday+" / "+tasksToday.length+" 張工單")+
+    kpi("待決事項", pendingReview+leavePending+reqPending,
+      "審核 "+pendingReview+" · 假期 "+leavePending+" · 申請 "+reqPending)+
+    kpi("今日出勤", (staff.length-absent.length)+" / "+staff.length,
+      "未打卡 "+absent.length+" · 遲到 "+late)+
+    kpi("今日工作記錄", recordsToday, "外圍隊及各站點回報")+
+    "</div>"+
+    (alerts.length
+      ? '<div class="card"><h3>🚨 需要留意（撳入去處理）</h3><div class="btn-row">'+
+        alerts.map(a=>'<button class="btn secondary" onclick="go(\''+a[1]+'\')">'+a[0]+"</button>").join("")+"</div></div>"
+      : '<div class="alert info">✅ 今日冇待決事項同警告，公司運作暢順。</div>')+
+    (siteRows.length
+      ? '<div class="card">'+barChart("本月各站點完成率 %",
+          siteRows.map(x=>[x.name+"（"+x.done+"/"+x.total+"）",x.rate||0]))+"</div>"
+      : "");
 }
 
 /* ---------- 主管／隊長工作台 ---------- */
