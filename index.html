@@ -948,15 +948,26 @@ function canViewRoster(){ return !["cleaner","worker"].includes(me().role); }
 function viewSiteRoster(){
   if(!canViewRoster()) return "";
   const m = me(), date = ui.rosterDate || todayStr();
+  const siteFilter = ui.rosterSite || "all";
+  const q = (ui.rosterQ||"").trim().toLowerCase();
   const people = state.people.filter(p=>p.isActive!==false &&
-    (isCompanyRole() || p.siteId===m.siteId));
+    (isCompanyRole() || p.siteId===m.siteId) &&
+    (siteFilter==="all" || (p.siteId||"none")===siteFilter) &&
+    (!q || p.name.toLowerCase().includes(q) || (p.code||"").toLowerCase().includes(q)));
   const att = state.attendance.filter(a=>a.date===date);
   const siteIds = [...new Set(people.map(p=>p.siteId||"none"))];
+  const siteOpts = '<option value="all">全部地盤</option>'+
+    state.sites.filter(s=>isCompanyRole()||s.id===m.siteId).map(s=>
+      '<option value="'+s.id+'"'+(siteFilter===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("")+
+    (isCompanyRole()?'<option value="none"'+(siteFilter==="none"?" selected":"")+">未指派地盤</option>":"");
   let h = "<h2>🏢 各地盤上班人員情況</h2>"+
-    '<div class="toolbar"><label>日期 <input type="date" value="'+date+
+    '<div class="toolbar"><label>地盤 <select onchange="ui.rosterSite=this.value;render()">'+siteOpts+"</select></label>"+
+    '<label>日期 <input type="date" value="'+date+
     '" onchange="ui.rosterDate=this.value;render()"></label>'+
+    '<input type="search" id="rosterQ" placeholder="🔍 指定人名／員工編號" value="'+esc(ui.rosterQ||"")+
+    '" oninput="ui.rosterQ=this.value;render();const el=document.getElementById(\'rosterQ\');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}">'+
     '<span class="small">'+(isCompanyRole()?"全公司所有地盤":"只顯示你所屬地盤")+"</span></div>";
-  if(!people.length) return h+emptyState("👥","暫時冇員工資料。");
+  if(!people.length) return h+emptyState("👥","冇符合地盤／人名條件嘅員工。");
   for(const sid of siteIds){
     const staff = people.filter(p=>(p.siteId||"none")===sid);
     const clockStaff = staff.filter(p=>needsClockIn(p.role));
