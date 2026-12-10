@@ -135,6 +135,9 @@ th{background:var(--teal-light);color:var(--navy)}
 .bar{height:1.05rem;background:#e2ecec;border-radius:6px;overflow:hidden}
 .bar>div{height:100%;background:var(--teal)}
 .photo-preview{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.4rem}
+.kb-media{margin:.6rem 0}
+.kb-media iframe,.kb-media video{width:100%;aspect-ratio:16/9;border:1px solid var(--border);border-radius:12px;background:#000}
+.kb-media iframe[src$='.pdf']{aspect-ratio:auto;height:65vh;background:#fff}
 .photo-preview figure{margin:0;text-align:center}
 .photo-preview img{width:8.5rem;height:8.5rem;object-fit:cover;border-radius:10px;border:1px solid var(--border)}
 .photo-preview figcaption{font-size:.8rem;color:var(--muted)}
@@ -2097,6 +2100,77 @@ async function requestRepair(id){
 }
 
 /* ---------- 知識庫 ---------- */
+/* 知識庫教材：video / link / pdf */
+const KB_MEDIA_LABEL = {video:"🎬 影片教材", link:"🔗 連結教材", pdf:"📄 PDF 教材"};
+function kbMediaHtml(a){
+  if(!a.mediaUrl || !a.mediaType || a.mediaType==="none") return "";
+  const url = a.mediaUrl;
+  if(a.mediaType==="video"){
+    const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
+    if(yt) return '<div class="kb-media"><iframe src="https://www.youtube.com/embed/'+yt[1]+
+      '" allowfullscreen loading="lazy" title="影片教材"></iframe></div>';
+    const vm = url.match(/vimeo\.com\/(\d+)/);
+    if(vm) return '<div class="kb-media"><iframe src="https://player.vimeo.com/video/'+vm[1]+
+      '" allowfullscreen loading="lazy" title="影片教材"></iframe></div>';
+    return '<div class="kb-media"><video controls playsinline preload="metadata" src="'+esc(url)+'"></video></div>';
+  }
+  if(a.mediaType==="pdf"){
+    return '<div class="kb-media"><iframe src="'+esc(url)+'" loading="lazy" title="PDF 教材"></iframe></div>'+
+      '<div class="btn-row"><a class="btn secondary" href="'+esc(url)+'" target="_blank" rel="noopener">📄 開啟 PDF 教材</a></div>';
+  }
+  return '<div class="btn-row"><a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">🔗 開啟教材連結</a></div>';
+}
+function canEditKb(){ return isCompanyRole() || state.currentRole==="supervisor"; }
+function openKbEdit(id){
+  const a = id ? state.kb.find(x=>x.id===id) : null;
+  openModal(modalHead(a?"編輯教材":"新增教材")+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">標題 <span class="req">*</span><input type="text" id="kbTitle" value="'+esc(a?a.title:"")+'"></label>'+
+    '<label class="field">分類<select id="kbCat">'+["清潔流程","安全指引","設備操作"].map(c=>
+      '<option'+(a&&a.cat===c?" selected":"")+">"+c+"</option>").join("")+"</select></label>"+
+    '<label class="field">內容步驟（每行一步）<textarea id="kbSteps" rows="4">'+
+      esc(a?a.steps.join("\n"):"")+"</textarea></label>"+
+    '<label class="field">教材類型<select id="kbMediaType">'+
+      '<option value="none"'+(!a||a.mediaType==="none"?" selected":"")+'>無</option>'+
+      '<option value="video"'+(a&&a.mediaType==="video"?" selected":"")+'>🎬 影片（YouTube/Vimeo/MP4 連結或上傳）</option>'+
+      '<option value="link"'+(a&&a.mediaType==="link"?" selected":"")+'>🔗 連結</option>'+
+      '<option value="pdf"'+(a&&a.mediaType==="pdf"?" selected":"")+'>📄 PDF（連結或上傳）</option></select></label>'+
+    '<label class="field">教材連結<input type="url" id="kbMediaUrl" value="'+esc(a?a.mediaUrl||"":"")+
+      '" placeholder="https://…（上傳檔案可留空）"></label>'+
+    '<label class="field">或上傳檔案（PDF / 影片）<input type="file" id="kbMediaFile" accept="application/pdf,video/*"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveKb('+(a?"'"+a.id+"'":"null")+')">儲存教材</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveKb(id){
+  const title = $("kbTitle").value.trim();
+  if(!title){ formError("請填標題。"); return; }
+  let mediaType = $("kbMediaType").value, mediaUrl = $("kbMediaUrl").value.trim();
+  const file = $("kbMediaFile").files && $("kbMediaFile").files[0];
+  const steps = $("kbSteps").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(MODE==="cloud"){
+    if(file){
+      const ext = (file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"");
+      const path = Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+      const {error} = await sb.storage.from("kb-media").upload(path,file,{contentType:file.type||undefined});
+      if(error){ cloudFail(error); return; }
+      mediaUrl = sb.storage.from("kb-media").getPublicUrl(path).data.publicUrl;
+      if(mediaType==="none") mediaType = file.type.startsWith("video") ? "video" : "pdf";
+    }
+    const payload = {title, category:$("kbCat").value, steps:steps.length?steps:[title],
+      media_type:mediaType, media_url:mediaUrl};
+    const q = id ? sb.from("kb_articles").update(payload).eq("id",id)
+                 : sb.from("kb_articles").insert(Object.assign({code:"KB-"+Date.now().toString().slice(-6)},payload));
+    const {error} = await q;
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud(); toast("教材已儲存。"); return;
+  }
+  if(id){ const a=state.kb.find(x=>x.id===id);
+    Object.assign(a,{title,cat:$("kbCat").value,steps,mediaType,mediaUrl}); }
+  else state.kb.unshift({id:"KB"+Date.now(),code:"KB-NEW",cat:$("kbCat").value,title,
+    site:"全部站點",steps,mediaType,mediaUrl,readBy:[],updated:todayStr()});
+  save(); closeModal(); render(); toast("教材已儲存（示範模式）。");
+}
+
 function viewKnowledge(){
   const cats = ["全部","清潔流程","安全指引","設備操作"];
   let list = state.kb;
@@ -2104,6 +2178,7 @@ function viewKnowledge(){
   if(ui.kbQ){ const q=ui.kbQ.toLowerCase();
     list = list.filter(a=>(a.title+a.cat+a.steps.join("")).toLowerCase().includes(q)); }
   let h = "<h1>工作知識庫</h1>"+
+    (canEditKb()?'<div class="btn-row"><button class="btn" onclick="openKbEdit()">➕ 新增教材（影片/連結/PDF）</button></div>':"")+
     '<div class="toolbar"><input type="search" placeholder="🔍 搜尋流程、指引…" value="'+esc(ui.kbQ)+
     '" oninput="ui.kbQ=this.value;renderKeepFocus(this)" aria-label="搜尋知識庫"></div>'+
     '<div class="chips">'+cats.map(c=>'<button class="chip'+(ui.kbCat===c?" active":"")+
@@ -2114,6 +2189,7 @@ function viewKnowledge(){
       '<div class="task-head"><span class="tag">'+esc(a.cat)+'</span><span class="small">'+esc(a.code||a.id)+"</span>"+
       (read?'<span class="badge st-completed">✓ 已讀</span>':'<span class="badge st-pending_accept">未讀</span>')+"</div>"+
       '<div class="task-title">'+esc(a.title)+"</div>"+
+      (a.mediaType&&a.mediaType!=="none"?'<div class="meta"><span>'+KB_MEDIA_LABEL[a.mediaType]+"</span></div>":"")+
       '<div class="meta"><span>📍 適用：'+esc(a.site)+"</span><span>更新："+a.updated+"</span></div></article>";
   }).join("")+"</div>"
   : emptyState("📚","找不到符合的文章。可以清除搜尋字眼或選擇其他分類。",
@@ -2126,7 +2202,9 @@ function openArticle(id){
   openModal(modalHead(a.title)+
     '<div class="task-head"><span class="tag">'+esc(a.cat)+'</span><span class="small">'+esc(a.code||a.id)+
     " · 適用："+esc(a.site)+" · 更新："+a.updated+"</span></div>"+
+    kbMediaHtml(a)+
     "<ol>"+a.steps.map(s=>"<li>"+esc(s)+"</li>").join("")+"</ol>"+
+    (canEditKb()?'<div class="btn-row"><button class="btn secondary" onclick="openKbEdit(\''+a.id+'\')">✏️ 編輯教材</button></div>':"")+
     '<div class="btn-row">'+(read
       ? '<span class="badge st-completed">✓ 你已確認閱讀此文章</span>'
       : '<button class="btn" onclick="markRead(\''+a.id+'\')">✓ 我已閱讀並明白</button>')+
@@ -2553,7 +2631,7 @@ async function loadCloudData(){
       audience:r.audience||"", date:r.event_date||"", done:r.done_count||0, total:r.total_count||0})),
     kb: rows.kb.map(a=>({id:a.id, code:a.code, cat:a.category, title:a.title,
       site:a.site_scope||"全部站點", updated:(a.updated_at||"").slice(0,10),
-      steps:Array.isArray(a.steps)?a.steps:[],
+      steps:Array.isArray(a.steps)?a.steps:[], mediaType:a.media_type||"none", mediaUrl:a.media_url||"",
       readBy: rows.kbReads.filter(r=>r.article_id===a.id).map(r=>r.profile_id)})),
     documents: rows.documents.map(d=>({id:d.id, name:d.name, type:d.type||"", version:d.version||"",
       status:d.status, expiry:d.expiry_date||"", roles:d.allowed_roles||[], storagePath:d.storage_path||""})),
