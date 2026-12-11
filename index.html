@@ -2027,10 +2027,13 @@ function viewClientsAdmin(){
     '<p class="small">先新增客戶，再喺下面「地盤所屬客戶」將每個地盤歸入客戶；地盤客人帳戶喺人事管理揀所屬客戶，就可以睇晒該客戶全部地盤。</p>'+
     '<div class="btn-row"><button class="btn" onclick="openClientEdit()">➕ 新增客戶</button></div>'+
     (rows?'<div class="table-wrap"><table><thead><tr><th>客戶</th><th>所屬地盤</th><th>員工</th><th></th></tr></thead><tbody>'+rows+"</tbody></table></div>":"")+
-    "<h3>地盤所屬客戶</h3><div class='table-wrap'><table><thead><tr><th>地盤</th><th>客戶</th></tr></thead><tbody>"+
+    "<h3>地盤所屬客戶及固定主管</h3><div class='table-wrap'><table><thead><tr><th>地盤</th><th>客戶</th><th>固定主管</th></tr></thead><tbody>"+
     state.sites.map(x=>"<tr><td>"+esc(x.name)+"</td><td><select onchange=\"assignSiteClient('"+x.id+"',this.value)\">"+
       '<option value="">（未歸入）</option>'+
       (state.clients||[]).map(c=>'<option value="'+c.id+'"'+(x.clientId===c.id?" selected":"")+'>'+esc(c.name)+'</option>').join("")+
+      "</select></td><td><select onchange=\"assignSiteSupervisor('"+x.id+"',this.value)\">"+
+      '<option value="">（未指派）</option>'+
+      state.people.filter(pp=>["supervisor","leader","management","director","admin"].includes(pp.role)).map(pp=>'<option value="'+pp.id+'"'+(x.supervisorId===pp.id?" selected":"")+'>'+esc(pp.name)+'（'+ROLES[pp.role].label+'）</option>').join("")+
       "</select></td></tr>").join("")+"</tbody></table></div>";
 }
 function openClientEdit(id){
@@ -2064,6 +2067,15 @@ async function assignSiteClient(siteId,clientId){
     await refreshCloud(); toast("地盤所屬客戶已更新。"); return;
   }
   const x=site(siteId); if(x) x.clientId=clientId||null;
+  save(); render();
+}
+async function assignSiteSupervisor(siteId,personId){
+  if(MODE==="cloud"){
+    const {error}=await sb.from("sites").update({supervisor_id:personId||null}).eq("id",siteId);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); toast("地盤固定主管已更新。"); return;
+  }
+  const x=site(siteId); if(x) x.supervisorId=personId||null;
   save(); render();
 }
 function viewLocationsAdmin(){
@@ -4556,7 +4568,7 @@ async function loadCloudData(){
   state = {
     version:1, currentRole:cloudProfile.role,
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
-      latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null})),
+      latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null, supervisorId:s.supervisor_id||null})),
     clients: (rows.clients||[]).map(c=>({id:c.id,name:c.name,contactName:c.contact_name||"",contactPhone:c.contact_phone||"",isActive:c.is_active})),
     locations: rows.locations.map(l=>({id:l.id, name:l.name, siteId:l.site_id, isActive:l.is_active})),
     people,
