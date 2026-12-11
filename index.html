@@ -465,7 +465,7 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, clients:[], leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -484,6 +484,9 @@ state = load();
 const $ = id => document.getElementById(id);
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function person(id){ return state.people.find(p=>p.id===id) || null; }
+function clientName(id){ const c=(state.clients||[]).find(x=>x.id===id); return c?c.name:""; }
+function myClientSites(){ const m=me(); if(!m) return [];
+  return state.sites.filter(x=>(m.clientId&&x.clientId===m.clientId)||x.id===m.siteId); }
 function site(id){ return state.sites.find(s=>s.id===id) || {name:"—"}; }
 function me(){
   if(MODE==="cloud" && cloudProfile)
@@ -1592,7 +1595,12 @@ function openEmployeeEdit(id){
     '<label class="field">員工編號<input type="text" id="empCode" value="'+esc(p.code||"")+'"></label>'+
     '<label class="field">手機號碼<input type="tel" id="empPhone" value="'+esc(p.phone||"")+'"></label>'+
     '<label class="field">階級<select id="empRole">'+roleOpts+"</select></label>"+
-    '<label class="field">站點<select id="empSite">'+siteOpts+"</select></label>"+
+    '<label class="field">主要地盤<select id="empSite">'+siteOpts+"</select></label>"+
+    '<label class="field">所屬客戶（地盤客人用）<select id="empClient"><option value="">（未指派）</option>'+
+    (state.clients||[]).map(c=>'<option value="'+c.id+'"'+(p.clientId===c.id?" selected":"")+'>'+esc(c.name)+'</option>').join("")+"</select></label>"+
+    '<div class="field">支援地盤（可多選）<div>'+
+    state.sites.map(x=>'<label style="display:inline-block;margin:.15rem .5rem .15rem 0"><input type="checkbox" class="empSupport" value="'+x.id+'"'+((p.supportSiteIds||[]).includes(x.id)?" checked":"")+'> '+esc(x.name)+'</label>').join("")+
+    "</div></div>"+
     '<label class="field">入職日期<input type="date" id="empHire" value="'+esc(p.hireDate||"")+'"></label>'+
     '<label class="field">工作地點<select id="empWorkLoc"><option value="">（未指派）</option>'+
     visibleLocations().map(l=>'<option value="'+l.id+'"'+(p.workLocationId===l.id?" selected":"")+">"+esc(l.name)+"（"+esc(site(l.siteId).name)+"）</option>").join("")+"</select></label>"+
@@ -1608,7 +1616,8 @@ async function saveEmployee(id){
   const patch = {
     name:$("empName").value.trim(), code:$("empCode").value.trim(),
     phone:$("empPhone").value.trim(), role:$("empRole").value,
-    siteId:$("empSite").value||null, hireDate:$("empHire").value||null, workLocationId:$("empWorkLoc").value||null,
+    siteId:$("empSite").value||null, clientId:$("empClient").value||null,
+    supportSiteIds:[...document.querySelectorAll('.empSupport:checked')].map(x=>x.value), hireDate:$("empHire").value||null, workLocationId:$("empWorkLoc").value||null,
     annualLeave:Number($("empAnnual").value), restDays:Number($("empRest").value),
     personalLeave:Number($("empPersonal").value), isActive:$("empActive").value==="1"
   };
@@ -1616,7 +1625,7 @@ async function saveEmployee(id){
   if(MODE==="cloud"){
     const {error} = await sb.from("profiles").update({
       name:patch.name, code:patch.code, phone:patch.phone, role:patch.role,
-      site_id:patch.siteId, hire_date:patch.hireDate, work_location_id:patch.workLocationId,
+      site_id:patch.siteId, client_id:patch.clientId, support_site_ids:patch.supportSiteIds, hire_date:patch.hireDate, work_location_id:patch.workLocationId,
       annual_leave_days:patch.annualLeave, rest_days:patch.restDays,
       personal_leave_days:patch.personalLeave, is_active:patch.isActive}).eq("id",id);
     if(error){ cloudFail(error); return; }
@@ -2004,6 +2013,58 @@ function locationOptions(selectedId){
   return visibleLocations().map(l=>
     '<option value="'+l.id+'"'+(selectedId===l.id?" selected":"")+">"+
     esc(l.name)+"（"+esc(site(l.siteId).name)+"）</option>").join("");
+}
+function viewClientsAdmin(){
+  if(!isCompanyRole()) return "";
+  const rows=(state.clients||[]).map(c=>{
+    const sites=state.sites.filter(x=>x.clientId===c.id);
+    const staff=state.people.filter(x=>x.siteId&&sites.some(y=>y.id===x.siteId));
+    return "<tr><td><strong>"+esc(c.name)+"</strong><br><span class='small'>"+esc(c.contactName||"")+" "+esc(c.contactPhone||"")+"</span></td>"+
+      "<td>"+(sites.map(x=>esc(x.name)).join("、")||"—")+"</td><td>"+staff.length+" 人</td>"+
+      '<td><button class="btn secondary" onclick="openClientEdit(\''+c.id+'\')">更改</button></td></tr>';
+  }).join("");
+  return "<h2>🏢 客戶管理（一個客戶多個地盤）</h2>"+
+    '<p class="small">先新增客戶，再喺下面「地盤所屬客戶」將每個地盤歸入客戶；地盤客人帳戶喺人事管理揀所屬客戶，就可以睇晒該客戶全部地盤。</p>'+
+    '<div class="btn-row"><button class="btn" onclick="openClientEdit()">➕ 新增客戶</button></div>'+
+    (rows?'<div class="table-wrap"><table><thead><tr><th>客戶</th><th>所屬地盤</th><th>員工</th><th></th></tr></thead><tbody>'+rows+"</tbody></table></div>":"")+
+    "<h3>地盤所屬客戶</h3><div class='table-wrap'><table><thead><tr><th>地盤</th><th>客戶</th></tr></thead><tbody>"+
+    state.sites.map(x=>"<tr><td>"+esc(x.name)+"</td><td><select onchange=\"assignSiteClient('"+x.id+"',this.value)\">"+
+      '<option value="">（未歸入）</option>'+
+      (state.clients||[]).map(c=>'<option value="'+c.id+'"'+(x.clientId===c.id?" selected":"")+'>'+esc(c.name)+'</option>').join("")+
+      "</select></td></tr>").join("")+"</tbody></table></div>";
+}
+function openClientEdit(id){
+  const c=id?(state.clients||[]).find(x=>x.id===id):null;
+  openModal(modalHead(c?"更改客戶":"新增客戶")+
+    '<div class="form-error" id="formError"></div>'+
+    '<label class="field">客戶名稱 <span class="req">*</span><input type="text" id="clName" value="'+esc(c?c.name:"")+'" placeholder="例如：XX物業管理有限公司"></label>'+
+    '<label class="field">聯絡人<input type="text" id="clContact" value="'+esc(c?c.contactName:"")+'"></label>'+
+    '<label class="field">聯絡電話<input type="tel" id="clPhone" value="'+esc(c?c.contactPhone:"")+'"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveClient('+(c?"'"+c.id+"'":"null")+')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveClient(id){
+  const name=$("clName").value.trim();
+  if(!name){ formError("請填客戶名稱。"); return; }
+  const payload={name,contact_name:$("clContact").value.trim(),contact_phone:$("clPhone").value.trim()};
+  if(MODE==="cloud"){
+    const q=id?sb.from("clients").update(payload).eq("id",id):sb.from("clients").insert(payload);
+    const {error}=await q; if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud(); toast("客戶已儲存。"); return;
+  }
+  state.clients=state.clients||[];
+  if(id) Object.assign(state.clients.find(x=>x.id===id),{name,contactName:payload.contact_name,contactPhone:payload.contact_phone});
+  else state.clients.push({id:"CL"+Date.now(),name,contactName:payload.contact_name,contactPhone:payload.contact_phone});
+  save(); closeModal(); render(); toast("客戶已儲存（示範模式）。");
+}
+async function assignSiteClient(siteId,clientId){
+  if(MODE==="cloud"){
+    const {error}=await sb.from("sites").update({client_id:clientId||null}).eq("id",siteId);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); toast("地盤所屬客戶已更新。"); return;
+  }
+  const x=site(siteId); if(x) x.clientId=clientId||null;
+  save(); render();
 }
 function viewLocationsAdmin(){
   if(!isCompanyRole()) return "";
@@ -3331,14 +3392,22 @@ async function backupCsvAll(){
 function viewClient(){
   const m = me();
   if(m.role!=="client") return emptyState("🔒","客人專區只限地盤客人。");
-  const staff = state.people.filter(p=>p.siteId===m.siteId && p.role!=="client" && p.isActive!==false);
-  const att = state.attendance.filter(a=>a.date===todayStr() && a.siteId===m.siteId);
+  const mySites = myClientSites();
+  const selSite = ui.clientSite && mySites.some(x=>x.id===ui.clientSite) ? ui.clientSite : "all";
+  const inScope = sid => selSite==="all" ? mySites.some(x=>x.id===sid) : sid===selSite;
+  const staff = state.people.filter(p=>p.role!=="client" && p.isActive!==false &&
+    (inScope(p.siteId) || (p.supportSiteIds||[]).some(inScope)));
+  const att = state.attendance.filter(a=>a.date===todayStr() && inScope(a.siteId));
   const onDuty = staff.filter(p=>att.some(a=>a.personId===p.id && a.clockIn && !a.clockOut));
-  const orders = state.tasks.filter(t=>t.siteId===m.siteId);
+  const orders = state.tasks.filter(t=>inScope(t.siteId));
   const todayOrders = orders.filter(t=>t.date===todayStr() && t.status!=="cancelled");
   const done = todayOrders.filter(t=>t.status==="completed").length;
   return "<h1>🧑‍💼 客人專區</h1>"+
-    '<p class="small">你嘅地盤：<strong>'+esc(site(m.siteId).name)+"</strong>。你只會睇到呢個地盤嘅數據。</p>"+
+    '<p class="small">你嘅客戶：<strong>'+esc(clientName(m.clientId)||site(m.siteId).name)+'</strong>，共 '+mySites.length+' 個地盤。你只會睇到所屬地盤嘅數據。</p>'+
+    '<label class="field">地盤<select onchange="ui.clientSite=this.value;render()">'+
+    '<option value="all"'+(selSite==="all"?" selected":"")+'>全部地盤</option>'+
+    mySites.map(x=>'<option value="'+x.id+'"'+(selSite===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+
+    "</select></label>"+
     '<div class="grid cards">'+
     '<article class="card kpi"><div class="small">現時在崗人手</div><div class="kpi-num">'+onDuty.length+
       '</div><div class="small">地盤員工共 '+staff.length+" 人</div></article>"+
@@ -3349,15 +3418,15 @@ function viewClient(){
     '<div class="btn-row"><button class="btn" onclick="openClientRequest()">📩 向主管發工單要求</button>'+
     '<button class="btn secondary" onclick="exportClientOrders()">📤 輸出工單數據</button>'+
     '<button class="btn secondary" onclick="go(\'tasks\')">🧹 睇工單進度</button></div>'+
-    '<div class="card"><h3>👥 現時人手（'+esc(site(m.siteId).name)+'）</h3>'+
-    (staff.length?'<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>工作地點</th><th>狀態</th></tr></thead><tbody>'+
+    '<div class="card"><h3>👥 現時人手（'+esc(selSite==="all"?"全部地盤":site(selSite).name)+'）</h3>'+
+    (staff.length?'<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>地盤</th><th>工作地點</th><th>狀態</th></tr></thead><tbody>'+
       staff.map(p=>{
         const a = att.find(x=>x.personId===p.id);
         const st = !needsClockIn(p.role)?'<span class="badge st-unassigned">不用打卡</span>'
           : !a?'<span class="badge st-pending_accept">未打卡</span>'
           : a.clockOut?'<span class="badge st-unassigned">已下班</span>'
           : '<span class="badge st-completed">在崗</span>';
-        return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+
+        return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+
           esc(locationName(p.workLocationId)||"—")+"</td><td>"+st+"</td></tr>";
       }).join("")+"</tbody></table></div>"
     :'<p class="small">暫時冇員工資料。</p>')+"</div>"+
@@ -3369,7 +3438,8 @@ function viewClient(){
 function openClientRequest(){
   openModal(modalHead("📩 向主管發工單要求")+
     '<div class="form-error" id="formError"></div>'+
-    '<p class="small">地盤：'+esc(site(me().siteId).name)+'。提交後主管同管理層會即刻收到通知，分派員工處理。</p>'+
+    '<label class="field">地盤<select id="crSite">'+myClientSites().map(x=>'<option value="'+x.id+'"'+((ui.clientSite===x.id)?" selected":"")+'>'+esc(x.name)+'</option>').join("")+"</select></label>"+
+    '<p class="small">提交後該地盤主管同管理層會即刻收到通知，分派員工處理。</p>'+
     '<label class="field">工作名稱 <span class="req">*</span><input type="text" id="crTitle" placeholder="例如：大堂玻璃清潔"></label>'+
     '<label class="field">類型<select id="crType">'+TASK_TYPES.map(x=>"<option>"+x+"</option>").join("")+"</select></label>"+
     '<label class="field">希望日期 <span class="req">*</span><input type="date" id="crDate" value="'+todayStr()+'"></label>'+
@@ -3389,7 +3459,7 @@ async function submitClientRequest(){
   if(!title || !date || !time){ formError("請填妥工作名稱、日期及時間。"); return; }
   if(MODE!=="cloud"){ toast("客人要求請用正式模式。","error"); return; }
   const {data,error} = await sb.from("work_orders").insert({
-    title, type:$("crType").value, site_id:me().siteId, assignee_id:null,
+    title, type:$("crType").value, site_id:$("crSite").value, assignee_id:null,
     work_date:date, start_time:time, priority:$("crPri").value,
     description:$("crDesc").value.trim(), status:"unassigned", created_by:me().id
   }).select("id").single();
@@ -3413,7 +3483,7 @@ async function submitClientRequest(){
   toast("要求已提交 ✅ 主管會收到通知跟進。");
 }
 function exportClientOrders(){
-  const orders = state.tasks.filter(t=>t.siteId===me().siteId)
+  const orders = state.tasks.filter(t=>myClientSites().some(x=>x.id===t.siteId) && (!ui.clientSite||ui.clientSite==="all"||t.siteId===ui.clientSite))
     .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   if(!orders.length){ toast("暫時冇工單數據。","error"); return; }
   const head = ["日期","時間","工單","類型","地盤","負責人","優先級","狀態","描述"];
@@ -4243,7 +4313,7 @@ function viewAdmin(){
       '<article class="card"><div class="task-title">📍 '+esc(s.name)+'</div><p class="small">'+esc(s.area)+
       " · 人員 "+state.people.filter(p=>p.siteId===s.id).length+" 人 · 今日工單 "+
       state.tasks.filter(t=>t.siteId===s.id && t.date===todayStr()).length+" 張</p></article>").join("")+"</div>"+
-    viewLocationsAdmin()+'<div id="admin-report"></div>'+viewWorkReport()+'<div id="admin-maint"></div>'+
+    viewClientsAdmin()+viewLocationsAdmin()+'<div id="admin-report"></div>'+viewWorkReport()+'<div id="admin-maint"></div>'+
     (MODE==="cloud"
       ? "<h2>維護</h2>"+'<div class="card"><p><strong>正式模式維護</strong></p>'+
         '<p class="small">正式雲端數據唔設一鍵重置，避免誤刪真數據。資料庫備份同還原請喺 Supabase Dashboard 處理。</p></div>'
@@ -4434,7 +4504,7 @@ async function loadCloudData(){
   if(!prof.data) throw new Error("找不到你嘅員工檔案（profile）。可能註冊剛完成、系統未同步，請稍後重新整理；如持續出現，請聯絡管理層。");
   cloudProfile = {id:prof.data.id, name:prof.data.name||cloudUser.email, role:prof.data.role,
     siteId:prof.data.site_id||null, phone:prof.data.phone||"", code:prof.data.code||"", email:prof.data.email||cloudUser.email,
-    hireDate:prof.data.hire_date||"", workLocationId:prof.data.work_location_id||null, annualLeave:prof.data.annual_leave_days,
+    hireDate:prof.data.hire_date||"", workLocationId:prof.data.work_location_id||null, clientId:prof.data.client_id||null, supportSiteIds:prof.data.support_site_ids||[], annualLeave:prof.data.annual_leave_days,
     restDays:prof.data.rest_days, personalLeave:prof.data.personal_leave_days};
   const since = dstr(addDays(new Date(),-30));
   const monday = addDays(new Date(), -((new Date().getDay()+6)%7));
@@ -4459,6 +4529,7 @@ async function loadCloudData(){
     movements: sb.from("inventory_movements").select("*").order("created_at",{ascending:false}).limit(200),
     companyPosts: sb.from("company_posts").select("*").order("created_at",{ascending:false}).limit(200),
     leaveRequests: sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(200),
+    clients: sb.from("clients").select("*").order("name"),
     workRecords: sb.from("work_records").select("*").order("work_date",{ascending:false}).limit(500)
   };
   const keys = Object.keys(queries);
@@ -4474,7 +4545,7 @@ async function loadCloudData(){
   }
   const people = rows.people.map(p=>({id:p.id, name:p.name||p.email, role:p.role,
     siteId:p.site_id||null, phone:p.phone||"", code:p.code||"", email:p.email||"",
-    hireDate:p.hire_date||"", workLocationId:p.work_location_id||null, annualLeave:p.annual_leave_days,
+    hireDate:p.hire_date||"", workLocationId:p.work_location_id||null, clientId:p.client_id||null, supportSiteIds:p.support_site_ids||[], annualLeave:p.annual_leave_days,
     restDays:p.rest_days, personalLeave:p.personal_leave_days}));
   if(!people.some(p=>p.id===cloudProfile.id)) people.push(cloudProfile);
   const nameOf = id => { const p = people.find(x=>x.id===id); return p ? p.name : "系統"; };
@@ -4485,7 +4556,8 @@ async function loadCloudData(){
   state = {
     version:1, currentRole:cloudProfile.role,
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
-      latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse})),
+      latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null})),
+    clients: (rows.clients||[]).map(c=>({id:c.id,name:c.name,contactName:c.contact_name||"",contactPhone:c.contact_phone||"",isActive:c.is_active})),
     locations: rows.locations.map(l=>({id:l.id, name:l.name, siteId:l.site_id, isActive:l.is_active})),
     people,
     tasks: rows.tasks.map(t=>({id:t.id, title:t.title, type:t.type, siteId:t.site_id,
