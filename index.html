@@ -3526,21 +3526,38 @@ function viewResources(){
   let h = "<h1>資源管理</h1>"+'<div class="chips">'+tabs.map(t=>
     '<button class="chip'+(ui.resTab===t[0]?" active":"")+'" onclick="ui.resTab=\''+t[0]+'\';ui.resQ=\'\';render()">'+t[1]+"</button>").join("")+"</div>";
   if(ui.resTab==="people"){
-    let list = scopedPeople();
+    const allPeople = scopedPeople();
+    const statusOf = p => { const a=state.attendance.find(x=>x.personId===p.id && x.date===todayStr());
+      return !a ? "未打卡" : a.clockOut ? "已下班" : "在崗"; };
+    let list = allPeople;
     if(ui.resQ){ const q=ui.resQ.toLowerCase();
       list = list.filter(p=>(p.name+ROLES[p.role].label+site(p.siteId).name+p.code).toLowerCase().includes(q)); }
+    if(ui.resName && ui.resName!=="all") list=list.filter(p=>p.name===ui.resName);
+    if(ui.resRole && ui.resRole!=="all") list=list.filter(p=>p.role===ui.resRole);
+    if(ui.resSite && ui.resSite!=="all") list=list.filter(p=>(p.siteId||"none")===ui.resSite);
+    if(ui.resCode && ui.resCode!=="all") list=list.filter(p=>p.code===ui.resCode);
+    if(ui.resStatus && ui.resStatus!=="all") list=list.filter(p=>statusOf(p)===ui.resStatus);
+    const sel=(key,label,opts)=>'<select aria-label="'+label+'" onchange="ui.'+key+'=this.value;render()" style="max-width:130px">'+
+      '<option value="all">'+label+'</option>'+
+      opts.map(o=>'<option value="'+esc(o[0])+'"'+(ui[key]===o[0]?" selected":"")+'>'+esc(o[1])+'</option>').join("")+'</select>';
+    const uniq=(arr)=>[...new Map(arr.map(x=>[x[0],x])).values()];
     h += '<div class="toolbar"><input type="search" placeholder="🔍 搜尋姓名、角色、站點、編號…" value="'+esc(ui.resQ)+
       '" oninput="ui.resQ=this.value;renderKeepFocus(this)" aria-label="搜尋人員">'+
       (isManagerRole()?'<button class="btn" onclick="openAddPerson()">'+(MODE==="cloud"?"👥 管理人員角色":"➕ 新增人員")+"</button>":"")+"</div>";
-    h += list.length ? '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>站點</th><th>編號</th><th>今日狀態</th></tr></thead><tbody>'+
-      list.map(p=>{
-        const a = state.attendance.find(x=>x.personId===p.id && x.date===todayStr());
-        const st = !a ? "未打卡" : a.clockOut ? "已下班" : "在崗";
+    h += '<div class="table-wrap"><table><thead><tr><th>'+
+      sel("resName","姓名",uniq(allPeople.map(p=>[p.name,p.name])))+'</th><th>'+
+      sel("resRole","角色",uniq(allPeople.map(p=>[p.role,ROLES[p.role].label])))+'</th><th>'+
+      sel("resSite","站點",uniq(allPeople.map(p=>[p.siteId||"none",site(p.siteId).name])))+'</th><th>'+
+      sel("resCode","編號",uniq(allPeople.map(p=>[p.code,p.code])))+'</th><th>'+
+      sel("resStatus","今日狀態",[["在崗","在崗"],["已下班","已下班"],["未打卡","未打卡"]])+
+      '</th></tr></thead><tbody>'+
+      (list.length ? list.map(p=>{
+        const st = statusOf(p);
         return "<tr><td><strong>"+esc(p.name)+"</strong></td><td>"+ROLES[p.role].label+"</td><td>"+
           esc(site(p.siteId).name)+"</td><td>"+esc(p.code)+"</td><td>"+st+"</td></tr>";
-      }).join("")+"</tbody></table></div>"
-      : emptyState("👥","找不到符合的人員。可以清除搜尋字眼再試。",
-          '<button class="btn secondary small-btn" onclick="ui.resQ=\'\';render()">清除搜尋</button>');
+      }).join("") : '<tr><td colspan="5">找不到符合的人員。</td></tr>')+
+      "</tbody></table></div>"+
+      '<div class="btn-row"><button class="btn secondary small-btn" onclick="ui.resQ=\'\';ui.resName=ui.resRole=ui.resSite=ui.resCode=ui.resStatus=\'all\';render()">清除全部篩選</button></div>';
   }
   if(ui.resTab==="materials"){
     const list = myScope()==="company" ? state.materials : state.materials.filter(x=>x.siteId===me().siteId);
