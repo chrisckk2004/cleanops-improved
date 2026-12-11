@@ -1097,11 +1097,19 @@ function viewSiteRoster(){
   const m = me(), date = ui.rosterDate || todayStr();
   const siteFilter = ui.rosterSite || "all";
   const q = (ui.rosterQ||"").trim().toLowerCase();
+  const att = state.attendance.filter(a=>a.date===date);
+  const statusFilter = ui.rosterStatus || "all";
+  const statusOfP = p => { const segs=att.filter(x=>x.personId===p.id);
+    const a=segs.find(x=>x.clockIn&&!x.clockOut)||segs[segs.length-1];
+    if(!needsClockIn(p.role)) return "不用打卡";
+    if(!a) return "未打卡";
+    if(a.clockOut) return "已下班";
+    return a.late ? "遲到" : "在崗"; };
   const people = state.people.filter(p=>p.isActive!==false &&
     (isCompanyRole() || p.siteId===m.siteId) &&
     (siteFilter==="all" || (p.siteId||"none")===siteFilter) &&
+    (statusFilter==="all" || statusOfP(p)===statusFilter || (statusFilter==="在崗"&&statusOfP(p)==="遲到")) &&
     (!q || p.name.toLowerCase().includes(q) || (p.code||"").toLowerCase().includes(q)));
-  const att = state.attendance.filter(a=>a.date===date);
   const siteIds = [...new Set(people.map(p=>p.siteId||"none"))];
   const siteOpts = '<option value="all">全部地盤</option>'+
     state.sites.filter(s=>isCompanyRole()||s.id===m.siteId).map(s=>
@@ -1113,6 +1121,10 @@ function viewSiteRoster(){
     '" onchange="ui.rosterDate=this.value;render()"></label>'+
     '<input type="search" id="rosterQ" placeholder="🔍 指定人名／員工編號" value="'+esc(ui.rosterQ||"")+
     '" oninput="ui.rosterQ=this.value;render();const el=document.getElementById(\'rosterQ\');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}">'+
+    '<label>狀態 <select onchange="ui.rosterStatus=this.value;render()">'+
+    ["all|全部狀態","在崗|在崗","已下班|已下班","未打卡|未打卡","遲到|遲到","不用打卡|不用打卡"].map(o=>{
+      const [v,l]=o.split("|"); return '<option value="'+v+'"'+(statusFilter===v?" selected":"")+'>'+l+'</option>';}).join("")+
+    "</select></label>"+
     '<span class="small">'+(isCompanyRole()?"全公司所有地盤":"只顯示你所屬地盤")+"</span>"+
     '<button class="btn secondary small-btn" onclick="exportRoster(\'excel\')">📊 輸出 Excel</button>'+
     '<button class="btn secondary small-btn" onclick="exportRoster(\'pdf\')">📄 輸出 PDF</button></div>';
@@ -1153,7 +1165,13 @@ function rosterExportRows(){
     (siteFilter==="all" || (p.siteId||"none")===siteFilter) &&
     (!q || p.name.toLowerCase().includes(q) || (p.code||"").toLowerCase().includes(q)));
   const att=state.attendance.filter(a=>a.date===date);
-  return {date, rows:people.map(p=>{
+  const statusFilter=ui.rosterStatus||"all";
+  const filtered=people.filter(p=>{
+    const segs=att.filter(x=>x.personId===p.id);
+    const a=segs.find(x=>x.clockIn&&!x.clockOut)||segs[segs.length-1];
+    const st=!needsClockIn(p.role)?"不用打卡":!a?"未打卡":a.clockOut?"已下班":a.late?"遲到":"在崗";
+    return statusFilter==="all"||st===statusFilter||(statusFilter==="在崗"&&st==="遲到"); });
+  return {date, rows:filtered.map(p=>{
     const segs=att.filter(x=>x.personId===p.id).sort((x,y)=>String(x.clockIn).localeCompare(String(y.clockIn)));
     const a=segs.find(x=>x.clockIn&&!x.clockOut)||segs[segs.length-1];
     const st=!needsClockIn(p.role)?"不用打卡":!a?"未打卡":a.clockOut?"已下班":"在崗"+(a.late?"（遲到）":"");
