@@ -3393,6 +3393,57 @@ function matCostTable(title,rows,total,isSite){
       '<td class="small">'+r.items.slice(0,3).map(j=>esc(j[0])+" "+money(j[1])).join("<br>")+'</td></tr>').join("")+
     '</tbody></table></div>':'<p class="small">期間內冇出庫消耗數據。</p>');
 }
+function matFilteredMats(){
+  let mats=scopedMaterials();
+  if(ui.matSite&&ui.matSite!=="all") mats=mats.filter(x=>x.siteId===ui.matSite);
+  else if(ui.matClient&&ui.matClient!=="all") mats=mats.filter(x=>site(x.siteId).clientId===ui.matClient);
+  return mats;
+}
+function materialStats(period){
+  const mats=matFilteredMats();
+  const moves=(state.movements||[]).filter(m=>(period==="all"||String(m.createdAt||"").slice(0,7)===period)
+    &&(!(ui.matSite&&ui.matSite!=="all")||m.fromSiteId===ui.matSite||m.toSiteId===ui.matSite)
+    &&(!(ui.matClient&&ui.matClient!=="all")||site(m.fromSiteId||m.toSiteId).clientId===ui.matClient));
+  const byKind={}; moves.forEach(m=>{byKind[m.kind]=(byKind[m.kind]||0)+1;});
+  const bySupplier={}; mats.forEach(x=>{const k=x.supplier||"未填供應商";
+    if(!bySupplier[k])bySupplier[k]={name:k,items:0,value:0};
+    bySupplier[k].items++; bySupplier[k].value+=x.stock*(x.unitCost||0);});
+  const sorted=[...mats].sort((a,b)=>b.stock*(b.unitCost||0)-a.stock*(a.unitCost||0));
+  const totalVal=sorted.reduce((a,x)=>a+x.stock*(x.unitCost||0),0)||1;
+  let cum=0; const abc=sorted.map(x=>{cum+=x.stock*(x.unitCost||0);
+    return {name:x.name,value:x.stock*(x.unitCost||0),cls:cum/totalVal<=0.7?"A":cum/totalVal<=0.9?"B":"C"};});
+  return {mats,moves,byKind,bySupplier:Object.values(bySupplier).sort((a,b)=>b.value-a.value),abc,
+    low:mats.filter(x=>x.stock<=x.safety).length,
+    expiring:mats.filter(x=>x.expiryDate&&x.expiryDate<=new Date(Date.now()+30*864e5).toISOString().slice(0,10)).length,
+    pending:(state.requests||[]).filter(r=>["monthly_material","material"].includes(r.kind)&&r.status==="pending").length};
+}
+function materialStatsHtml(period,d){
+  const st=materialStats(period);
+  const turnover=d.stockValue?Math.round(d.total/d.stockValue*100)/100:0;
+  return '<h3>📊 物資統計</h3><div class="grid cards">'+
+    kpiCard(st.mats.length+" 項","物資種類",new Set(st.mats.map(x=>x.siteId)).size+" 個地盤")+
+    kpiCard(st.low+" 項","低庫存","需補貨")+
+    kpiCard(st.expiring+" 項","30日內到期","化學品優先用")+
+    kpiCard(st.pending+" 宗","待批申請","每月/申領")+
+    kpiCard(turnover+"×","庫存周轉率","期間消耗÷庫存價值")+
+    kpiCard(st.moves.length+" 次","期間出入庫","入"+(st.byKind.in||0)+" 出"+(st.byKind.out||0)+" 轉"+(st.byKind.transfer||0)+" 盤"+(st.byKind.count||0))+
+    '</div>'+
+    barChart("供應商庫存價值",st.bySupplier.map(r=>[r.name,Math.round(r.value)]))+
+    '<h3>🏷️ ABC 分類（按庫存價值）</h3><div class="table-wrap"><table><thead><tr><th>物資</th><th>庫存價值</th><th>分類</th></tr></thead><tbody>'+
+    st.abc.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+money(r.value)+'</td><td><strong>'+r.cls+'</strong>'+(r.cls==="A"?"（重點管控）":r.cls==="B"?"（一般管控）":"（簡化管控）")+'</td></tr>').join("")+
+    '</tbody></table></div>';
+}
+function matFilteredClients(d){
+  if(ui.matSite&&ui.matSite!=="all"){const cid=site(ui.matSite).clientId;
+    return d.byClient.filter(r=>r.key===(cid||"__none__"));}
+  if(ui.matClient&&ui.matClient!=="all")return d.byClient.filter(r=>r.key===ui.matClient);
+  return d.byClient;
+}
+function matFilteredSites(d){
+  if(ui.matSite&&ui.matSite!=="all")return d.bySite.filter(r=>r.key===ui.matSite);
+  if(ui.matClient&&ui.matClient!=="all")return d.bySite.filter(r=>r.key!=="__none__"&&site(r.key).clientId===ui.matClient);
+  return d.bySite;
+}
 function viewMaterialCost(){
   const period=ui.matCostPeriod||todayStr().slice(0,7);
   const d=matCostData(period);
@@ -3400,8 +3451,14 @@ function viewMaterialCost(){
     '<p class="small">成本口徑：出庫數量 × 單位成本，按出庫地盤歸屬客戶；庫存價值＝現存 × 單位成本。</p>'+
     '<div class="toolbar"><label>月份 <input type="month" value="'+(period==="all"?todayStr().slice(0,7):period)+'" onchange="ui.matCostPeriod=this.value;render()"></label>'+
     '<button class="btn secondary small-btn" onclick="ui.matCostPeriod=\'all\';render()">全部期間</button>'+
+    '<label>客戶 <select onchange="ui.matClient=this.value;ui.matSite=\'all\';render()"><option value="all">全部客戶</option>'+
+    (state.clients||[]).map(c=>'<option value="'+c.id+'"'+(ui.matClient===c.id?" selected":"")+'>'+esc(c.name)+'</option>').join("")+'</select></label>'+
+    '<label>地盤 <select onchange="ui.matSite=this.value;render()"><option value="all">全部地盤</option>'+
+    state.sites.filter(x=>!ui.matClient||ui.matClient==="all"||x.clientId===ui.matClient)
+      .map(x=>'<option value="'+x.id+'"'+(ui.matSite===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
     '<button class="btn secondary small-btn" onclick="exportMaterialCost(\'excel\')">📊 輸出 Excel</button>'+
-    '<button class="btn secondary small-btn" onclick="exportMaterialCost(\'pdf\')">📄 輸出 PDF 報告</button></div>';
+    '<button class="btn secondary small-btn" onclick="exportMaterialCost(\'pdf\')">📄 輸出 PDF 報告</button>'+
+    '<button class="btn secondary small-btn" onclick="exportMaterialCost(\'word\')">📝 輸出 Word 報告</button></div>';
   const topC=d.byClient[0],lowC=d.byClient[d.byClient.length-1];
   const topS=d.bySite[0],lowS=[...d.bySite].sort((a,b)=>a.cost-b.cost)[0];
   h+='<div class="grid cards">'+
@@ -3412,14 +3469,15 @@ function viewMaterialCost(){
     kpiCard(lowC?esc(lowC.name):"—","最低客戶",lowC?money(lowC.cost):"")+
     kpiCard(topS?esc(topS.name):"—","最高地盤",topS?money(topS.cost)+"（"+pctOf(topS.cost,d.total)+"）":"")+
     '</div>'+
-    matCostTable("🏢 每個客戶物資成本",d.byClient,d.total,false)+
-    barChart("客戶物資成本",d.byClient.map(r=>[r.name,Math.round(r.cost)]))+
-    matCostTable("📍 每個地盤物資成本",d.bySite,d.total,true)+
-    barChart("地盤物資成本",d.bySite.map(r=>[r.name,Math.round(r.cost)]))+
+    matCostTable("🏢 每個客戶物資成本",matFilteredClients(d),d.total,false)+
+    barChart("客戶物資成本",matFilteredClients(d).map(r=>[r.name,Math.round(r.cost)]))+
+    matCostTable("📍 每個地盤物資成本",matFilteredSites(d),d.total,true)+
+    barChart("地盤物資成本",matFilteredSites(d).map(r=>[r.name,Math.round(r.cost)]))+
     '<h3>🧴 每項物資消耗排行</h3><div class="table-wrap"><table><thead><tr><th>物資</th><th>地盤</th><th>單位成本</th><th>現存</th><th>庫存價值</th><th>期間消耗</th><th>消耗成本</th></tr></thead><tbody>'+
     d.byItem.map(r=>'<tr><td>'+esc(r.name)+(r.low?' <span class="badge pri-urgent">低庫存</span>':"")+'</td><td>'+esc(r.site)+'</td><td>'+money(r.unitCost)+"/"+esc(r.unit)+'</td><td>'+r.stock+" "+esc(r.unit)+'</td><td>'+money(r.stockValue)+'</td><td>'+r.usedQty+" "+esc(r.unit)+'</td><td><strong>'+money(r.usedCost)+'</strong></td></tr>').join("")+
     '</tbody></table></div>'+
     barChart("最近 6 個月物資消耗成本趨勢",d.periods.map(x=>[x[0],Math.round(x[1])]))+
+    materialStatsHtml(period,d)+
     '</div>';
   return h;
 }
@@ -3429,13 +3487,27 @@ function exportMaterialCost(fmt){
   if(fmt==="excel"){
     const head=["期間","分類","名稱","消耗成本","佔比","庫存價值","地盤/項目數","平均每地盤/低庫存"];
     const rows=[];
-    costFilteredClients(d).forEach(r=>rows.push([period,"客戶",r.name,Math.round(r.cost),pctOf(r.cost,d.total),"",r.siteCount,Math.round(r.avgSite)]));
-    costFilteredSites(d).forEach(r=>rows.push([period,"地盤",r.name,Math.round(r.cost),pctOf(r.cost,d.total),Math.round(r.stockValue||0),r.itemCount||0,r.low||0]));
+    d.byClient.forEach(r=>rows.push([period,"客戶",r.name,Math.round(r.cost),pctOf(r.cost,d.total),"",r.siteCount,Math.round(r.avgSite)]));
+    d.bySite.forEach(r=>rows.push([period,"地盤",r.name,Math.round(r.cost),pctOf(r.cost,d.total),Math.round(r.stockValue||0),r.itemCount||0,r.low||0]));
     d.byItem.forEach(r=>rows.push([period,"物資",r.name+"（"+r.site+"）",Math.round(r.usedCost),pctOf(r.usedCost,d.total),Math.round(r.stockValue),r.stock+" "+r.unit,"單位成本 "+r.unitCost]));
     rows.push([period,"總計","消耗總成本",Math.round(d.total),"100%",Math.round(d.stockValue),d.siteCount,""]);
     d.periods.forEach(x=>rows.push([x[0],"趨勢","月度消耗成本",Math.round(x[1]),"","","",""]));
+    const st=materialStats(period);
+    st.bySupplier.forEach(r=>rows.push([period,"供應商",r.name,"","",Math.round(r.value),r.items,""]));
+    st.abc.forEach(r=>rows.push([period,"ABC-"+r.cls,r.name,"","",Math.round(r.value),"",""]));
+    rows.push([period,"統計","低庫存/到期/待批",st.low+" / "+st.expiring+" / "+st.pending,"","","",""]);
     hrCsvDownload(head,rows,"物資成本分析-"+period);
     toast("已輸出物資成本 Excel。"); return;
+  }
+  if(fmt==="word"){
+    const st=materialStats(period);
+    const html="<html><head><meta charset='utf-8'></head><body><h2>新發清潔 — 物資管理報告（"+period+"）</h2>"+
+      "<p>消耗總成本 "+money(d.total)+" · 庫存總值 "+money(d.stockValue)+" · 低庫存 "+st.low+" 項 · 30日內到期 "+st.expiring+" 項 · 待批申請 "+st.pending+" 宗</p>"+
+      "<h3>每個客戶</h3><table border='1'>"+d.byClient.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.cost)+"</td></tr>").join("")+"</table>"+
+      "<h3>每個地盤</h3><table border='1'>"+d.bySite.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.cost)+"</td></tr>").join("")+"</table>"+
+      "<h3>ABC 分類</h3><table border='1'>"+st.abc.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.value)+"</td><td>"+r.cls+"</td></tr>").join("")+"</table></body></html>";
+    downloadBlob(html,"application/msword","物資管理報告-"+period+".doc");
+    toast("已輸出物資 Word 報告。"); return;
   }
   const tbl=(title,list,isSite)=>"<h3>"+title+"</h3><table><thead><tr><th>名稱</th><th>消耗成本</th><th>佔比</th>"+(isSite?"<th>庫存價值</th><th>低庫存</th>":"<th>地盤數</th><th>平均每地盤</th>")+"</tr></thead><tbody>"+
     list.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.cost)+"</td><td>"+pctOf(r.cost,d.total)+"</td>"+
