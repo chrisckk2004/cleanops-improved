@@ -773,7 +773,7 @@ function viewOverview(){
         : a.clockOut ? '<span class="badge st-unassigned">已下班 '+a.clockOut+'</span>'
         : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':"");
       return "<tr><td>"+esc(p.name)+'</td><td>'+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+
-        "</td><td>"+(a?a.clockIn:"—")+"</td><td>"+(a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(a&&a.clockOut?a.clockOut:"—")+"</td><td>"+(a?gpsCell(a.outLat,a.outLng):"—")+"</td><td>"+st+"</td></tr>";
+        "</td><td>"+(a?a.clockIn:"—")+"</td><td>"+(a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockOut||"進行中").join("<br>"):"—")+"</td><td>"+(a?gpsCell(a.outLat,a.outLng):"—")+"</td><td>"+st+"</td></tr>";
     }).join("");
     h += '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>站點</th><th>上班</th><th>上班 GPS</th><th>下班</th><th>下班 GPS</th><th>狀態</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
   }
@@ -1058,8 +1058,16 @@ async function submitReason(id,kind){
 }
 
 /* ---------- 出勤打卡 ---------- */
+function mySegmentsToday(){
+  return state.attendance.filter(a=>a.personId===me().id && a.date===todayStr())
+    .sort((a,b)=>String(a.clockIn).localeCompare(String(b.clockIn)));
+}
 function myAttendanceToday(){
-  return state.attendance.find(a=>a.personId===me().id && a.date===todayStr());
+  const segs=mySegmentsToday();
+  return segs.find(a=>a.clockIn && !a.clockOut) || segs[segs.length-1];
+}
+function openSegmentToday(){
+  return mySegmentsToday().find(a=>a.clockIn && !a.clockOut);
 }
 /* 董事及管理層不用打卡；其他階級必須上班、下班打卡並記錄 GPS 地點 */
 function needsClockIn(role){ return !["admin","director","management","client"].includes(role||me().role); }
@@ -1112,13 +1120,14 @@ function viewSiteRoster(){
       '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>工作地點</th>'+
       "<th>上班</th><th>上班 GPS</th><th>下班</th><th>下班 GPS</th><th>狀態</th></tr></thead><tbody>"+
       staff.map(p=>{
-        const a = att.find(x=>x.personId===p.id);
+        const segsP = att.filter(x=>x.personId===p.id).sort((x,y)=>String(x.clockIn).localeCompare(String(y.clockIn)));
+        const a = segsP.find(x=>x.clockIn&&!x.clockOut) || segsP[segsP.length-1];
         const st = !needsClockIn(p.role) ? '<span class="badge st-unassigned">不用打卡</span>'
           : !a ? '<span class="badge st-pending_accept">未打卡</span>'
           : a.clockOut ? '<span class="badge st-unassigned">已下班</span>'
           : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':'')+' '+fenceBadge(a);
         return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+
-          esc(locationName(p.workLocationId)||"—")+"</td><td>"+(a?a.clockIn:"—")+"</td><td>"+
+          esc((a&&a.locationName)||locationName(p.workLocationId)||"—")+(segsP.length>1?"（"+segsP.length+"段）":"")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockIn).join("<br>"):"—")+"</td><td>"+
           (a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(a&&a.clockOut?a.clockOut:"—")+"</td><td>"+
           (a?gpsCell(a.outLat,a.outLng):"—")+"</td><td>"+st+"</td></tr>";
       }).join("")+"</tbody></table></div></div>";
@@ -1129,20 +1138,25 @@ function viewAttendance(){
   const m = me(), a = myAttendanceToday();
   if(!needsClockIn(m.role))
     return "<h1>出勤打卡</h1>"+emptyState("🕘","董事及管理層不用打卡。以下係各地盤上班人員情況。")+viewSiteRoster();
-  const status = !a ? '<span class="badge st-pending_accept">尚未打卡</span>'
-    : a.clockOut ? '<span class="badge st-unassigned">已下班</span>'
-    : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':'')+' '+fenceBadge(a);
+  const segs = mySegmentsToday();
+  const open = openSegmentToday();
+  const status = !segs.length ? '<span class="badge st-pending_accept">尚未打卡</span>'
+    : open ? '<span class="badge st-completed">在崗（第 '+segs.length+' 段）</span>'+(open.late?' <span class="badge pri-high">遲到</span>':'')+' '+fenceBadge(open)
+    : '<span class="badge st-unassigned">已下班（今日 '+segs.length+' 段）</span>';
   let h = "<h1>出勤打卡</h1>"+
     '<div class="card"><div class="task-head"><strong>'+esc(m.name)+"</strong>"+status+"</div>"+
     '<div class="meta"><span>📍 站點：'+esc(site(m.siteId).name)+'</span>'+
-    "<span>🕘 上班："+(a?a.clockIn:"—")+"</span><span>🕘 下班："+(a&&a.clockOut?a.clockOut:"—")+"</span>"+
+    "<span>🕘 上班："+(open?open.clockIn:"—")+"</span><span>🕘 下班："+(a&&a.clockOut?a.clockOut:"—")+"</span>"+
     "<span>上班 GPS："+(a?gpsCell(a.inLat,a.inLng):"—")+"</span><span>下班 GPS："+(a?gpsCell(a.outLat,a.outLng):"—")+"</span></div>"+
+    (segs.length?'<div class="meta">'+segs.map((x,i)=>'<span>第'+(i+1)+'段 '+esc(site(x.siteId).name)+(x.locationName?"·"+esc(x.locationName):"")+' '+x.clockIn+'–'+(x.clockOut||"進行中")+'</span>').join("")+'</div>':"")+
     (MODE==="cloud"
       ? '<div class="alert info">📡 不在電子圍欄內都可以打卡，狀態會顯示「⚠️ 不在電子圍欄內」；站點未設定座標時標示「定位未確認」。打卡會記錄時間同 GPS 座標。</div>'
       : '<div class="alert info">📡 定位狀態（模擬）：已在電子圍欄範圍內 · 定位準確度約 ±12 米。正式模式打卡會記錄時間同 GPS 地點座標。</div>')+
+    '<label class="field">今段工作地盤<select id="clockSite">'+state.sites.map(s=>'<option value="'+s.id+'"'+((open?open.siteId:m.siteId)===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select></label>'+
+    '<label class="field">今段工作地點（可填）<input id="clockLocation" placeholder="例如：大堂、停車場、B座天台"></label>'+
     '<div class="btn-row">'+
-    '<button class="btn" onclick="clockIn()"'+(a?" disabled":"")+">🟢 上班打卡</button>"+
-    '<button class="btn secondary" onclick="clockOut()"'+(!a||a.clockOut?" disabled":"")+">🔴 下班打卡</button>"+
+    '<button class="btn" onclick="clockIn()"'+(open?" disabled":"")+'>🟢 上班打卡</button>'+
+    '<button class="btn secondary" onclick="clockOut()"'+(!open?" disabled":"")+'>🔴 下班打卡</button>'+
     '<button class="btn warn" onclick="openMakeup()">📝 補卡申請</button></div></div>';
   const mine = state.attendance.filter(x=>x.personId===m.id)
     .sort((x,y)=>y.date.localeCompare(x.date)).slice(0,10);
@@ -1176,13 +1190,15 @@ function clockPopup(title,sub){
 }
 async function clockIn(){
   if(!needsClockIn()){ toast("董事及管理層不用打卡","error"); return; }
-  if(myAttendanceToday()){ toast("今日已經打過上班卡","error"); return; }
+  if(openSegmentToday()){ toast("你而家在崗，請先打下班卡先可以開新一段。","error"); return; }
   if(MODE==="cloud"){
     const m = me();
-    if(!m.siteId){ toast("你未指派站點，唔可以打卡。請通知管理層指派站點。","error"); return; }
+    const clockSiteId = ($("clockSite")||{}).value || m.siteId;
+    const clockLocation = (($("clockLocation")||{}).value||"").trim();
+    if(!clockSiteId){ toast("請選擇今段工作地盤。","error"); return; }
     toast("定位同打卡中…");
     const pos = await getPosition();
-    const st = site(m.siteId);
+    const st = site(clockSiteId);
     let inFence = null, accuracy = null;
     if(pos){
       accuracy = Math.round(pos.coords.accuracy||0) || null;
@@ -1193,8 +1209,8 @@ async function clockIn(){
     const lateAfter = sched ? sched.start : "08:15";
     const now = new Date();
     const {error} = await sb.from("attendance").insert({
-      profile_id:m.id, site_id:m.siteId, work_date:todayStr(),
-      clock_in_at:now.toISOString(), is_late:nowTime()>lateAfter,
+      profile_id:m.id, site_id:clockSiteId, location_name:clockLocation, work_date:todayStr(),
+      clock_in_at:now.toISOString(), is_late:mySegmentsToday().length===0 && nowTime()>lateAfter,
       in_fence:inFence, accuracy_m:accuracy, source:"app",
       clock_in_lat:pos?pos.coords.latitude:null,
       clock_in_lng:pos?pos.coords.longitude:null});
@@ -1205,19 +1221,21 @@ async function clockIn(){
     return;
   }
   const t = nowTime();
-  state.attendance.push({id:"A"+Date.now(), personId:me().id, date:todayStr(), siteId:me().siteId,
-    clockIn:t, clockOut:"", late:t>"08:15", inFence:true, accuracy:12});
+  state.attendance.push({id:"A"+Date.now(), personId:me().id, date:todayStr(),
+    siteId:(($("clockSite")||{}).value||me().siteId),
+    locationName:(($("clockLocation")||{}).value||"").trim(),
+    clockIn:t, clockOut:"", late:mySegmentsToday().length===0 && t>"08:15", inFence:true, accuracy:12});
   save(); render();
   clockPopup("🤸 請做體操","上班打卡成功（"+t+"）"+(t>"08:15"?"，已標示遲到":""));
 }
 async function clockOut(){
   if(!needsClockIn()){ toast("董事及管理層不用打卡","error"); return; }
-  const a = myAttendanceToday();
-  if(!a || a.clockOut){ toast("未有進行中的上班紀錄","error"); return; }
+  const a = openSegmentToday();
+  if(!a){ toast("未有進行中的上班紀錄","error"); return; }
   if(MODE==="cloud"){
     toast("定位同打卡中…");
     const pos = await getPosition();
-    const st = site(me().siteId);
+    const st = site(a.siteId);
     let outFence = null, outAccuracy = null;
     if(pos){
       outAccuracy = Math.round(pos.coords.accuracy||0) || null;
@@ -4328,7 +4346,7 @@ async function loadCloudData(){
       late:!!a.is_late, inFence:a.in_fence, accuracy:a.accuracy_m,
       inLat:a.clock_in_lat, inLng:a.clock_in_lng,
       outLat:a.clock_out_lat, outLng:a.clock_out_lng,
-      outInFence:a.clock_out_in_fence})),
+      outInFence:a.clock_out_in_fence, locationName:a.location_name||""})),
     materials: rows.resources.filter(r=>r.kind==="material").map(r=>({id:r.id, name:r.name,
       siteId:r.site_id, stock:Number(r.stock||0), safety:Number(r.safety_stock||0), unit:r.unit||"", imagePath:r.image_path||""})),
     equipment: rows.resources.filter(r=>r.kind==="equipment").map(r=>({id:r.id, name:r.name,
