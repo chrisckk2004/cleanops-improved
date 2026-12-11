@@ -491,11 +491,37 @@ function me(){
   return state.people.find(p=>p.role===state.currentRole) || state.people[0];
 }
 function myScope(){ return ROLES[state.currentRole].scope; }
+function navOrderKey(){ try{ return "xinfa-nav-"+(me()?me().id:state.currentRole); }catch(e){ return "xinfa-nav-"+state.currentRole; } }
 function visiblePages(){
-  return ROLE_PAGES[state.currentRole].filter(p=>{
+  const base = ROLE_PAGES[state.currentRole].filter(p=>{
     if(MATRIX_PAGES.includes(p)) return state.permissions[state.currentRole][p] !== false;
     return true;
   });
+  let saved=[]; try{ saved=JSON.parse(localStorage.getItem(navOrderKey())||"[]"); }catch(e){}
+  if(!Array.isArray(saved)||!saved.length) return base;
+  return [...saved.filter(p=>base.includes(p)), ...base.filter(p=>!saved.includes(p))];
+}
+function openNavOrder(){
+  const pages=visiblePages();
+  openModal(modalHead("自訂導航排序")+
+    '<p class="muted">用 ⬆️ ⬇️ 調整底部導航次序，只記喺你自己部手機。</p>'+
+    pages.map((p,i)=>'<div class="btn-row" style="justify-content:space-between;align-items:center;border-bottom:1px solid #e5e7eb;padding:.35rem 0">'+
+      '<span>'+PAGES[p].ico+' '+PAGES[p].label+'</span><span>'+
+      '<button class="btn secondary small-btn" onclick="moveNav(\''+p+'\',-1)"'+(i===0?" disabled":"")+'>⬆️</button> '+
+      '<button class="btn secondary small-btn" onclick="moveNav(\''+p+'\',1)"'+(i===pages.length-1?" disabled":"")+'>⬇️</button></span></div>').join("")+
+    '<div class="btn-row" style="margin-top:.8rem"><button class="btn warn" onclick="resetNavOrder()">回復預設排序</button>'+
+    '<button class="btn" onclick="closeModal()">完成</button></div>');
+}
+function moveNav(page,dir){
+  const pages=visiblePages(); const i=pages.indexOf(page), j=i+dir;
+  if(i<0||j<0||j>=pages.length) return;
+  [pages[i],pages[j]]=[pages[j],pages[i]];
+  try{ localStorage.setItem(navOrderKey(),JSON.stringify(pages)); }catch(e){}
+  render(); openNavOrder();
+}
+function resetNavOrder(){
+  try{ localStorage.removeItem(navOrderKey()); }catch(e){}
+  render(); openNavOrder(); toast("已回復預設排序。");
 }
 function can(page){ return visiblePages().includes(page); }
 function isManagerRole(){ return ["admin","director","management","supervisor","leader"].includes(state.currentRole); }
@@ -698,7 +724,8 @@ function render(){
     const badge = (p==="notifications" && unread) ? "（"+unread+"）" : "";
     return '<button class="'+(p===currentPage?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+PAGES[p].label+'">'+
       '<span class="ico" aria-hidden="true">'+PAGES[p].ico+'</span>'+PAGES[p].label+badge+'</button>';
-  }).join("");
+  }).join("")+
+    '<button onclick="openNavOrder()" aria-label="自訂排序"><span class="ico" aria-hidden="true">⚙️</span>排序</button>';
   const app = $("app");
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
