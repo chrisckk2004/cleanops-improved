@@ -1458,13 +1458,21 @@ function openLeaveApply(){
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">假期種類 <span class="req">*</span><select id="lvType">'+
     Object.keys(LEAVE_TYPES).map(k=>'<option value="'+k+'">'+LEAVE_TYPES[k]+"</option>").join("")+"</select></label>"+
-    '<label class="field">開始日期 <span class="req">*</span><input type="date" id="lvStart" value="'+t+'"></label>'+
-    '<label class="field">結束日期 <span class="req">*</span><input type="date" id="lvEnd" value="'+t+'"></label>'+
-    '<label class="field">日數 <span class="req">*</span><input type="number" id="lvDays" min="0.5" step="0.5" value="1"></label>'+
+    '<label class="field">開始日期 <span class="req">*</span><input type="date" id="lvStart" value="'+t+'" onchange="calcLeaveDays()"></label>'+
+    '<label class="field">結束日期 <span class="req">*</span><input type="date" id="lvEnd" value="'+t+'" onchange="calcLeaveDays()"></label>'+
+    '<label class="field">日數（按日期自動計算，可改半日） <span class="req">*</span><input type="number" id="lvDays" min="0.5" step="0.5" value="1"></label>'+
+    '<p class="small" id="lvCalcNote">共 1 日（連開始及結束日期）</p>'+
     '<label class="field">原因<textarea id="lvReason" placeholder="例如：家庭事務"></textarea></label>'+
     '<p class="small">提交後上司（主管/隊長）同管理層會收到通知審批。</p>'+
     '<div class="btn-row"><button class="btn" onclick="submitLeave()">提交申請</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+function calcLeaveDays(){
+  const start=$("lvStart").value, end=$("lvEnd").value;
+  if(!start||!end) return;
+  const d=Math.round((new Date(end+"T00:00:00")-new Date(start+"T00:00:00"))/86400000)+1;
+  if(d>0){ $("lvDays").value=d; $("lvCalcNote").textContent="共 "+d+" 日（連開始及結束日期）"; }
+  else $("lvCalcNote").textContent="⚠️ 結束日期早過開始日期，請重新選擇。";
 }
 async function submitLeave(){
   const type = $("lvType").value, start = $("lvStart").value, end = $("lvEnd").value;
