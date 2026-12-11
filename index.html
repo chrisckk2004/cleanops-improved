@@ -3425,8 +3425,8 @@ function exportMaterialCost(fmt){
   if(fmt==="excel"){
     const head=["期間","分類","名稱","消耗成本","佔比","庫存價值","地盤/項目數","平均每地盤/低庫存"];
     const rows=[];
-    d.byClient.forEach(r=>rows.push([period,"客戶",r.name,Math.round(r.cost),pctOf(r.cost,d.total),"",r.siteCount,Math.round(r.avgSite)]));
-    d.bySite.forEach(r=>rows.push([period,"地盤",r.name,Math.round(r.cost),pctOf(r.cost,d.total),Math.round(r.stockValue||0),r.itemCount||0,r.low||0]));
+    costFilteredClients(d).forEach(r=>rows.push([period,"客戶",r.name,Math.round(r.cost),pctOf(r.cost,d.total),"",r.siteCount,Math.round(r.avgSite)]));
+    costFilteredSites(d).forEach(r=>rows.push([period,"地盤",r.name,Math.round(r.cost),pctOf(r.cost,d.total),Math.round(r.stockValue||0),r.itemCount||0,r.low||0]));
     d.byItem.forEach(r=>rows.push([period,"物資",r.name+"（"+r.site+"）",Math.round(r.usedCost),pctOf(r.usedCost,d.total),Math.round(r.stockValue),r.stock+" "+r.unit,"單位成本 "+r.unitCost]));
     rows.push([period,"總計","消耗總成本",Math.round(d.total),"100%",Math.round(d.stockValue),d.siteCount,""]);
     d.periods.forEach(x=>rows.push([x[0],"趨勢","月度消耗成本",Math.round(x[1]),"","","",""]));
@@ -4038,6 +4038,20 @@ function costTable(title,rows,total,isSite){
       '<td>'+r.headcount+'</td><td>'+r.repairs+'</td></tr>').join("")+
     '</tbody></table></div>':'<p class="small">期間內冇成本數據。</p>');
 }
+function costFilteredClients(d){
+  if(ui.costSite&&ui.costSite!=="all"){
+    const cid=site(ui.costSite).clientId;
+    return d.byClient.filter(r=>r.key===(cid||"__none__"));
+  }
+  if(ui.costClient&&ui.costClient!=="all") return d.byClient.filter(r=>r.key===ui.costClient);
+  return d.byClient;
+}
+function costFilteredSites(d){
+  if(ui.costSite&&ui.costSite!=="all") return d.bySite.filter(r=>r.key===ui.costSite);
+  if(ui.costClient&&ui.costClient!=="all")
+    return d.bySite.filter(r=>r.key!=="__none__"&&site(r.key).clientId===ui.costClient);
+  return d.bySite;
+}
 function viewCostAnalysis(){
   if(!isCompanyRole()) return '<div class="alert warn">💰 成本分析只限董事／管理層／系統管理員。</div>';
   const period=ui.costPeriod||todayStr().slice(0,7);
@@ -4046,6 +4060,11 @@ function viewCostAnalysis(){
   let h='<h1>💰 成本分析</h1>'+
     '<p class="small">每月分析報告 · 成本口徑：人工（計糧實收＋僱主強積金＋時段金額）＋物資消耗（出庫數量×單位成本）。設備維修暫無金額欄位，只列宗數，唔計入總成本；設備折舊未有購買價欄位，唔作估算。</p>'+
     '<div class="toolbar"><label>月份 <input type="month" value="'+period+'" onchange="ui.costPeriod=this.value;render()"></label>'+
+    '<label>客戶 <select onchange="ui.costClient=this.value;ui.costSite=\'all\';render()"><option value="all">全部客戶</option>'+
+    (state.clients||[]).map(c=>'<option value="'+c.id+'"'+(ui.costClient===c.id?" selected":"")+'>'+esc(c.name)+'</option>').join("")+'</select></label>'+
+    '<label>地盤 <select onchange="ui.costSite=this.value;render()"><option value="all">全部地盤</option>'+
+    state.sites.filter(x=>!ui.costClient||ui.costClient==="all"||x.clientId===ui.costClient)
+      .map(x=>'<option value="'+x.id+'"'+(ui.costSite===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
     '<button class="btn secondary small-btn" onclick="exportCost(\'excel\')">📊 輸出 Excel 月報</button>'+
     '<button class="btn secondary small-btn" onclick="exportCost(\'pdf\')">📄 輸出 PDF 月報</button></div>';
   if(!d.total) return h+emptyState("💰","呢個月未有人工/物資成本數據，請先計糧同出庫。");
@@ -4061,10 +4080,10 @@ function viewCostAnalysis(){
     kpiCard(topS?esc(topS.name):"—","最高地盤",topS?money(topS.total)+"（"+pctOf(topS.total,d.total)+"）":"")+
     kpiCard(d.repairCount+" 宗","設備維修申請","暫無金額，未計入總成本")+
     '</div>'+
-    costTable("🏢 每個客戶成本",d.byClient,d.total,false)+
-    barChart("客戶總成本",d.byClient.map(r=>[r.name,Math.round(r.total)]))+
-    costTable("📍 每個地盤成本",d.bySite,d.total,true)+
-    barChart("地盤總成本",d.bySite.map(r=>[r.name,Math.round(r.total)]))+
+    costTable("🏢 每個客戶成本",costFilteredClients(d),d.total,false)+
+    barChart("客戶總成本",costFilteredClients(d).map(r=>[r.name,Math.round(r.total)]))+
+    costTable("📍 每個地盤成本",costFilteredSites(d),d.total,true)+
+    barChart("地盤總成本",costFilteredSites(d).map(r=>[r.name,Math.round(r.total)]))+
     barChart("最近 6 個月總成本趨勢",d.periods.map(x=>[x.period,Math.round(x.total)]))+
     barChart("最近 6 個月人工成本趨勢",d.periods.map(x=>[x.period,Math.round(x.labour)]))+
     barChart("最近 6 個月物資成本趨勢",d.periods.map(x=>[x.period,Math.round(x.material)]));
