@@ -1070,6 +1070,12 @@ function gpsCell(lat,lng){
 }
 /* 各地盤上班人員情況：除清潔員/外圍隊員外可睇（公司層級全部地盤，主管/隊長/維修員自己地盤） */
 function canViewRoster(){ return !["cleaner","worker"].includes(me().role); }
+function fenceBadge(a){
+  if(!a) return "";
+  return a.inFence===true?'<span class="badge st-completed">電子圍欄內</span>'
+    : a.inFence===false?'<span class="badge st-abnormal">⚠️ 不在電子圍欄內</span>'
+    : '<span class="badge st-pending_accept">定位未確認</span>';
+}
 function viewSiteRoster(){
   if(!canViewRoster()) return "";
   const m = me(), date = ui.rosterDate || todayStr();
@@ -1110,7 +1116,7 @@ function viewSiteRoster(){
         const st = !needsClockIn(p.role) ? '<span class="badge st-unassigned">不用打卡</span>'
           : !a ? '<span class="badge st-pending_accept">未打卡</span>'
           : a.clockOut ? '<span class="badge st-unassigned">已下班</span>'
-          : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':"");
+          : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':'')+' '+fenceBadge(a);
         return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+
           esc(locationName(p.workLocationId)||"—")+"</td><td>"+(a?a.clockIn:"—")+"</td><td>"+
           (a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(a&&a.clockOut?a.clockOut:"—")+"</td><td>"+
@@ -1125,14 +1131,14 @@ function viewAttendance(){
     return "<h1>出勤打卡</h1>"+emptyState("🕘","董事及管理層不用打卡。以下係各地盤上班人員情況。")+viewSiteRoster();
   const status = !a ? '<span class="badge st-pending_accept">尚未打卡</span>'
     : a.clockOut ? '<span class="badge st-unassigned">已下班</span>'
-    : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':"");
+    : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':'')+' '+fenceBadge(a);
   let h = "<h1>出勤打卡</h1>"+
     '<div class="card"><div class="task-head"><strong>'+esc(m.name)+"</strong>"+status+"</div>"+
     '<div class="meta"><span>📍 站點：'+esc(site(m.siteId).name)+'</span>'+
     "<span>🕘 上班："+(a?a.clockIn:"—")+"</span><span>🕘 下班："+(a&&a.clockOut?a.clockOut:"—")+"</span>"+
     "<span>上班 GPS："+(a?gpsCell(a.inLat,a.inLng):"—")+"</span><span>下班 GPS："+(a?gpsCell(a.outLat,a.outLng):"—")+"</span></div>"+
     (MODE==="cloud"
-      ? '<div class="alert info">📡 打卡時會用裝置定位核對電子圍欄（站點未設定座標時會標示「定位未確認」）。打卡會記錄上班/下班時間同 GPS 地點座標，並核對電子圍欄。</div>'
+      ? '<div class="alert info">📡 不在電子圍欄內都可以打卡，狀態會顯示「⚠️ 不在電子圍欄內」；站點未設定座標時標示「定位未確認」。打卡會記錄時間同 GPS 座標。</div>'
       : '<div class="alert info">📡 定位狀態（模擬）：已在電子圍欄範圍內 · 定位準確度約 ±12 米。正式模式打卡會記錄時間同 GPS 地點座標。</div>')+
     '<div class="btn-row">'+
     '<button class="btn" onclick="clockIn()"'+(a?" disabled":"")+">🟢 上班打卡</button>"+
@@ -1144,9 +1150,7 @@ function viewAttendance(){
   h += mine.length ? '<div class="table-wrap"><table><thead><tr><th>日期</th><th>站點</th><th>上班</th><th>上班 GPS</th><th>下班</th><th>下班 GPS</th><th>狀態</th></tr></thead><tbody>'+
     mine.map(x=>"<tr><td>"+x.date+"</td><td>"+esc(site(x.siteId).name)+"</td><td>"+x.clockIn+"</td><td>"+gpsCell(x.inLat,x.inLng)+"</td><td>"+
       (x.clockOut||"進行中")+"</td><td>"+gpsCell(x.outLat,x.outLng)+"</td><td>"+(x.late?'<span class="badge pri-high">遲到</span> ':'')+
-      (x.inFence===true?'<span class="badge st-completed">圍欄內</span>'
-        : x.inFence===false?'<span class="badge st-abnormal">圍欄外</span>'
-        : '<span class="badge st-pending_accept">定位未確認</span>')+
+      fenceBadge(x)+
       "</td></tr>").join("")+"</tbody></table></div>"
     : emptyState("🕘","暫時沒有出勤紀錄。打卡後紀錄會顯示在這裡。");
   h += viewSiteRoster();
@@ -1197,7 +1201,7 @@ async function clockIn(){
     if(error){ cloudFail(error); return; }
     await refreshCloud();
     clockPopup("🤸 請做體操","上班打卡成功（"+nowTime()+"）"+
-      (inFence===true?"，已在電子圍欄範圍內":inFence===false?"，⚠️ 定位顯示喺圍欄範圍外":"，定位未確認"));
+      (inFence===true?"，已在電子圍欄範圍內":inFence===false?"，⚠️ 不在電子圍欄內（已記錄）":"，定位未確認"));
     return;
   }
   const t = nowTime();
