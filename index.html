@@ -2224,59 +2224,96 @@ function viewMonthlyMaterial(){
 }
 function openMonthlyMaterial(){
   const now=new Date();
+  const company=isCompanyRole();
   matDraft={period:now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0"),
-    siteId:(me().siteId||(state.sites[0]||{}).id||""), lines:[{name:"",custom:"",qty:1,unit:"件"}]};
+    siteId: company ? ((state.sites[0]||{}).id||"") : (me().siteId||""),
+    others:[{name:"",qty:0,unit:"件"}]};
   renderMonthlyForm();
 }
-function matProductOptions(sel){
-  const names=[...new Set(scopedMaterials().map(x=>x.name))];
-  return '<option value="">— 選擇產品 —</option>'+
-    names.map(n=>'<option value="'+esc(n)+'"'+(sel===n?" selected":"")+'>'+esc(n)+'</option>').join("")+
-    '<option value="__other__"'+(sel==="__other__"?" selected":"")+'>其他（自填）</option>';
+function monthlyProducts(){
+  // 主管/隊長只可為自己地盤下單；公司角色按所選地盤
+  const siteId=matDraft.siteId;
+  const seen=new Map();
+  state.materials.filter(x=>x.siteId===siteId).forEach(x=>{ if(!seen.has(x.name)) seen.set(x.name,x); });
+  return [...seen.values()];
 }
 function renderMonthlyForm(){
   const d=matDraft; if(!d) return;
-  openModal('<h2>🗓️ 每月向公司申請物資</h2>'+
+  const company=isCompanyRole();
+  const products=monthlyProducts();
+  setTimeout(fillMaterialPhotos,50);
+  const rows=products.map((x,i)=>
+    '<tr><td style="text-align:center"><input type="checkbox" id="mmSel'+i+'" style="width:22px;height:22px"></td>'+
+    '<td>'+(x.imagePath?'<img data-material-photo="'+esc(x.imagePath)+'" alt="產品圖片" style="width:52px;height:52px;object-fit:cover;border-radius:8px">':'<span style="font-size:28px">🧴</span>')+
+    '<label class="btn secondary small-btn" style="cursor:pointer;display:block;margin-top:2px">📷<input type="file" accept="image/*" capture="environment" style="display:none" onchange="uploadProductImage(\''+x.id+'\',this)"></label></td>'+
+    '<td><strong>'+esc(x.name)+'</strong><br><span class="small">現存 '+x.stock+' '+esc(x.unit)+'</span></td>'+
+    '<td><input type="number" id="mmQtyP'+i+'" min="0" value="0" style="width:72px" oninput="document.getElementById(\'mmSel'+i+'\').checked=Number(this.value)>0"></td>'+
+    '<td>'+esc(x.unit)+'</td></tr>').join("");
+  const otherRows=d.others.map((o,i)=>
+    '<tr><td style="text-align:center"><input type="checkbox" id="mmSelO'+i+'" style="width:22px;height:22px"'+(o.name&&o.qty>0?" checked":"")+'></td>'+
+    '<td><span style="font-size:28px">📦</span><label class="btn secondary small-btn" style="cursor:pointer;display:block;margin-top:2px">📷<input type="file" id="mmOtherCam'+i+'" accept="image/*" capture="environment" style="display:none"></label>'+
+    '<label class="btn secondary small-btn" style="cursor:pointer;display:block;margin-top:2px">🖼️<input type="file" id="mmOtherFile'+i+'" accept="image/*" style="display:none"></label></td>'+
+    '<td><input id="mmOtherName'+i+'" value="'+esc(o.name)+'" placeholder="其他產品名" style="width:130px"></td>'+
+    '<td><input type="number" id="mmOtherQty'+i+'" min="0" value="'+o.qty+'" style="width:72px"></td>'+
+    '<td><input id="mmOtherUnit'+i+'" value="'+esc(o.unit)+'" style="width:56px"></td></tr>').join("");
+  openModal('<h2>🗓️ 每月向公司申請物資（表格）</h2>'+
     '<label class="field">申請月份<input type="month" id="mmPeriod" value="'+esc(d.period)+'"></label>'+
-    '<label class="field">地盤<select id="mmSite">'+state.sites.map(s=>'<option value="'+s.id+'"'+(d.siteId===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select></label>'+
-    d.lines.map((l,i)=>
-      '<div style="border:1px solid var(--border,#ddd);border-radius:.8rem;padding:.7rem;margin:.6rem 0">'+
-      '<strong>產品 '+(i+1)+'</strong>'+
-      '<label class="field">產品名<select id="mmName'+i+'">'+matProductOptions(l.name)+'</select></label>'+
-      '<label class="field">其他產品名（如選「其他」先填）<input id="mmCustom'+i+'" value="'+esc(l.custom||"")+'" placeholder="例如：消毒噴霧"></label>'+
-      '<div style="display:flex;gap:.6rem"><label class="field" style="flex:1">申請數量<input type="number" id="mmQty'+i+'" min="1" value="'+l.qty+'"></label>'+
-      '<label class="field" style="flex:1">單位<input id="mmUnit'+i+'" value="'+esc(l.unit||"件")+'"></label></div>'+
-      '<div class="field"><span>產品圖片</span><div class="btn-row">'+
-      '<label class="btn secondary small-btn" style="cursor:pointer">📷 拍攝<input type="file" id="mmCam'+i+'" accept="image/*" capture="environment" style="display:none"></label>'+
-      '<label class="btn secondary small-btn" style="cursor:pointer">🖼️ 上傳<input type="file" id="mmFile'+i+'" accept="image/*" style="display:none"></label>'+
-      (d.lines.length>1?'<button class="btn warn small-btn" onclick="matRemoveLine('+i+')">刪除此項</button>':"")+
-      '</div></div></div>').join("")+
-    '<div class="btn-row"><button class="btn secondary" onclick="matAddLine()">➕ 加其他種類</button></div>'+
+    (company
+      ? '<label class="field">地盤<select id="mmSite" onchange="matDraft.siteId=this.value;matDraft.period=document.getElementById(\'mmPeriod\').value;renderMonthlyForm()">'+
+        state.sites.map(s=>'<option value="'+s.id+'"'+(d.siteId===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select></label>'
+      : '<p class="muted">地盤：<strong>'+esc(site(d.siteId).name)+'</strong>（只可為自己地盤下單）</p>')+
+    '<p class="muted">一次過勾選多個產品，填申請數量；產品相撳 📷 拍攝更新。</p>'+
+    '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+
+    '<thead><tr><th>選擇</th><th>產品圖片</th><th style="text-align:left">產品名</th><th>申請數量</th><th>單位</th></tr></thead>'+
+    '<tbody>'+(rows||'<tr><td colspan="5">此地盤暫時未有物資產品，可用下方「其他」行填寫。</td></tr>')+otherRows+'</tbody></table></div>'+
+    '<div class="btn-row" style="margin-top:.6rem"><button class="btn secondary" onclick="matAddOther()">➕ 加其他種類</button></div>'+
     '<div class="btn-row" style="margin-top:.8rem"><button class="btn" onclick="submitMonthlyMaterial()">提交申請</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
-function matSyncDraft(){
+function matSyncOthers(){
   const d=matDraft; if(!d) return;
-  d.period=$("mmPeriod").value; d.siteId=$("mmSite").value;
-  d.lines=d.lines.map((l,i)=>({name:$("mmName"+i).value, custom:$("mmCustom"+i).value.trim(),
-    qty:Number($("mmQty"+i).value)||0, unit:$("mmUnit"+i).value.trim()||"件",
-    cam:$("mmCam"+i).files[0]||l.cam||null, file:$("mmFile"+i).files[0]||l.file||null}));
+  d.period=$("mmPeriod").value;
+  if($("mmSite")) d.siteId=$("mmSite").value;
+  d.others=d.others.map((o,i)=>({name:$("mmOtherName"+i).value.trim(),
+    qty:Number($("mmOtherQty"+i).value)||0, unit:$("mmOtherUnit"+i).value.trim()||"件",
+    cam:$("mmOtherCam"+i).files[0]||o.cam||null, file:$("mmOtherFile"+i).files[0]||o.file||null}));
 }
-function matAddLine(){ matSyncDraft(); matDraft.lines.push({name:"",custom:"",qty:1,unit:"件"}); renderMonthlyForm(); }
-function matRemoveLine(i){ matSyncDraft(); matDraft.lines.splice(i,1); renderMonthlyForm(); }
+function matAddOther(){ matSyncOthers(); matDraft.others.push({name:"",qty:0,unit:"件"}); renderMonthlyForm(); }
+async function uploadProductImage(id,input){
+  const f=input.files[0]; if(!f) return;
+  if(MODE!=="cloud"){ toast("示範模式唔儲存產品相。"); return; }
+  const ext=(f.name.split(".").pop()||"jpg").toLowerCase();
+  const path="product/"+id+"-"+Date.now()+"."+ext;
+  const up=await sb.storage.from("material-photos").upload(path,f);
+  if(up.error){ cloudFail(up.error); return; }
+  const {error}=await sb.from("resources").update({image_path:path}).eq("id",id);
+  if(error){ cloudFail(error); return; }
+  const m=state.materials.find(x=>x.id===id); if(m) m.imagePath=path;
+  toast("產品圖片已更新。"); renderMonthlyForm();
+}
 async function submitMonthlyMaterial(){
-  matSyncDraft();
+  matSyncOthers();
   const d=matDraft;
-  const lines=d.lines.map(l=>({name:l.name==="__other__"?l.custom:l.name, qty:l.qty, unit:l.unit, cam:l.cam, file:l.file}))
-    .filter(l=>l.name&&l.qty>0);
+  if(!isCompanyRole()) d.siteId=me().siteId;
+  const products=monthlyProducts();
+  const lines=[];
+  products.forEach((x,i)=>{
+    const qty=Number($("mmQtyP"+i).value)||0;
+    if($("mmSel"+i).checked && qty>0)
+      lines.push({name:x.name,qty,unit:x.unit,photo:x.imagePath||""});
+  });
+  d.others.forEach((o,i)=>{
+    if($("mmSelO"+i).checked && o.name && o.qty>0)
+      lines.push({name:o.name,qty:o.qty,unit:o.unit,cam:o.cam,file:o.file,photo:""});
+  });
   if(!d.period){ formError("請選擇申請月份。"); return; }
-  if(!lines.length){ formError("請至少填一項產品同數量。"); return; }
+  if(!lines.length){ formError("請勾選產品並填申請數量。"); return; }
   if(MODE==="cloud"){
     const {data,error}=await sb.from("queue_items").insert({
       kind:"monthly_material", title:d.period+" 每月物資申請",
       detail:lines.map(l=>l.name+" ×"+l.qty+l.unit).join("、"),
       site_id:d.siteId, requested_by:me().id, period:d.period,
-      request_date:todayStr(), lines:lines.map(l=>({name:l.name,qty:l.qty,unit:l.unit,photo:""}))})
+      request_date:todayStr(), lines:lines.map(l=>({name:l.name,qty:l.qty,unit:l.unit,photo:l.photo||""}))})
       .select("id").single();
     if(error){ cloudFail(error); return; }
     let changed=false;
@@ -2290,17 +2327,17 @@ async function submitMonthlyMaterial(){
     if(changed) await sb.from("queue_items").update({
       lines:lines.map(l=>({name:l.name,qty:l.qty,unit:l.unit,photo:l.photo||""}))}).eq("id",data.id);
     closeModal(); await refreshCloud();
-    toast("每月物資申請已提交（⏳ 待處理）。");
+    toast("每月物資申請已提交（⏳ 待處理），共 "+lines.length+" 項。");
     return;
   }
   state.counters.req++;
   state.requests.push({id:"R"+state.counters.req, kind:"monthly_material",
     title:d.period+" 每月物資申請", detail:lines.map(l=>l.name+" ×"+l.qty).join("、"),
     siteId:d.siteId, byId:me().id, status:"pending", date:todayStr(), requestDate:todayStr(),
-    period:d.period, lines:lines.map(l=>({name:l.name,qty:l.qty,unit:l.unit,photo:""})), photoPaths:[]});
+    period:d.period, lines:lines.map(l=>({name:l.name,qty:l.qty,unit:l.unit,photo:l.photo||""})), photoPaths:[]});
   notifyManagers(d.siteId,"每月物資申請待審批",me().name+" 提交 "+d.period+" 物資申請。","materials","");
   save(); closeModal(); render();
-  toast("每月物資申請已提交（⏳ 待處理）。");
+  toast("每月物資申請已提交（⏳ 待處理），共 "+lines.length+" 項。");
 }
 async function fillMaterialPhotos(){
   if(MODE!=="cloud") return;
@@ -4289,7 +4326,7 @@ async function loadCloudData(){
       outLat:a.clock_out_lat, outLng:a.clock_out_lng,
       outInFence:a.clock_out_in_fence})),
     materials: rows.resources.filter(r=>r.kind==="material").map(r=>({id:r.id, name:r.name,
-      siteId:r.site_id, stock:Number(r.stock||0), safety:Number(r.safety_stock||0), unit:r.unit||""})),
+      siteId:r.site_id, stock:Number(r.stock||0), safety:Number(r.safety_stock||0), unit:r.unit||"", imagePath:r.image_path||""})),
     equipment: rows.resources.filter(r=>r.kind==="equipment").map(r=>({id:r.id, name:r.name,
       code:r.code||"", siteId:r.site_id, status:r.status||"正常",
       nextMaint:r.next_maint_date||"", usage:r.note||"—"})),
