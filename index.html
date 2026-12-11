@@ -278,14 +278,14 @@ const PAGES = {
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  admin:      ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","company","notifications","hr","records","attendance","sysadmin"],
-  director:   ["overview","workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","company","notifications","hr","records","attendance","sysadmin"],
-  management: ["overview","workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","company","notifications","hr","records","attendance","sysadmin"],
-  supervisor: ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","safety","analytics","company","notifications","hr"],
-  leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
-  cleaner:    ["overview","tasks","records","attendance","knowledge","documents","company","notifications","hr"],
-  worker:     ["overview","tasks","records","attendance","knowledge","documents","company","notifications","hr"],
-  technician: ["overview","tasks","records","attendance","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
+  admin:       ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","company","notifications","hr","records","attendance","overview","sysadmin"],
+  director:    ["workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","company","notifications","hr","records","attendance","overview","sysadmin"],
+  management:  ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","company","notifications","hr","records","attendance","overview","sysadmin"],
+  supervisor:  ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","safety","analytics","company","notifications","hr"],
+  leader:      ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
+  cleaner:     ["tasks","records","attendance","overview","knowledge","documents","company","notifications","hr"],
+  worker:      ["tasks","records","attendance","overview","knowledge","documents","company","notifications","hr"],
+  technician:  ["tasks","records","attendance","overview","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
   client:     ["overview","client","tasks","company","notifications"]
 };
 /* 後台權限矩陣可開關的功能頁 */
