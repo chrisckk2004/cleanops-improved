@@ -240,6 +240,7 @@ const ROLES = {
   admin:      {label:"系統管理員", scope:"company"},
   director:   {label:"董事",       scope:"company"},
   management: {label:"管理層",     scope:"company"},
+  hr:         {label:"人力資源",   scope:"company"},
   supervisor: {label:"主管",       scope:"site"},
   leader:     {label:"外圍隊隊長", scope:"site"},
   cleaner:    {label:"清潔員",     scope:"self"},
@@ -286,7 +287,8 @@ const ROLE_PAGES = {
   cleaner:     ["tasks","records","attendance","overview","knowledge","documents","company","notifications","hr"],
   worker:      ["tasks","records","attendance","overview","knowledge","documents","company","notifications","hr"],
   technician:  ["tasks","records","attendance","overview","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
-  client:     ["overview","client","tasks","company","notifications"]
+  client:     ["overview","client","tasks","company","notifications"],
+  hr:         ["hr"]
 };
 /* 後台權限矩陣可開關的功能頁 */
 const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents","records"];
@@ -318,6 +320,7 @@ function seed(){
   const people = [
     {id:"P00", name:"系統管理員", role:"admin",      siteId:null, phone:"9000 1000", code:"ADM-001"},
     {id:"P13", name:"地盤客人", role:"client",     siteId:"S1", phone:"9000 1013", code:"CLI-001"},
+    {id:"P14", name:"人力資源", role:"hr",         siteId:null, phone:"9000 1014", code:"HR-001"},
     {id:"P01", name:"陳志明", role:"director",   siteId:"S1", phone:"9000 1001", code:"EMP-001"},
     {id:"P02", name:"林慧儀", role:"management", siteId:"S1", phone:"9000 1002", code:"EMP-002"},
     {id:"P03", name:"黃國強", role:"supervisor", siteId:"S1", phone:"9000 1003", code:"EMP-003"},
@@ -528,6 +531,9 @@ function resetNavOrder(){
 }
 function can(page){ return visiblePages().includes(page); }
 function isManagerRole(){ return ["admin","director","management","supervisor","leader"].includes(state.currentRole); }
+function isHrRole(){ return state.currentRole==="hr"; }
+function isHrAdmin(){ return isCompanyRole() || isHrRole(); }
+function firstPage(){ const v=visiblePages(); return v.length?v[0]:"hr"; }
 /* 按數據範圍過濾工單：前線只看自己、主管/隊長看自己站點團隊、管理層看全公司 */
 function scopedTasks(){
   const scope = myScope(), m = me();
@@ -581,7 +587,7 @@ function go(page){
 function switchRole(role){
   if(MODE!=="demo") return;
   state.currentRole = role; save();
-  if(!can(currentPage)) currentPage = "overview";
+  if(!can(currentPage)) currentPage = firstPage();
   render();
   toast("已切換為「"+ROLES[role].label+"」示範角色："+me().name);
 }
@@ -603,7 +609,7 @@ en:{"概覽":"Overview","工單":"Tasks","工作記錄":"Work Records","打卡":
 "地盤":"Site","日期":"Date","指定人名":"Search name","員工編號":"Employee No.","全部地盤":"All sites",
 "姓名":"Name","角色":"Role","工作地點":"Work Location","上班":"In","下班":"Out","狀態":"Status",
 "董事":"Director","管理層":"Management","主管":"Supervisor","外圍隊隊長":"Team Leader",
-"外圍隊隊員":"Team Member","清潔員":"Cleaner","維修員":"Technician","你好":"Hello",
+"外圍隊隊員":"Team Member","清潔員":"Cleaner","維修員":"Technician","人力資源":"Human Resources","系統管理員":"System Admin","地盤客人":"Site Client","你好":"Hello",
 "今日工單":"Today's Tasks","完成率":"Completion","團隊在崗":"Team On Duty","逾期工單":"Overdue",
 "快捷操作":"Quick Actions","查看工單":"View Tasks","派工":"Assign Task","待處理佇列":"Queue",
 "老闆駕駛艙":"Boss Cockpit","需要留意":"Needs Attention","待決事項":"Pending Items",
@@ -637,7 +643,7 @@ th:{"概覽":"ภาพรวม","工單":"งาน","工作記錄":"บัน
 "地盤":"ไซต์งาน","日期":"วันที่","指定人名":"ค้นหาชื่อ","員工編號":"รหัสพนักงาน","全部地盤":"ทุกไซต์",
 "姓名":"ชื่อ","角色":"ตำแหน่ง","工作地點":"สถานที่ทำงาน","上班":"เข้า","下班":"ออก","狀態":"สถานะ",
 "董事":"กรรมการ","管理層":"ผู้บริหาร","主管":"หัวหน้างาน","外圍隊隊長":"หัวหน้าทีม",
-"外圍隊隊員":"สมาชิกทีม","清潔員":"พนักงานทำความสะอาด","維修員":"ช่างซ่อมบำรุง","你好":"สวัสดี",
+"外圍隊隊員":"สมาชิกทีม","清潔員":"พนักงานทำความสะอาด","維修員":"ช่างซ่อมบำรุง","人力資源":"ทรัพยากรบุคคล","系統管理員":"ผู้ดูแลระบบ","地盤客人":"ลูกค้าไซต์งาน","你好":"สวัสดี",
 "今日工單":"งานวันนี้","完成率":"อัตราสำเร็จ","團隊在崗":"ทีมที่กำลังทำงาน","逾期工單":"งานเกินกำหนด",
 "快捷操作":"ทางลัด","查看工單":"ดูงาน","派工":"มอบหมายงาน","待處理佇列":"คิวรอจัดการ",
 "老闆駕駛艙":"แดชบอร์ดเจ้าของ","需要留意":"ต้องติดตาม","待決事項":"เรื่องรออนุมัติ",
@@ -722,7 +728,7 @@ function render(){
   bc.style.display = unread ? "inline-flex" : "none"; bc.textContent = unread;
   /* 底部導航：只顯示有權限的入口 */
   $("bottomNav").style.display = "flex";
-  $("bellBtn").style.display = "flex";
+  $("bellBtn").style.display = can("notifications") ? "flex" : "none";
   $("bottomNav").innerHTML = visiblePages().map(p=>{
     const badge = (p==="notifications" && unread) ? "（"+unread+"）" : "";
     return '<button class="'+(p===currentPage?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+PAGES[p].label+'">'+
@@ -734,7 +740,8 @@ function render(){
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
     admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, safety:viewSafety, sysadmin:viewSysAdmin, client:viewClient, notifications:viewNotifications };
-  app.innerHTML = (views[currentPage] || viewOverview)();
+  if(!can(currentPage)) currentPage = firstPage();
+  app.innerHTML = (views[currentPage] || viewHR)();
   applyI18n();
 }
 function kpiCard(num,label,sub){
@@ -1119,7 +1126,7 @@ function openSegmentToday(){
   return mySegmentsToday().find(a=>a.clockIn && !a.clockOut);
 }
 /* 董事及管理層不用打卡；其他階級必須上班、下班打卡並記錄 GPS 地點 */
-function needsClockIn(role){ return !["admin","director","management","client"].includes(role||me().role); }
+function needsClockIn(role){ return !["admin","director","management","hr","client"].includes(role||me().role); }
 function gpsCell(lat,lng){
   if(lat==null || lng==null) return "—";
   if(!isCompanyRole()) return "📍 已記錄（遮掩）";
@@ -1463,16 +1470,16 @@ function viewHR(){
   h += "<h2>我的假期申請</h2>"+(mine.length
     ? '<div class="grid cards">'+mine.map(r=>leaveRow(r,false,false)).join("")+"</div>"
     : emptyState("🌴","暫時沒有假期申請。撳「申請假期」向上司申請。"));
-  if(isManagerRole()){
+  if(isManagerRole() || isHrRole()){
     const team = (state.leaveRequests||[])
-      .filter(r=>r.personId!==m.id && (isCompanyRole() ||
+      .filter(r=>r.personId!==m.id && (isHrAdmin() ||
         (person(r.personId) && person(r.personId).siteId===m.siteId)))
       .sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1) || b.startDate.localeCompare(a.startDate));
     h += "<h2>待審批假期申請（團隊）</h2>"+(team.length
       ? '<div class="grid cards">'+team.map(r=>leaveRow(r,true,true)).join("")+"</div>"
       : emptyState("✅","暫時沒有團隊假期申請。"));
   }
-  if(isCompanyRole()){
+  if(isHrAdmin()){
     const rows = state.people.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{
       const bal = t=>Math.max(0,leaveEntitlement(p,t)-leaveUsed(p.id,t));
       return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+esc(p.workLocationId?locationName(p.workLocationId):"—")+
@@ -1481,7 +1488,7 @@ function viewHR(){
         "</td><td>"+bal("personal")+" / "+leaveEntitlement(p,"personal")+
         '</td><td><button class="btn secondary" onclick="openEmployeeEdit(\''+p.id+'\')">管理</button></td></tr>';
     }).join("");
-    h += "<h2>所有員工（董事/管理層控制權）</h2>"+
+    h += "<h2>所有員工（董事/管理層/人力資源控制權）</h2>"+
       '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>階級</th><th>站點</th><th>手機</th>'+
       "<th>工作地點</th><th>大假剩餘</th><th>例假剩餘</th><th>事假剩餘</th><th></th></tr></thead><tbody>"+rows+"</tbody></table></div>"+
       '<p class="small">撳「管理」可以改員工姓名、編號、手機、階級、站點、入職日期同假期日數，或者停用帳戶。</p>';
@@ -1549,7 +1556,8 @@ function viewHRPayroll(){
     '<button class="btn secondary small-btn" onclick="printCombinedPayslip(\''+m.id+'\',\''+period+'\')">🖨️ 合併糧單 PDF</button></article>';
   }).join("")+'</div>'
     :emptyState("🧾","暫時未有糧單。"));
-  if(!isCompanyRole()) return h;
+  h+=viewMyShifts(m,period);
+  if(!isHrAdmin()) return h;
   // company HR: overview + payroll table
   const staff=state.people.filter(p=>p.role!=="client"&&p.isActive!==false);
   const recs=payrollFor(period);
@@ -1562,7 +1570,9 @@ function viewHRPayroll(){
     '<button class="btn secondary small-btn" onclick="generatePayroll()">⚙️ 生成本月計糧</button>'+
     '<button class="btn secondary small-btn" onclick="exportPayroll(\'excel\')">📊 薪酬報表 Excel</button>'+
     '<button class="btn secondary small-btn" onclick="exportPayroll(\'pdf\')">📄 薪酬報表 PDF</button>'+
-    '<button class="btn secondary small-btn" onclick="printAllPayslips()">🖨️ 全體糧單</button></div>'+
+    '<button class="btn secondary small-btn" onclick="printAllPayslips()">🖨️ 全體糧單</button>'+
+    '<button class="btn small-btn" onclick="openHrExportMenu()">📊 輸出 Excel 選單</button>'+
+    '<button class="btn warn small-btn" onclick="openHrImport()">📥 倒入 Excel</button></div>'+
     '<p class="small">'+period+' 已有 '+recs.length+' 份糧單 · 實收總額 '+money(totalNet)+' · 僱主強積金 '+money(totalEr)+' · 公司總成本 '+money(totalNet+recs.reduce((a,r)=>a+r.mpfEmployee,0)+totalEr)+'</p></div>';
   h+='<p class="small">同一員工同一個月可有多個工種（不同薪金/出糧方式/MPF），撳「➕ 加工種」新增；糧單可合併列印。</p>';
   h+='<div class="table-wrap"><table><thead><tr><th>員工</th><th>工種/地盤</th><th>類型/本月上班</th><th>基本/日薪×日數</th><th>津貼</th><th>加班</th><th>扣減</th><th>MPF僱員</th><th>實收</th><th>出糧</th><th>狀態</th><th></th></tr></thead><tbody>'+
@@ -1586,6 +1596,7 @@ function viewHRPayroll(){
         (r.status==="draft"?' <button class="btn secondary small-btn" onclick="deleteJobPayroll(\''+r.id+'\')">刪除</button>':"")+'</td></tr>';
       }).join("");
     }).join("")+'</tbody></table></div>';
+  h+=viewShiftPayroll(period,staff);
   return h;
 }
 async function generatePayroll(){
@@ -1701,7 +1712,8 @@ function combinedPayslipHtml(profileId,period){
       '<tr><td>強積金（僱員）</td><td style="text-align:right">'+(r.mpfEmployee?'-'+money(r.mpfEmployee):'不適用/冇')+'</td></tr>'+
       '<tr><td>出糧方式 / 日期</td><td style="text-align:right">'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(profileId).bankAccount):"支票")+' '+(r.payDate||"")+'</td></tr>'+
       '<tr style="font-weight:700"><td>呢個工種實收</td><td style="text-align:right">'+money(r.netPay)+'</td></tr></table>').join("")+
-    '<table style="width:100%;border-collapse:collapse"><tr style="font-weight:700;border-top:2px solid #333;font-size:18px"><td>總實收金額（全部工種）</td><td style="text-align:right">'+money(total)+'</td></tr></table>'+
+    shiftPayslipAppendix(profileId,period)+
+    '<table style="width:100%;border-collapse:collapse"><tr style="font-weight:700;border-top:2px solid #333;font-size:18px"><td>總實收金額（工種＋時段）</td><td style="text-align:right">'+money(total+shiftsFor(profileId,period).reduce((a,x)=>a+x.amount,0))+'</td></tr></table>'+
     '<p class="small">不同工種可分開出糧（支票/銀行）。工資記錄保存 7 年。散工如受僱滿 60 日，強積金一般仍須參加，請公司自行確認。</p></div>';
 }
 function printCombinedPayslip(profileId,period){
@@ -1751,7 +1763,11 @@ function exportPayroll(fmt){
     rs.forEach(r=>rows.push([r.period,p.name||"",p.code||"",ROLES[p.role]?ROLES[p.role].label:"",r.jobType||"",site(r.siteId||p.siteId).name,EMP_TYPE[r.employmentType]||"月薪",r.workDays||0,r.dailyRate||0,r.basic,r.allowance,r.overtimeHours,r.overtimePay,r.leaveDeduction+r.otherDeduction,r.mpfEmployee,r.mpfEmployer,r.netPay,r.netPay+r.mpfEmployee+r.mpfEmployer,r.payMethod==="bank"?"銀行":"支票",r.payDate||"",r.status]));
     if(rs.length>1) rows.push([period,p.name||"","","","員工小計（"+rs.length+" 工種）","","","","","","","","","","",rs.reduce((a,r)=>a+r.netPay,0),rs.reduce((a,r)=>a+r.netPay+r.mpfEmployee+r.mpfEmployer,0),"","",""]);
   });
-  rows.push([period,"全月總計","","","","","","","","","","","","","",recs.reduce((a,r)=>a+r.netPay,0),recs.reduce((a,r)=>a+r.netPay+r.mpfEmployee+r.mpfEmployer,0),"","",""]);
+  (state.payrollShifts||[]).filter(x=>x.period===period).forEach(x=>{const p=person(x.profileId)||{};
+    rows.push([period,p.name||"","","","時段："+x.date+" "+x.start+"-"+x.end+" "+(x.jobType||""),site(x.siteId||p.siteId).name,{hourly:"時薪",daily:"日薪",fixed:"固定"}[x.rateType]||x.rateType,x.hours+"小時",x.rate,x.amount,0,0,0,0,0,0,x.amount,x.amount,x.payMethod==="bank"?"銀行":"支票","","時段"+x.status]);});
+  const shiftTotal=(state.payrollShifts||[]).filter(x=>x.period===period).reduce((a,x)=>a+x.amount,0);
+  rows.push([period,"時段計糧總額","","","","","","","","","","","","","",shiftTotal,shiftTotal,"","",""]);
+  rows.push([period,"全月總計（含時段）","","","","","","","","","","","","","",recs.reduce((a,r)=>a+r.netPay,0)+shiftTotal,recs.reduce((a,r)=>a+r.netPay+r.mpfEmployee+r.mpfEmployer,0)+shiftTotal,"","",""]);
   if(fmt==="excel"){
     const csv=[head,...rows].map(x=>x.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     downloadBlob(csv,"text/csv;charset=utf-8","薪酬報表-"+period+".csv"); toast("已輸出薪酬報表。"); return;
@@ -1760,6 +1776,443 @@ function exportPayroll(fmt){
   w.document.write("<html><head><meta charset='utf-8'><title>薪酬報表</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;font-size:11px}th,td{border:1px solid #999;padding:4px}th{background:#0f3b4c;color:#fff}</style></head><body><h2>新發清潔 — 薪酬報表 "+period+"</h2><table><thead><tr>"+head.map(x=>"<th>"+x+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(String(c))+"</td>").join("")+"</tr>").join("")+"</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
 }
+/* ---------- 時段計糧：一日多時段 / 多工種 / 不同薪酬 ---------- */
+const RATE_TYPE={hourly:"時薪",daily:"日薪",fixed:"固定金額"};
+function shiftHoursCalc(start,end){
+  if(!start||!end) return 0;
+  const [sh,sm]=start.split(":").map(Number), [eh,em]=end.split(":").map(Number);
+  let mins=(eh*60+em)-(sh*60+sm);
+  if(mins<=0) mins+=1440; // 跨午夜
+  return Math.round(mins/60*100)/100;
+}
+function shiftAmountCalc(rateType,rate,hours){
+  if(rateType==="hourly") return Math.round(rate*hours);
+  return Math.round(rate); // daily / fixed
+}
+function shiftsFor(profileId,period){
+  return (state.payrollShifts||[]).filter(x=>x.profileId===profileId&&x.period===period)
+    .sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+}
+function shiftRateLabel(x){
+  return x.rateType==="hourly" ? "時薪 "+money(x.rate)+" × "+x.hours+" 小時"
+    : x.rateType==="daily" ? "日薪 "+money(x.rate) : "固定 "+money(x.rate);
+}
+function shiftTableHtml(list,canEdit){
+  if(!list.length) return '<p class="small">暫時未有時段記錄。</p>';
+  return '<div class="table-wrap"><table><thead><tr><th>日期</th><th>時段</th><th>工時</th><th>工種</th><th>地盤</th><th>薪酬</th><th>金額</th><th>出糧</th><th>MPF</th><th>狀態</th>'+(canEdit?'<th></th>':'')+'</tr></thead><tbody>'+
+    list.map(x=>'<tr><td>'+x.date+'</td><td>'+x.start+'–'+x.end+(x.end<=x.start?'（跨午夜）':'')+'</td><td>'+x.hours+'</td><td><strong>'+esc(x.jobType||"—")+'</strong>'+
+      (x.rateType==="hourly"&&x.rate<HK_MIN_WAGE?' <span class="badge pri-urgent">低過最低工資</span>':'')+'</td><td>'+esc(site(x.siteId).name)+'</td><td>'+shiftRateLabel(x)+'</td><td><strong>'+money(x.amount)+'</strong></td><td>'+(x.payMethod==="bank"?"銀行":"支票")+'</td><td>'+(x.mpf?"有":"冇")+'</td><td>'+({draft:"草稿",confirmed:"已確認",paid:"已出糧"}[x.status]||x.status)+'</td>'+
+      (canEdit?'<td><button class="btn secondary small-btn" onclick="openShiftEdit(\''+x.id+'\')">修改</button>'+(x.status==="draft"?' <button class="btn secondary small-btn" onclick="deleteShift(\''+x.id+'\')">刪除</button>':'')+'</td>':'')+'</tr>').join("")+
+    '</tbody></table></div>';
+}
+function shiftSubtotals(list){
+  const byDay={}, byJob={};
+  list.forEach(x=>{ byDay[x.date]=(byDay[x.date]||0)+x.amount; byJob[x.jobType||"未填工種"]=(byJob[x.jobType||"未填工種"]||0)+x.amount; });
+  return '<p class="small">按日小計：'+Object.keys(byDay).sort().map(d=>d+" "+money(byDay[d])).join(" · ")+
+    '<br>按工種小計：'+Object.keys(byJob).map(j=>esc(j)+" "+money(byJob[j])).join(" · ")+
+    '<br>時段總計：<strong>'+money(list.reduce((a,x)=>a+x.amount,0))+'</strong>（'+list.length+' 段、'+list.reduce((a,x)=>a+x.hours,0)+' 小時）</p>';
+}
+function viewMyShifts(m,period){
+  const list=shiftsFor(m.id,period);
+  if(!list.length) return "";
+  return '<h3>🕘 我的時段明細（'+period+'）</h3><div class="card">'+shiftTableHtml(list,false)+shiftSubtotals(list)+'</div>';
+}
+function viewShiftPayroll(period,staff){
+  const selId=ui.shiftEmp||(staff[0]&&staff[0].id)||"";
+  const list=shiftsFor(selId,period);
+  const all=(state.payrollShifts||[]).filter(x=>x.period===period);
+  return '<h3>🕘 時段計糧（一日多時段 / 多工種 / 不同薪酬）</h3>'+
+    '<div class="card"><p class="small">例：07:00–11:00 日更清潔時薪 $70、14:00–18:00 外圍隊固定 $400、22:00–02:00 夜更替假時薪 $100（跨午夜自動計 4 小時）。每段可獨立工種、地盤、薪酬、出糧方式、MPF。本月全部員工時段總額 '+money(all.reduce((a,x)=>a+x.amount,0))+'（'+all.length+' 段）。</p>'+
+    '<div class="toolbar"><label>員工 <select onchange="ui.shiftEmp=this.value;render()">'+
+    staff.map(p=>'<option value="'+p.id+'"'+(p.id===selId?" selected":"")+'>'+esc(p.name)+'（'+ROLES[p.role].label+'）</option>').join("")+'</select></label>'+
+    '<button class="btn secondary small-btn" onclick="openShiftEdit(null)">➕ 新增時段</button>'+
+    '<button class="btn secondary small-btn" onclick="importShiftsFromAttendance()">📥 由打卡帶入</button></div>'+
+    shiftTableHtml(list,true)+(list.length?shiftSubtotals(list):"")+'</div>';
+}
+function shiftPreview(){
+  const hrs=$("shHours").value!==""?Number($("shHours").value):shiftHoursCalc($("shStart").value,$("shEnd").value);
+  const amt=shiftAmountCalc($("shRateType").value,Number($("shRate").value||0),hrs);
+  const warn=$("shRateType").value==="hourly"&&Number($("shRate").value||0)<HK_MIN_WAGE?' ⚠️ 時薪低過最低工資 $'+HK_MIN_WAGE:'';
+  $("shPreview").textContent="工時 "+hrs+" 小時 · 金額 "+money(amt)+warn;
+}
+function openShiftEdit(id){
+  const x=id?(state.payrollShifts||[]).find(v=>v.id===id):null;
+  const period=ui.payPeriod||todayStr().slice(0,7);
+  const empId=x?x.profileId:(ui.shiftEmp||me().id);
+  const p=person(empId);
+  openModal(modalHead((x?"修改":"新增")+"時段 — "+esc(p?p.name:""))+
+    '<label class="field">日期<input type="date" id="shDate" value="'+(x?x.date:todayStr())+'"></label>'+
+    '<label class="field">開始時間<input type="time" id="shStart" value="'+(x?x.start:"07:00")+'" onchange="shiftPreview()"></label>'+
+    '<label class="field">結束時間（跨午夜照填，如 02:00）<input type="time" id="shEnd" value="'+(x?x.end:"11:00")+'" onchange="shiftPreview()"></label>'+
+    '<label class="field">工時（留空自動計，可手改）<input type="number" id="shHours" step="0.25" min="0" value="'+(x?x.hours:"")+'" onchange="shiftPreview()"></label>'+
+    '<label class="field">工種<select id="shJobType">'+["日更清潔","外圍隊","夜更","夜更替假","外圍夜更","替假","維修","主管替假","其他（自填）"].map(t=>'<option'+(x&&x.jobType===t?" selected":"")+'>'+t+'</option>').join("")+'</select>'+
+    '<input type="text" id="shJobCustom" placeholder="自填工種" value="'+esc(x&&!["日更清潔","外圍隊","夜更","夜更替假","外圍夜更","替假","維修","主管替假"].includes(x.jobType)?x.jobType:"")+'" style="margin-top:6px"></label>'+
+    '<label class="field">地盤<select id="shSite"><option value="">— 員工主要地盤 —</option>'+state.sites.map(s2=>'<option value="'+s2.id+'"'+(x&&x.siteId===s2.id?" selected":"")+'>'+esc(s2.name)+'</option>').join("")+'</select></label>'+
+    '<label class="field">薪酬方式<select id="shRateType" onchange="shiftPreview()">'+Object.keys(RATE_TYPE).map(t=>'<option value="'+t+'"'+(x&&x.rateType===t?" selected":"")+'>'+RATE_TYPE[t]+'</option>').join("")+'</select></label>'+
+    '<label class="field">金額率 HK$（時薪/日薪/固定金額）<input type="number" id="shRate" min="0" step="5" value="'+(x?x.rate:70)+'" onchange="shiftPreview()"></label>'+
+    '<label class="field">出糧方式<select id="shMethod"><option value="cheque"'+(!x||x.payMethod==="cheque"?" selected":"")+'>支票</option><option value="bank"'+(x&&x.payMethod==="bank"?" selected":"")+'>銀行轉帳</option></select></label>'+
+    '<label class="field">強積金<select id="shMpf"><option value="0"'+(!x||!x.mpf?" selected":"")+'>冇（散工/時段預設）</option><option value="1"'+(x&&x.mpf?" selected":"")+'>有</option></select></label>'+
+    '<label class="field">狀態<select id="shStatus">'+["draft|草稿","confirmed|已確認（員工可睇）","paid|已出糧"].map(o=>{const[v,l]=o.split("|");return '<option value="'+v+'"'+(x&&x.status===v?" selected":"")+'>'+l+'</option>';}).join("")+'</select></label>'+
+    '<label class="field">備註<input type="text" id="shNote" value="'+esc(x?x.note:"")+'"></label>'+
+    '<p class="small" id="shPreview"></p>'+
+    '<div class="btn-row"><button class="btn" onclick="saveShift('+(x?"'"+x.id+"'":"null")+',\''+empId+'\')">儲存時段</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+  shiftPreview();
+}
+async function saveShift(id,empId){
+  if(MODE!=="cloud"){toast("時段計糧請用正式模式。","error");return;}
+  const date=$("shDate").value, start=$("shStart").value, end=$("shEnd").value;
+  if(!date||!start||!end){toast("請填日期同開始/結束時間。","error");return;}
+  const hours=$("shHours").value!==""?Number($("shHours").value):shiftHoursCalc(start,end);
+  const rateType=$("shRateType").value, rate=Number($("shRate").value||0);
+  const payload={profile_id:empId,work_date:date,start_time:start,end_time:end,hours,
+    job_type:$("shJobCustom").value.trim()||$("shJobType").value,
+    site_id:$("shSite").value||null,rate_type:rateType,rate,
+    amount:shiftAmountCalc(rateType,rate,hours),pay_method:$("shMethod").value,
+    mpf:$("shMpf").value==="1",period:date.slice(0,7),status:$("shStatus").value,note:$("shNote").value.trim()};
+  if(rateType==="hourly"&&rate<HK_MIN_WAGE) toast("⚠️ 時薪低過最低工資 $"+HK_MIN_WAGE+"，請核對。","error");
+  const res=id?await sb.from("payroll_shifts").update(payload).eq("id",id)
+    :await sb.from("payroll_shifts").insert(Object.assign({created_by:me().id},payload));
+  if(res.error){cloudFail(res.error);return;}
+  closeModal();await refreshCloud();toast("時段已儲存，金額 "+money(payload.amount)+"。");
+}
+async function deleteShift(id){
+  if(!confirm("刪除呢段未確認時段？"))return;
+  const {error}=await sb.from("payroll_shifts").delete().eq("id",id).eq("status","draft");
+  if(error){cloudFail(error);return;}
+  await refreshCloud();toast("已刪除時段。");
+}
+async function importShiftsFromAttendance(){
+  const period=ui.payPeriod||todayStr().slice(0,7);
+  const empId=ui.shiftEmp; if(!empId){toast("請先揀員工。");return;}
+  if(MODE!=="cloud"){toast("請用正式模式。","error");return;}
+  const segs=state.attendance.filter(a=>a.personId===empId&&a.date.startsWith(period)&&a.clockIn&&a.clockOut);
+  const existing=shiftsFor(empId,period);
+  let made=0,skip=0;
+  for(const a of segs){
+    if(existing.some(x=>x.date===a.date&&x.start===a.clockIn)){skip++;continue;}
+    const {error}=await sb.from("payroll_shifts").insert({profile_id:empId,work_date:a.date,
+      start_time:a.clockIn,end_time:a.clockOut,hours:shiftHoursCalc(a.clockIn,a.clockOut),
+      job_type:"",site_id:a.siteId||null,rate_type:"hourly",rate:0,amount:0,
+      pay_method:"cheque",mpf:false,period,status:"draft",note:"由打卡帶入，請填工種同薪酬",created_by:me().id});
+    if(error){cloudFail(error);return;}
+    made++;
+  }
+  await refreshCloud();
+  toast(made?"已由打卡帶入 "+made+" 段草稿，請逐段填工種同薪酬。":"冇新打卡段可帶入（已存在 "+skip+" 段或未打下班卡）。");
+}
+function shiftPayslipAppendix(profileId,period){
+  const list=shiftsFor(profileId,period);
+  if(!list.length) return "";
+  return '<h3>🕘 時段明細附表</h3><table style="width:100%;border-collapse:collapse">'+
+    '<tr><th style="text-align:left">日期</th><th style="text-align:left">時段</th><th style="text-align:left">工種</th><th style="text-align:left">薪酬</th><th style="text-align:right">金額</th></tr>'+
+    list.map(x=>'<tr><td>'+x.date+'</td><td>'+x.start+'–'+x.end+'（'+x.hours+'h）</td><td>'+esc(x.jobType||"—")+'</td><td>'+shiftRateLabel(x)+' · '+(x.payMethod==="bank"?"銀行":"支票")+'</td><td style="text-align:right">'+money(x.amount)+'</td></tr>').join("")+
+    '<tr style="font-weight:700"><td colspan="4">時段小計</td><td style="text-align:right">'+money(list.reduce((a,x)=>a+x.amount,0))+'</td></tr></table>';
+}
+/* ---------- HR Excel 輸出選單 + Excel 倒入 ---------- */
+function hrCsvDownload(head,rows,name){
+  const csv=[head,...rows].map(x=>x.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  downloadBlob(csv,"text/csv;charset=utf-8",name+"-"+todayStr()+".csv");
+}
+function hrExportSets(period){
+  const staff=state.people.filter(p=>p.role!=="client");
+  const recs=payrollFor(period);
+  const shifts=(state.payrollShifts||[]).filter(x=>x.period===period);
+  const pname=id=>{const p=person(id);return p?p.name:"";};
+  const pcode=id=>{const p=person(id);return p?(p.code||""):"";};
+  return {
+    employees:{label:"員工名單",build:()=>[
+      ["員工編號","姓名","角色","地盤","工作地點","電話","入職日期","年資","僱傭類型","月薪","日薪","出糧方式","強積金"],
+      staff.map(p=>{const v=privOf(p.id);return [p.code||"",p.name,ROLES[p.role].label,site(p.siteId).name,p.workLocationId?locationName(p.workLocationId):"",p.phone||"",p.hireDate||"",serviceYears(p.hireDate),EMP_TYPE[empTypeOf(p.id)],v.salary||"",v.dailyRate||"",v.payMethod==="cheque"?"支票":"銀行",(v.mpfExempt||isCasualType(empTypeOf(p.id)))?"冇":"有"];})]},
+    leave:{label:"假期申請",build:()=>[
+      ["員工編號","姓名","假期類型","開始日期","結束日期","日數","原因","狀態"],
+      (state.leaveRequests||[]).map(r=>[pcode(r.personId),pname(r.personId),LEAVE_TYPES[r.type]||r.type,r.startDate,r.endDate,r.days,r.reason||"",LEAVE_STATUS[r.status]||r.status])]},
+    leaveBalance:{label:"假期餘額",build:()=>[
+      ["員工編號","姓名","大假總數","大假已用","大假剩餘","例假總數","例假已用","例假剩餘","事假總數","事假已用","事假剩餘"],
+      staff.map(p=>["annual","rest","personal"].reduce((a,t)=>a.concat([leaveEntitlement(p,t),leaveUsed(p.id,t),Math.max(0,leaveEntitlement(p,t)-leaveUsed(p.id,t))]),[p.code||"",p.name]))]},
+    payroll:{label:"計糧記錄（"+period+"）",build:()=>[
+      ["糧期","員工編號","姓名","工種","地盤","僱傭類型","工作日數","日薪","基本","津貼","加班時數","加班費","扣減","MPF僱員","MPF僱主","實收","出糧方式","出糧日期","狀態"],
+      recs.map(r=>[r.period,pcode(r.profileId),pname(r.profileId),r.jobType||"",site(r.siteId).name,EMP_TYPE[r.employmentType]||"月薪",r.workDays||0,r.dailyRate||0,r.basic,r.allowance,r.overtimeHours,r.overtimePay,r.leaveDeduction+r.otherDeduction,r.mpfEmployee,r.mpfEmployer,r.netPay,r.payMethod==="bank"?"銀行":"支票",r.payDate||"",r.status])]},
+    shifts:{label:"時段計糧（"+period+"）",build:()=>[
+      ["日期","員工編號","姓名","開始","結束","工時","工種","地盤","薪酬方式","金額率","金額","出糧方式","MPF","狀態"],
+      shifts.map(x=>[x.date,pcode(x.profileId),pname(x.profileId),x.start,x.end,x.hours,x.jobType||"",site(x.siteId).name,RATE_TYPE[x.rateType]||x.rateType,x.rate,x.amount,x.payMethod==="bank"?"銀行":"支票",x.mpf?"有":"冇",x.status])]},
+    payslips:{label:"糧單明細（"+period+"，合併多工種+時段）",build:()=>{
+      const rows=[];
+      [...new Set(recs.map(r=>r.profileId).concat(shifts.map(x=>x.profileId)))].forEach(pid=>{
+        const rs=recs.filter(r=>r.profileId===pid), ss=shifts.filter(x=>x.profileId===pid);
+        rs.forEach(r=>rows.push([period,pcode(pid),pname(pid),r.jobType||"崗位",EMP_TYPE[r.employmentType]||"月薪",r.basic,r.allowance+r.overtimePay,-(r.leaveDeduction+r.otherDeduction),-r.mpfEmployee,r.netPay,r.payMethod==="bank"?"銀行":"支票"]));
+        ss.forEach(x=>rows.push([period,pcode(pid),pname(pid),"時段 "+x.date+" "+x.start+"-"+x.end+" "+(x.jobType||""),RATE_TYPE[x.rateType]||"",x.amount,0,0,0,x.amount,x.payMethod==="bank"?"銀行":"支票"]));
+        rows.push([period,pcode(pid),pname(pid),"總實收","","","","","",rs.reduce((a,r)=>a+r.netPay,0)+ss.reduce((a,x)=>a+x.amount,0),""]);
+      });
+      return [["糧期","員工編號","姓名","工種/時段","類型","基本/金額","津貼+加班","扣減","MPF僱員","實收","出糧方式"],rows];}},
+    payrollCost:{label:"薪酬總成本（"+period+"）",build:()=>[
+      ["糧期","員工編號","姓名","實收總額","MPF僱員","MPF僱主","時段總額","公司總成本"],
+      [...new Set(recs.map(r=>r.profileId).concat(shifts.map(x=>x.profileId)))].map(pid=>{
+        const rs=recs.filter(r=>r.profileId===pid), ss=shifts.filter(x=>x.profileId===pid);
+        const net=rs.reduce((a,r)=>a+r.netPay,0), ee=rs.reduce((a,r)=>a+r.mpfEmployee,0),
+              er=rs.reduce((a,r)=>a+r.mpfEmployer,0), sh=ss.reduce((a,x)=>a+x.amount,0);
+        return [period,pcode(pid),pname(pid),net,ee,er,sh,net+ee+er+sh];})
+        .concat([[period,"","全月總計",recs.reduce((a,r)=>a+r.netPay,0),recs.reduce((a,r)=>a+r.mpfEmployee,0),recs.reduce((a,r)=>a+r.mpfEmployer,0),shifts.reduce((a,x)=>a+x.amount,0),recs.reduce((a,r)=>a+r.netPay+r.mpfEmployee+r.mpfEmployer,0)+shifts.reduce((a,x)=>a+x.amount,0)]])]},
+    attendance:{label:"打卡記錄（"+period+"）",build:()=>[
+      ["日期","員工編號","姓名","地盤","工作地點","上班","下班","遲到","電子圍欄"],
+      state.attendance.filter(a=>a.date.startsWith(period)).map(a=>[a.date,pcode(a.personId),pname(a.personId),site(a.siteId).name,a.locationName||"",a.clockIn||"",a.clockOut||"",a.late?"遲到":"",a.inFence==null?"定位未確認":a.inFence?"圍欄內":"不在圍欄內"])]},
+    benefits:{label:"福利權益表",build:()=>[
+      ["員工編號","姓名","入職日期","年資","法定年假建議(日)","公司大假","例假","事假","病假津貼","產假","侍產假","強積金","最低工資"],
+      staff.map(p=>[p.code||"",p.name,p.hireDate||"",serviceYears(p.hireDate),annualLeaveByService(p.hireDate),leaveEntitlement(p,"annual"),leaveEntitlement(p,"rest"),leaveEntitlement(p,"personal"),"平均工資五分之四","14星期五分之四","5日五分之四",(privOf(p.id).mpfExempt||isCasualType(empTypeOf(p.id)))?"冇/不適用":"5%（下限$7,100上限$30,000）","$"+HK_MIN_WAGE.toFixed(2)+"/小時"])]}
+  };
+}
+function openHrExportMenu(){
+  if(!isHrAdmin()){toast("只限董事/管理層/人力資源。","error");return;}
+  const period=ui.payPeriod||todayStr().slice(0,7);
+  const sets=hrExportSets(period);
+  openModal(modalHead("📊 HR 輸出 Excel 選單")+
+    '<p class="small">勾選要輸出嘅項目（可多選），逐項下載 Excel（CSV）檔案。計糧/時段/糧單/打卡跟糧期月份。</p>'+
+    '<label class="field">糧期月份<input type="month" id="hxPeriod" value="'+period+'" onchange="ui.payPeriod=this.value;openHrExportMenu()"></label>'+
+    Object.keys(sets).map(k=>'<label style="display:block;padding:.35rem 0;border-bottom:1px solid #e5e7eb">'+
+      '<input type="checkbox" class="hxItem" value="'+k+'" checked> '+esc(sets[k].label)+'</label>').join("")+
+    '<div class="btn-row" style="margin-top:.8rem">'+
+    '<button class="btn secondary" onclick="document.querySelectorAll(\'.hxItem\').forEach(x=>x.checked=true)">全選</button>'+
+    '<button class="btn secondary" onclick="document.querySelectorAll(\'.hxItem\').forEach(x=>x.checked=false)">清除</button>'+
+    '<button class="btn" onclick="doHrExport()">📊 輸出所選 Excel</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+function doHrExport(){
+  const period=($("hxPeriod")&&$("hxPeriod").value)||ui.payPeriod||todayStr().slice(0,7);
+  const sets=hrExportSets(period);
+  const chosen=[...document.querySelectorAll(".hxItem:checked")].map(x=>x.value);
+  if(!chosen.length){toast("請至少揀一項。","error");return;}
+  chosen.forEach((k,i)=>{ const [head,rows]=sets[k].build();
+    setTimeout(()=>hrCsvDownload(head,rows,"HR-"+sets[k].label.replace(/[（）\/]/g,"")),i*450); });
+  toast("輸出緊 "+chosen.length+" 個 Excel 檔案，請允許瀏覽器多檔案下載。");
+  setTimeout(closeModal,600);
+}
+/* ---- Excel 倒入 ---- */
+const IMPORT_TYPES={
+  employees:{label:"員工資料更新",head:["員工編號","電話","姓名","角色","地盤","僱傭類型","月薪","日薪","出糧方式","強積金"],
+    sample:["EMP-001","","周國强","management","中環廣場","月薪","35000","","銀行","有"]},
+  payroll:{label:"計糧記錄",head:["員工編號","糧期","工種","地盤","僱傭類型","工作日數","日薪","基本","津貼","加班時數","扣款","出糧方式","強積金"],
+    sample:["EMP-006","2026-12","日更清潔","中環廣場","日薪","18","700","","500","0","0","支票","冇"]},
+  shifts:{label:"時段計糧",head:["員工編號","日期","開始時間","結束時間","工種","地盤","薪酬方式","金額率","出糧方式","強積金"],
+    sample:["EMP-006","2026-12-11","07:00","11:00","日更清潔","中環廣場","時薪","70","支票","冇"]},
+  materials:{label:"物資",head:["名稱","地盤","庫存","警告數量","單位"],
+    sample:["多用途清潔劑","中環廣場","20","5","支"]},
+  equipment:{label:"設備",head:["公司編號","名稱","機種","序號","分類","地盤","狀態","購買日期","保養日期","下次保養"],
+    sample:["EQ-021","洗地機","Karcher B40","SN12345","洗地機","中環廣場","正常","2026-01-15","2027-01-15","2026-12-20"]}
+};
+function openHrImport(){
+  if(!isHrAdmin()){toast("只限董事/管理層/人力資源。","error");return;}
+  openModal(modalHead("📥 倒入 Excel 數據")+
+    '<p class="small">支援 .xlsx 同 .csv。先下載範本跟表頭填，倒入前會預覽同驗證，錯誤行唔會寫入。員工倒入只更新現有員工（以員工編號或電話對應），唔會自動開登入帳戶。</p>'+
+    '<label class="field">數據類型<select id="impType">'+Object.keys(IMPORT_TYPES).map(k=>'<option value="'+k+'">'+IMPORT_TYPES[k].label+'</option>').join("")+'</select></label>'+
+    '<div class="btn-row"><button class="btn secondary" onclick="downloadImportTemplate()">⬇️ 下載範本</button></div>'+
+    '<label class="field">選擇檔案（.xlsx / .csv）<input type="file" id="impFile" accept=".xlsx,.xls,.csv"></label>'+
+    '<div id="impPreview"></div>'+
+    '<div class="btn-row"><button class="btn" onclick="previewImport()">🔍 預覽及驗證</button>'+
+    '<button class="btn warn" id="impConfirm" style="display:none" onclick="confirmImport()">✅ 確認倒入</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+function downloadImportTemplate(){
+  const t=IMPORT_TYPES[$("impType").value];
+  hrCsvDownload(t.head,[t.sample],"倒入範本-"+t.label);
+}
+function parseCsvText(text){
+  text=text.replace(/^\ufeff/,"");
+  const rows=[]; let row=[],cell="",q=false;
+  for(let i=0;i<text.length;i++){ const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
+    else if(c==='"') q=true;
+    else if(c===","){row.push(cell);cell="";}
+    else if(c==="\n"||c==="\r"){ if(c==="\r"&&text[i+1]==="\n")i++; row.push(cell);cell=""; if(row.some(x=>String(x).trim()!==""))rows.push(row); row=[]; }
+    else cell+=c;
+  }
+  row.push(cell); if(row.some(x=>String(x).trim()!==""))rows.push(row);
+  return rows;
+}
+function loadSheetJs(){
+  return new Promise((res,rej)=>{
+    if(window.XLSX) return res();
+    const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.onload=()=>res(); s.onerror=()=>rej(new Error("load fail"));
+    document.head.appendChild(s);
+  });
+}
+async function readImportFile(file){
+  if(/\.csv$/i.test(file.name)) return parseCsvText(await file.text());
+  await loadSheetJs();
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:""});
+}
+function impNum(v){ const n=Number(String(v==null?"":v).replace(/[$,，\s]/g,"")); return isNaN(n)?null:n; }
+function impDate(v){
+  if(!v) return "";
+  let s=String(v).trim().replace(/\//g,"-");
+  const m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m) return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+  const d=new Date(s); return isNaN(d)?"":d.toISOString().slice(0,10);
+}
+function impTime(v){
+  const m=String(v||"").match(/(\d{1,2}):(\d{2})/);
+  return m?m[1].padStart(2,"0")+":"+m[2]:"";
+}
+function findEmployee(code,phone){
+  code=String(code||"").trim(); phone=String(phone||"").replace(/\D/g,"");
+  return state.people.find(p=>(code&&p.code===code)||(phone&&String(p.phone||"").replace(/\D/g,"")===phone))||null;
+}
+function findSiteByName(name){
+  name=String(name||"").trim(); if(!name) return null;
+  return state.sites.find(s=>s.name===name)||state.sites.find(s=>s.name.includes(name)||name.includes(s.name))||null;
+}
+function validateImport(type,rows){
+  const head=rows[0].map(h=>String(h).trim());
+  const idx={}; head.forEach((h,i)=>idx[h]=i);
+  const get=(r,name)=>idx[name]!=null?String(r[idx[name]]==null?"":r[idx[name]]).trim():"";
+  const out=[];
+  rows.slice(1).forEach((r,ri)=>{
+    const errors=[]; let payload=null;
+    if(type==="employees"){
+      const p=findEmployee(get(r,"員工編號"),get(r,"電話"));
+      if(!p) errors.push("找不到員工（編號/電話對應唔到，唔會自動開帳戶）");
+      const roleMap={董事:"director",管理層:"management",主管:"supervisor",外圍隊隊長:"leader",外圍隊隊員:"worker",清潔員:"cleaner",維修員:"technician",系統管理員:"admin",人力資源:"hr",地盤客人:"client"};
+      const roleRaw=get(r,"角色"), role=roleMap[roleRaw]||(ROLES[roleRaw]?roleRaw:"");
+      if(roleRaw&&!role) errors.push("角色唔正確："+roleRaw);
+      if(["admin","director","hr"].includes(role)&&!isCompanyRole()) errors.push("HR 唔可以設定董事/系統管理員/HR 角色");
+      const siteObj=findSiteByName(get(r,"地盤"));
+      if(get(r,"地盤")&&!siteObj) errors.push("找不到地盤："+get(r,"地盤"));
+      const etMap={月薪:"monthly",日薪:"daily",散工:"casual",monthly:"monthly",daily:"daily",casual:"casual"};
+      const et=etMap[get(r,"僱傭類型")]||"";
+      if(get(r,"僱傭類型")&&!et) errors.push("僱傭類型唔正確");
+      const salary=get(r,"月薪")?impNum(get(r,"月薪")):null, daily=get(r,"日薪")?impNum(get(r,"日薪")):null;
+      if(get(r,"月薪")&&salary==null) errors.push("月薪唔係數字");
+      if(get(r,"日薪")&&daily==null) errors.push("日薪唔係數字");
+      payload={person:p,name:get(r,"姓名"),role,siteId:siteObj?siteObj.id:null,empType:et,salary,dailyRate:daily,
+        payMethod:get(r,"出糧方式")==="支票"?"cheque":get(r,"出糧方式")==="銀行"?"bank":"",
+        mpfExempt:get(r,"強積金")==="冇"?true:get(r,"強積金")==="有"?false:null};
+    }else if(type==="payroll"){
+      const p=findEmployee(get(r,"員工編號"),"");
+      if(!p) errors.push("找不到員工編號");
+      const period=get(r,"糧期").slice(0,7);
+      if(!/^\d{4}-\d{2}$/.test(period)) errors.push("糧期格式要 YYYY-MM");
+      const etMap={月薪:"monthly",日薪:"daily",散工:"casual"};
+      const et=etMap[get(r,"僱傭類型")]||"monthly";
+      const workDays=impNum(get(r,"工作日數"))||0, dailyRate=impNum(get(r,"日薪"))||0;
+      let basic=impNum(get(r,"基本"));
+      if(basic==null) basic=isCasualType(et)?Math.round(workDays*dailyRate):0;
+      const allow=impNum(get(r,"津貼"))||0, otH=impNum(get(r,"加班時數"))||0, ded=impNum(get(r,"扣款"))||0;
+      const hourly=isCasualType(et)?dailyRate/8:basic/26/8;
+      const otPay=Math.round(hourly*1.5*otH);
+      const gross=basic+allow+otPay-ded;
+      const mpf=(get(r,"強積金")==="冇"||isCasualType(et))?{employee:0,employer:0}:mpfCalc(gross);
+      const siteObj=findSiteByName(get(r,"地盤"));
+      payload={profile_id:p?p.id:null,period,job_type:get(r,"工種")||"崗位",site_id:siteObj?siteObj.id:(p?p.siteId:null),
+        employment_type:et,work_days:workDays,daily_rate:dailyRate,basic,allowance:allow,
+        overtime_hours:otH,overtime_pay:otPay,leave_deduction:0,other_deduction:ded,
+        mpf_employee:mpf.employee,mpf_employer:mpf.employer,net_pay:gross-mpf.employee,
+        pay_method:get(r,"出糧方式")==="銀行"?"bank":"cheque",status:"draft",created_by:me().id};
+    }else if(type==="shifts"){
+      const p=findEmployee(get(r,"員工編號"),"");
+      if(!p) errors.push("找不到員工編號");
+      const date=impDate(get(r,"日期")), start=impTime(get(r,"開始時間")), end=impTime(get(r,"結束時間"));
+      if(!date) errors.push("日期格式唔正確");
+      if(!start||!end) errors.push("開始/結束時間格式要 HH:MM");
+      const rtMap={時薪:"hourly",日薪:"daily",固定:"fixed",固定金額:"fixed"};
+      const rateType=rtMap[get(r,"薪酬方式")]||"hourly";
+      const rate=impNum(get(r,"金額率"));
+      if(rate==null||rate<0) errors.push("金額率唔係數字");
+      const hours=(start&&end)?shiftHoursCalc(start,end):0;
+      const siteObj=findSiteByName(get(r,"地盤"));
+      payload={profile_id:p?p.id:null,work_date:date,start_time:start,end_time:end,hours,
+        job_type:get(r,"工種"),site_id:siteObj?siteObj.id:(p?p.siteId:null),rate_type:rateType,rate:rate||0,
+        amount:shiftAmountCalc(rateType,rate||0,hours),pay_method:get(r,"出糧方式")==="銀行"?"bank":"cheque",
+        mpf:get(r,"強積金")==="有",period:date.slice(0,7),status:"draft",created_by:me().id};
+    }else if(type==="materials"||type==="equipment"){
+      const name=get(r,"名稱");
+      if(!name) errors.push("名稱必填");
+      const siteObj=findSiteByName(get(r,"地盤"));
+      if(get(r,"地盤")&&!siteObj) errors.push("找不到地盤："+get(r,"地盤"));
+      if(type==="materials"){
+        const stock=impNum(get(r,"庫存")), safety=impNum(get(r,"警告數量"));
+        if(stock==null||stock<0) errors.push("庫存唔係數字");
+        payload={kind:"material",name,site_id:siteObj?siteObj.id:null,stock:stock||0,safety_stock:safety||0,unit:get(r,"單位")||"件",status:"正常"};
+      }else{
+        payload={kind:"equipment",name,code:get(r,"公司編號"),model:get(r,"機種"),serial_no:get(r,"序號"),
+          category:get(r,"分類"),site_id:siteObj?siteObj.id:null,status:get(r,"狀態")||"正常",
+          purchase_date:impDate(get(r,"購買日期"))||null,warranty_date:impDate(get(r,"保養日期"))||null,
+          next_maint_date:impDate(get(r,"下次保養"))||null,stock:1,safety_stock:1,unit:"部"};
+      }
+    }
+    out.push({line:ri+2,errors,payload,raw:r});
+  });
+  return out;
+}
+let importPreviewData=null;
+async function previewImport(){
+  const file=$("impFile").files[0];
+  if(!file){toast("請先揀檔案。","error");return;}
+  if(MODE!=="cloud"){toast("倒入請用正式模式。","error");return;}
+  let rows;
+  try{ rows=await readImportFile(file); }
+  catch(e){ $("impPreview").innerHTML='<div class="alert warn">讀唔到檔案（xlsx 解析器載入失敗？），請改用 CSV 格式再試。</div>'; return; }
+  if(!rows||rows.length<2){toast("檔案冇數據行。","error");return;}
+  const type=$("impType").value;
+  const checked=validateImport(type,rows);
+  importPreviewData={type,checked};
+  const ok=checked.filter(x=>!x.errors.length), bad=checked.filter(x=>x.errors.length);
+  $("impPreview").innerHTML='<div class="alert '+(bad.length?"warn":"info")+'">共 '+checked.length+' 行：✅ 可倒入 '+ok.length+' 行'+
+    (bad.length?' · ❌ 錯誤 '+bad.length+' 行（唔會寫入）':'')+'</div>'+
+    (bad.length?'<div class="small" style="max-height:160px;overflow:auto">'+bad.slice(0,30).map(x=>"第 "+x.line+" 行："+esc(x.errors.join("；"))).join("<br>")+'</div>':"")+
+    '<p class="small">欄位對應：'+esc(rows[0].join(" / "))+'</p>';
+  $("impConfirm").style.display=ok.length?"":"none";
+}
+async function confirmImport(){
+  if(!importPreviewData){toast("請先預覽。","error");return;}
+  const {type,checked}=importPreviewData;
+  const okRows=checked.filter(x=>!x.errors.length);
+  if(!confirm("確認倒入 "+okRows.length+" 行「"+IMPORT_TYPES[type].label+"」入數據庫？"))return;
+  let success=0; const fails=[];
+  for(const item of okRows){
+    try{
+      if(type==="employees"){
+        const d=item.payload, p=d.person;
+        const patch={};
+        if(d.name) patch.name=d.name;
+        if(d.role) patch.role=d.role;
+        if(d.siteId) patch.site_id=d.siteId;
+        if(Object.keys(patch).length){
+          const {error}=await sb.from("profiles").update(patch).eq("id",p.id);
+          if(error) throw error;
+        }
+        const priv={profile_id:p.id};
+        if(d.empType) priv.employment_type=d.empType;
+        if(d.salary!=null) priv.salary=d.salary;
+        if(d.dailyRate!=null) priv.daily_rate=d.dailyRate;
+        if(d.payMethod) priv.payment_method=d.payMethod;
+        if(d.mpfExempt!=null) priv.mpf_exempt=d.mpfExempt;
+        if(Object.keys(priv).length>1){
+          const {error}=await sb.from("employee_private").upsert(priv,{onConflict:"profile_id"});
+          if(error) throw error;
+        }
+      }else if(type==="payroll"){
+        const {error}=await sb.from("payroll_records").insert(item.payload);
+        if(error) throw error;
+      }else if(type==="shifts"){
+        const {error}=await sb.from("payroll_shifts").insert(item.payload);
+        if(error) throw error;
+      }else{
+        const {error}=await sb.from("resources").insert(item.payload);
+        if(error) throw error;
+      }
+      success++;
+    }catch(e){ fails.push("第 "+item.line+" 行："+(e.message||e)); }
+  }
+  importPreviewData=null;
+  $("impPreview").innerHTML='<div class="alert info">倒入完成：✅ 成功 '+success+' 行'+(fails.length?' · ❌ 失敗 '+fails.length+' 行<br>'+esc(fails.slice(0,20).join("；")):"")+'</div>';
+  $("impConfirm").style.display="none";
+  await refreshCloud();
+  toast("倒入完成，成功 "+success+" 行。");
+}
+
 function hrCalendar(m){
   const base = ui.calMonth || todayStr().slice(0,7);
   const [y,mo]=base.split("-").map(Number);
@@ -1863,7 +2316,10 @@ async function cancelLeave(id){
 }
 function openEmployeeEdit(id){
   const p = person(id); if(!p) return;
-  const roleOpts = Object.keys(ROLES).map(r=>
+  const editableRoles = isHrRole()
+    ? [...new Set([p.role,"supervisor","leader","worker","cleaner","technician","client"])]
+    : Object.keys(ROLES);
+  const roleOpts = editableRoles.map(r=>
     '<option value="'+r+'"'+(p.role===r?" selected":"")+">"+ROLES[r].label+"</option>").join("");
   const siteOpts = '<option value="">（未指派）</option>'+state.sites.map(s=>
     '<option value="'+s.id+'"'+(p.siteId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("");
@@ -1905,6 +2361,11 @@ async function saveEmployee(id){
     personalLeave:Number($("empPersonal").value), isActive:$("empActive").value==="1"
   };
   if(!patch.name){ formError("請填姓名。"); return; }
+  if(isHrRole() && patch.role!==person(id).role &&
+     (["admin","director","management","hr"].includes(patch.role) ||
+      ["admin","director","management","hr"].includes(person(id).role))){
+    formError("人力資源不可設定或更改董事/管理層/系統管理員/人力資源階級，請聯絡董事或管理層。"); return;
+  }
   if(MODE==="cloud"){
     const {error} = await sb.from("profiles").update({
       name:patch.name, code:patch.code, phone:patch.phone, role:patch.role,
@@ -1927,7 +2388,7 @@ async function saveEmployee(id){
 }
 
 /* 新增員工（董事/管理層/主管/外圍隊隊長；清潔員、維修員、外圍隊隊員不可） */
-function canAddEmployee(){ return ["admin","director","management","supervisor","leader"].includes(state.currentRole); }
+function canAddEmployee(){ return ["admin","director","management","hr","supervisor","leader"].includes(state.currentRole); }
 function openAddEmployee(){
   if(!canAddEmployee()){ toast("你嘅階級不可新增員工","error"); return; }
   const company = isCompanyRole();
@@ -1988,10 +2449,10 @@ async function submitAddEmployee(){
   const bankAccount = $("neBankAccount").value.trim();
   if(payMethod==="bank" && !bankAccount){ formError("出糧方式揀咗銀行戶口，請填戶口號碼。"); return; }
   const role = $("neRole").value;
-  if(!isCompanyRole() && ["director","management"].includes(role)){
-    formError("只有董事/管理層可以新增董事或管理層帳戶。"); return;
+  if(!isCompanyRole() && ["admin","director","management","hr"].includes(role)){
+    formError("只有董事/管理層可以新增高階級帳戶（包括人力資源）。"); return;
   }
-  const siteId = isCompanyRole() ? $("neSite").value : (me().siteId || $("neSite").value);
+  const siteId = isHrAdmin() ? $("neSite").value : (me().siteId || $("neSite").value);
   const tempPassword = "CleanOps#"+Math.floor(1000+Math.random()*9000);
   if(MODE!=="cloud"){ formError("新增員工只限正式模式。"); return; }
   const btn = $("neBtn"); btn.disabled = true; btn.textContent = "建立中…";
@@ -3994,7 +4455,7 @@ function exportSafetyReport(){
 const BACKUP_TABLES = ["profiles","clients","sites","locations","work_orders","order_events","attendance",
   "schedules","queue_items","resources","inventory_movements","kb_articles","kb_reads","documents",
   "notifications","permissions","leave_requests","work_records","company_posts","tenders",
-  "safety_inspections","safety_actions","employee_private","payroll_records"];
+  "safety_inspections","safety_actions","employee_private","payroll_records","payroll_shifts"];
 function viewSysAdmin(){
   if(!isCompanyRole()) return emptyState("🔒","系統管理只限系統管理員、董事及管理層。");
   const counts = [["員工",state.people.length],["地盤",state.sites.length],
@@ -5027,7 +5488,7 @@ function confirmReset(){
 function doReset(){
   const role = state.currentRole;
   state = seed(); state.currentRole = role; save();
-  currentPage = "overview"; closeModal(); render();
+  currentPage = firstPage(); closeModal(); render();
   toast("示範資料已重置。");
 }
 
@@ -5064,7 +5525,7 @@ function headerAction(){
 }
 function enterDemo(){
   MODE = "demo"; cloudUser = null; cloudProfile = null;
-  state = load(); currentPage = "overview"; render();
+  state = load(); currentPage = firstPage(); render();
   toast("已進入示範模式：虛構資料，只存呢部裝置，唔會影響正式數據。");
 }
 let authTab = "login";
@@ -5211,6 +5672,7 @@ async function loadCloudData(){
     clients: sb.from("clients").select("*").order("name"),
     workRecords: sb.from("work_records").select("*").order("work_date",{ascending:false}).limit(500),
     payroll: sb.from("payroll_records").select("*").order("period",{ascending:false}).limit(500),
+    payrollShifts: sb.from("payroll_shifts").select("*").order("work_date",{ascending:false}).limit(1000),
     employeePrivate: sb.from("employee_private").select("profile_id,salary,payment_method,bank_name,bank_account,employment_type,daily_rate,mpf_exempt")
   };
   const keys = Object.keys(queries);
@@ -5284,6 +5746,7 @@ async function loadCloudData(){
       startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
       status:r.status, decisionNote:r.decision_note||""})),
     payroll: (rows.payroll||[]).map(r=>({id:r.id,profileId:r.profile_id,period:r.period,basic:Number(r.basic),allowance:Number(r.allowance),overtimeHours:Number(r.overtime_hours),overtimePay:Number(r.overtime_pay),leaveDeduction:Number(r.leave_deduction),mpfEmployee:Number(r.mpf_employee),mpfEmployer:Number(r.mpf_employer),otherDeduction:Number(r.other_deduction),netPay:Number(r.net_pay),payMethod:r.pay_method,payDate:r.pay_date||"",status:r.status,note:r.note||"",workDays:Number(r.work_days||0),dailyRate:Number(r.daily_rate||0),employmentType:r.employment_type||"monthly",jobType:r.job_type||"",siteId:r.site_id||null})),
+    payrollShifts: (rows.payrollShifts||[]).map(r=>({id:r.id,profileId:r.profile_id,date:r.work_date,start:(r.start_time||"").slice(0,5),end:(r.end_time||"").slice(0,5),hours:Number(r.hours||0),jobType:r.job_type||"",siteId:r.site_id||null,rateType:r.rate_type||"hourly",rate:Number(r.rate||0),amount:Number(r.amount||0),payMethod:r.pay_method||"cheque",mpf:!!r.mpf,period:r.period,status:r.status,note:r.note||""})),
     employeePrivate: (rows.employeePrivate||[]).map(r=>({profileId:r.profile_id,salary:r.salary!=null?Number(r.salary):null,payMethod:r.payment_method||"bank",bankName:r.bank_name||"",bankAccount:r.bank_account||"",employmentType:r.employment_type||"monthly",dailyRate:Number(r.daily_rate||0),mpfExempt:!!r.mpf_exempt})),
     safetyInspections: rows.safetyInspections.map(i=>({id:i.id,siteId:i.site_id,location:i.location||"",
       date:i.inspection_date,inspectorId:i.inspector_id,overall:i.overall,checklist:i.checklist||[],
@@ -5317,7 +5780,7 @@ async function enterCloud(user){
   $("app").innerHTML = '<div class="skeleton"></div><p class="muted" style="text-align:center">載入雲端數據中…</p>';
   try{
     await loadCloudData();
-    currentPage = "overview"; render(); subscribeRealtime();
+    currentPage = firstPage(); render(); subscribeRealtime();
     toast("歡迎返嚟，"+me().name+"（"+ROLES[me().role].label+"）");
     if(!cloudProfile.siteId && ROLES[cloudProfile.role].scope!=="company")
       toast("你帳戶未指派站點，請通知管理層指派角色同站點。","error");
