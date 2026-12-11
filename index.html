@@ -1228,7 +1228,7 @@ function exportRoster(fmt){
   if(!rows.length){ toast("冇符合條件嘅員工可以輸出。"); return; }
   if(fmt==="excel"){
     const csv="\ufeff"+[head,...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
-    downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"出勤列表-"+date+".csv");
+    downloadBlob(csv,"text/csv;charset=utf-8","出勤列表-"+date+".csv");
     toast("已輸出 Excel（CSV），共 "+rows.length+" 人。");
     return;
   }
@@ -2603,26 +2603,97 @@ async function fillMaterialPhotos(){
     if(!error && data) img.src=data.signedUrl;
   }
 }
+const EQUIP_CATS=["清潔機械","洗地機","吸塵機","高壓水槍","打蠟機","升降台","梯具","工具","其他"];
+function equipCategory(e){
+  if(e.category) return e.category;
+  const n=e.name||"";
+  if(/洗地/.test(n))return "洗地機"; if(/吸塵/.test(n))return "吸塵機";
+  if(/高壓|水槍/.test(n))return "高壓水槍"; if(/打蠟|拋光/.test(n))return "打蠟機";
+  if(/升降/.test(n))return "升降台"; if(/梯/.test(n))return "梯具";
+  return "其他";
+}
+function filteredEquipment(){
+  let list=scopedEquipment();
+  if(ui.eqClient&&ui.eqClient!=="all") list=list.filter(e=>site(e.siteId).clientId===ui.eqClient);
+  if(ui.eqSite&&ui.eqSite!=="all") list=list.filter(e=>e.siteId===ui.eqSite);
+  if(ui.eqCat&&ui.eqCat!=="all") list=list.filter(e=>equipCategory(e)===ui.eqCat);
+  if(ui.eqStatus&&ui.eqStatus!=="all") list=list.filter(e=>e.status===ui.eqStatus);
+  if(ui.eqQ){const q=ui.eqQ.toLowerCase();list=list.filter(e=>(e.name+(e.code||"")+site(e.siteId).name).toLowerCase().includes(q));}
+  return list;
+}
 function viewEquipment(){
-  const list = scopedEquipment();
-  const due = list.filter(e=>e.nextMaint && e.nextMaint<=addDaysStr(todayStr(),14));
+  const all=scopedEquipment();
+  const list=filteredEquipment();
+  const due=list.filter(e=>e.nextMaint && e.nextMaint<=addDaysStr(todayStr(),14));
+  const overdue=list.filter(e=>e.nextMaint && e.nextMaint<todayStr());
+  const repairs=(state.requests||[]).filter(r=>r.kind==="repair");
+  const sel=(key,label,opts)=>'<label>'+label+' <select onchange="ui.'+key+'=this.value;render()">'+
+    '<option value="all">全部</option>'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(ui[key]===o[0]?" selected":"")+'>'+esc(o[1])+'</option>').join("")+'</select></label>';
+  const analysis='<div class="card"><h3>📈 設備分析</h3>'+
+    '<div class="grid kpi">'+
+    kpiCard(list.length,"設備總數","篩選後")+
+    kpiCard(list.filter(e=>e.status==="正常").length,"正常運作","")+
+    kpiCard(list.filter(e=>["待維修","維修中"].includes(e.status)).length,"待維修／維修中","")+
+    kpiCard(overdue.length,"保養已逾期","14 日內到期 "+due.length+" 部")+
+    kpiCard(repairs.filter(r=>r.status==="pending").length,"待處理維修申請","共 "+repairs.length+" 宗")+
+    '</div>'+
+    '<h4>按分類</h4>'+barChart("",countBy(list,e=>equipCategory(e)))+
+    '<h4>按地盤</h4>'+barChart("",countBy(list,e=>site(e.siteId).name))+
+    '<h4>按客戶</h4>'+barChart("",countBy(list,e=>clientName(site(e.siteId).clientId)||"未歸入客戶"))+
+    '<h4>按狀態</h4>'+barChart("",countBy(list,e=>e.status))+
+    '</div>';
   return "<h1>🔧 設備管理</h1>"+
     (due.length?'<div class="alert warn">🛠️ '+due.length+" 部設備兩星期內到期保養："+
       due.map(e=>esc(e.name)).join("、")+"</div>":"")+
+    '<div class="toolbar">'+
+    sel("eqClient","客戶",(state.clients||[]).map(c=>[c.id,c.name]))+
+    sel("eqSite","地盤",state.sites.map(x=>[x.id,x.name]))+
+    sel("eqCat","分類",EQUIP_CATS.map(c=>[c,c]))+
+    sel("eqStatus","狀態",[["正常","正常"],["待維修","待維修"],["維修中","維修中"],["已報廢","已報廢"]])+
+    '<input type="search" placeholder="🔍 搜尋設備／編號" value="'+esc(ui.eqQ||"")+'" oninput="ui.eqQ=this.value;renderKeepFocus(this)">'+
+    '<button class="btn secondary small-btn" onclick="exportEquipment(\'excel\')">📊 輸出 Excel</button>'+
+    '<button class="btn secondary small-btn" onclick="exportEquipment(\'pdf\')">📄 輸出 PDF</button>'+
+    '<button class="btn secondary small-btn" onclick="exportEquipment(\'word\')">📝 輸出 Word</button>'+
+    "</div>"+analysis+
     (isManagerRole()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'equipment\')">➕ 新增設備</button></div>':"")+
     (list.length?'<div class="grid cards">'+list.map(e=>
       '<article class="card"><div class="task-head"><span class="tag">'+esc(site(e.siteId).name)+"</span>"+
+      '<span class="tag">'+esc(equipCategory(e))+'</span>'+
       '<span class="badge '+(e.status==="正常"?"st-completed":e.status==="待維修"?"pri-urgent":"st-pending_accept")+'">'+esc(e.status)+"</span></div>"+
       '<div class="task-title">'+esc(e.name)+"</div>"+
-      '<p class="small">編號 '+(esc(e.code)||"—")+" · 下次保養 "+(e.nextMaint||"未定")+"</p>"+
+      '<p class="small">客戶 '+(esc(clientName(site(e.siteId).clientId))||"—")+" · 編號 "+(esc(e.code)||"—")+" · 下次保養 "+(e.nextMaint||"未定")+
+      (e.nextMaint&&e.nextMaint<todayStr()?' <span class="badge pri-urgent">已逾期</span>':"")+"</p>"+
       '<div class="btn-row"><button class="btn secondary small-btn" onclick="requestRepair(\''+e.id+'\')">🛠️ 申請維修</button>'+
       (isManagerRole()?
         '<button class="btn secondary small-btn" onclick="openEquipStatus(\''+e.id+'\')">更改狀態</button>'+
         '<button class="btn secondary small-btn" onclick="openEquipTransfer(\''+e.id+'\')">轉移站點</button>':"")+
       "</div></article>").join("")+"</div>"
-    :emptyState("🔧","暫時冇設備記錄。"))+
+    :emptyState("🔧","冇符合篩選嘅設備。"))+
     repairRequestList()+
     movementHistory();
+}
+function exportEquipment(fmt){
+  const list=filteredEquipment();
+  if(!list.length){ toast("冇設備可以輸出。"); return; }
+  const head=["客戶","地盤","分類","設備名稱","編號","狀態","下次保養"];
+  const rows=list.map(e=>[clientName(site(e.siteId).clientId)||"",site(e.siteId).name,equipCategory(e),e.name,e.code||"",e.status,e.nextMaint||""]);
+  if(fmt==="excel"){
+    const csv="\ufeff"+[head,...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    downloadBlob(csv,"text/csv;charset=utf-8","設備報告-"+todayStr()+".csv");
+    toast("已輸出 Excel，共 "+rows.length+" 部。"); return;
+  }
+  const table="<table border='1' cellspacing='0' cellpadding='4'><thead><tr>"+head.map(x=>"<th>"+esc(x)+"</th>").join("")+"</tr></thead><tbody>"+
+    rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
+  if(fmt==="word"){
+    downloadBlob("<html><head><meta charset='utf-8'></head><body><h2>新發清潔 — 設備報告 "+todayStr()+"</h2>"+table+"</body></html>","application/msword;charset=utf-8","設備報告-"+todayStr()+".doc");
+    toast("已輸出 Word，共 "+rows.length+" 部。"); return;
+  }
+  const w=window.open("","_blank");
+  if(!w){ toast("瀏覽器封鎖咗彈出視窗，請允許後再試。"); return; }
+  w.document.write("<html><head><meta charset='utf-8'><title>設備報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#0f3b4c;color:#fff}</style></head><body>"+
+    "<h2>新發清潔 — 設備報告（"+todayStr()+"）</h2>"+table+
+    "<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close();
 }
 function addDaysStr(base,n){ return dstr(addDays(new Date(base+"T00:00:00"),n)); }
 function openAddResource(kind){
@@ -2642,7 +2713,8 @@ function openAddResource(kind){
       ? '<label class="field">初始庫存<input type="number" id="rsStock" value="0" min="0"></label>'+
         '<label class="field">安全庫存<input type="number" id="rsSafety" value="5" min="0"></label>'+
         '<label class="field">單位<input type="text" id="rsUnit" value="件"></label>'
-      : '<label class="field">設備編號<input type="text" id="rsCode"></label>'+
+      : '<label class="field">設備分類<select id="rsCategory">'+EQUIP_CATS.map(c=>'<option>'+c+'</option>').join("")+'</select></label>'+
+        '<label class="field">設備編號<input type="text" id="rsCode"></label>'+
         '<label class="field">下次保養日期<input type="date" id="rsMaint"></label>')+
     '<div class="btn-row"><button class="btn" onclick="saveResource(\''+kind+'\')">儲存</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
@@ -2667,7 +2739,7 @@ async function saveResource(kind){
       ? {kind,name,site_id:siteId,stock:Number($("rsStock").value||0),
          safety_stock:Number($("rsSafety").value||0),unit:$("rsUnit").value.trim()||"件",status:"正常"}
       : {kind,name,site_id:siteId,code:$("rsCode").value.trim(),
-         next_maint_date:$("rsMaint").value||null,status:"正常",stock:1,safety_stock:1,unit:"部"};
+         next_maint_date:$("rsMaint").value||null,status:"正常",stock:1,safety_stock:1,unit:"部",category:$("rsCategory").value};
     const {data,error} = await sb.from("resources").insert(payload).select("id").single();
     if(error){ cloudFail(error); return; }
     await logMovement(data.id,name,"add",payload.stock||1,null,siteId,"新增"+(kind==="material"?"物資":"設備"));
@@ -4625,7 +4697,7 @@ async function loadCloudData(){
       siteId:r.site_id, stock:Number(r.stock||0), safety:Number(r.safety_stock||0), unit:r.unit||"", imagePath:r.image_path||""})),
     equipment: rows.resources.filter(r=>r.kind==="equipment").map(r=>({id:r.id, name:r.name,
       code:r.code||"", siteId:r.site_id, status:r.status||"正常",
-      nextMaint:r.next_maint_date||"", usage:r.note||"—"})),
+      nextMaint:r.next_maint_date||"", usage:r.note||"—", category:r.category||""})),
     safety: rows.resources.filter(r=>r.kind==="safety").map(r=>({id:r.id, title:r.name,
       siteId:r.site_id, due:r.due_date||"", status:r.status||"", note:r.note||""})),
     training: rows.resources.filter(r=>r.kind==="training").map(r=>({id:r.id, title:r.name,
