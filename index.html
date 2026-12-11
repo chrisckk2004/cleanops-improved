@@ -2883,7 +2883,7 @@ async function saveSafetyAction(inspId){
     assignee_id:assignee, due_date:$("saDue").value||null});
   if(error){ cloudFail(error); return; }
   if(assignee && assignee!==me().id){
-    await sb.from("notifications").insert({profile_id:assignee,kind:"safety",
+    await sb.from("notifications").insert({recipient_id:assignee,page:"safety",
       title:"🦺 安全跟進事項",body:title+"（限期 "+($("saDue").value||"—")+"）"});
   }
   closeModal(); await refreshCloud(); toast("跟進事項已加入。");
