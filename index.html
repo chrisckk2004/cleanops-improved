@@ -1780,7 +1780,7 @@ function viewRecords(){
     .sort((a,b)=>(b.date+" "+b.time).localeCompare(a.date+" "+a.time));
   setTimeout(fillRecordPhotos, 50);
   return "<h1>工作記錄</h1>"+
-    '<p class="muted">外圍隊隊員同隊長記錄每日工作項目、地點、內容同相片。隊長可以更改或刪除團隊記錄。</p>'+
+    '<p class="muted">員工記錄每日工作項目、地點、內容同相片。隊長可以更改或刪除團隊記錄。</p>'+
     '<div class="btn-row"><button class="btn" onclick="openRecordEdit()">➕ 新增工作記錄</button></div>'+
     '<div class="toolbar">'+
     [["today","今日"],["7d","最近 7 天"],["date","指定日期"]].map(o=>
