@@ -236,7 +236,8 @@ const ROLES = {
   leader:     {label:"外圍隊隊長", scope:"site"},
   cleaner:    {label:"清潔員",     scope:"self"},
   worker:     {label:"外圍隊隊員", scope:"self"},
-  technician: {label:"維修員",     scope:"self"}
+  technician: {label:"維修員",     scope:"self"},
+  client:     {label:"地盤客人",   scope:"site"}
 };
 const PAGES = {
   overview:     {label:"概覽",     ico:"🏠"},
@@ -258,6 +259,7 @@ const PAGES = {
   tenders:      {label:"投標系統", ico:"📑"},
   safety:       {label:"安全巡查", ico:"🦺"},
   sysadmin:     {label:"系統管理", ico:"🛠️"},
+  client:       {label:"客人專區", ico:"🧑‍💼"},
   tenders:{label:"投標項目", date:t=>t.deadline||null, cols:["投標項目","客戶","地點","截止","狀態","人數","每月投標價","合約總價"],
     row:t=>{const c=tenderCalc(t);return [t.title,t.client,t.location,t.deadline||"",TENDER_STATUS[t.status]||t.status,t.headcount,Math.round(c.monthly),Math.round(c.contract)];},
     list:()=>state.tenders||[]},
@@ -275,7 +277,8 @@ const ROLE_PAGES = {
   leader:     ["overview","tasks","records","attendance","workbench","schedule","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
   cleaner:    ["overview","tasks","records","attendance","knowledge","documents","materials","company","notifications","hr"],
   worker:     ["overview","tasks","records","attendance","knowledge","documents","materials","company","notifications","hr"],
-  technician: ["overview","tasks","records","attendance","resources","knowledge","documents","materials","equipment","company","notifications","hr"]
+  technician: ["overview","tasks","records","attendance","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
+  client:     ["overview","client","tasks","company","notifications"]
 };
 /* 後台權限矩陣可開關的功能頁 */
 const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents"];
@@ -306,6 +309,7 @@ function seed(){
   ];
   const people = [
     {id:"P00", name:"系統管理員", role:"admin",      siteId:null, phone:"9000 1000", code:"ADM-001"},
+    {id:"P13", name:"地盤客人", role:"client",     siteId:"S1", phone:"9000 1013", code:"CLI-001"},
     {id:"P01", name:"陳志明", role:"director",   siteId:"S1", phone:"9000 1001", code:"EMP-001"},
     {id:"P02", name:"林慧儀", role:"management", siteId:"S1", phone:"9000 1002", code:"EMP-002"},
     {id:"P03", name:"黃國強", role:"supervisor", siteId:"S1", phone:"9000 1003", code:"EMP-003"},
@@ -690,7 +694,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, safety:viewSafety, sysadmin:viewSysAdmin, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, safety:viewSafety, sysadmin:viewSysAdmin, client:viewClient, notifications:viewNotifications };
   app.innerHTML = (views[currentPage] || viewOverview)();
   applyI18n();
 }
@@ -1057,7 +1061,7 @@ function myAttendanceToday(){
   return state.attendance.find(a=>a.personId===me().id && a.date===todayStr());
 }
 /* 董事及管理層不用打卡；其他階級必須上班、下班打卡並記錄 GPS 地點 */
-function needsClockIn(role){ return !["admin","director","management"].includes(role||me().role); }
+function needsClockIn(role){ return !["admin","director","management","client"].includes(role||me().role); }
 function gpsCell(lat,lng){
   if(lat==null || lng==null) return "—";
   const q = Number(lat).toFixed(6)+","+Number(lng).toFixed(6);
@@ -3004,6 +3008,104 @@ async function backupCsvAll(){
     }
     toast("逐表 Excel 輸出完成 ✅");
   }catch(e){ console.error(e); toast("輸出失敗："+e.message,"error"); }
+}
+
+/* ---------- 客人專區（只睇指定地盤） ---------- */
+function viewClient(){
+  const m = me();
+  if(m.role!=="client") return emptyState("🔒","客人專區只限地盤客人。");
+  const staff = state.people.filter(p=>p.siteId===m.siteId && p.role!=="client" && p.isActive!==false);
+  const att = state.attendance.filter(a=>a.date===todayStr() && a.siteId===m.siteId);
+  const onDuty = staff.filter(p=>att.some(a=>a.personId===p.id && a.clockIn && !a.clockOut));
+  const orders = state.tasks.filter(t=>t.siteId===m.siteId);
+  const todayOrders = orders.filter(t=>t.date===todayStr() && t.status!=="cancelled");
+  const done = todayOrders.filter(t=>t.status==="completed").length;
+  return "<h1>🧑‍💼 客人專區</h1>"+
+    '<p class="small">你嘅地盤：<strong>'+esc(site(m.siteId).name)+"</strong>。你只會睇到呢個地盤嘅數據。</p>"+
+    '<div class="grid cards">'+
+    '<article class="card kpi"><div class="small">現時在崗人手</div><div class="kpi-num">'+onDuty.length+
+      '</div><div class="small">地盤員工共 '+staff.length+" 人</div></article>"+
+    '<article class="card kpi"><div class="small">今日工單</div><div class="kpi-num">'+todayOrders.length+
+      '</div><div class="small">已完成 '+done+" 張</div></article>"+
+    '<article class="card kpi"><div class="small">待處理要求</div><div class="kpi-num">'+
+      orders.filter(t=>t.status==="unassigned").length+'</div><div class="small">等主管分派</div></article></div>'+
+    '<div class="btn-row"><button class="btn" onclick="openClientRequest()">📩 向主管發工單要求</button>'+
+    '<button class="btn secondary" onclick="exportClientOrders()">📤 輸出工單數據</button>'+
+    '<button class="btn secondary" onclick="go(\'tasks\')">🧹 睇工單進度</button></div>'+
+    '<div class="card"><h3>👥 現時人手（'+esc(site(m.siteId).name)+'）</h3>'+
+    (staff.length?'<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>工作地點</th><th>狀態</th></tr></thead><tbody>'+
+      staff.map(p=>{
+        const a = att.find(x=>x.personId===p.id);
+        const st = !needsClockIn(p.role)?'<span class="badge st-unassigned">不用打卡</span>'
+          : !a?'<span class="badge st-pending_accept">未打卡</span>'
+          : a.clockOut?'<span class="badge st-unassigned">已下班</span>'
+          : '<span class="badge st-completed">在崗</span>';
+        return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+
+          esc(locationName(p.workLocationId)||"—")+"</td><td>"+st+"</td></tr>";
+      }).join("")+"</tbody></table></div>"
+    :'<p class="small">暫時冇員工資料。</p>')+"</div>"+
+    "<h2>最近工單</h2>"+
+    (orders.length?'<div class="grid cards">'+[...orders].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))
+      .slice(0,10).map(taskCard).join("")+"</div>"
+    :emptyState("🧹","暫時冇工單。"));
+}
+function openClientRequest(){
+  openModal(modalHead("📩 向主管發工單要求")+
+    '<div class="form-error" id="formError"></div>'+
+    '<p class="small">地盤：'+esc(site(me().siteId).name)+'。提交後主管同管理層會即刻收到通知，分派員工處理。</p>'+
+    '<label class="field">工作名稱 <span class="req">*</span><input type="text" id="crTitle" placeholder="例如：大堂玻璃清潔"></label>'+
+    '<label class="field">類型<select id="crType">'+TASK_TYPES.map(x=>"<option>"+x+"</option>").join("")+"</select></label>"+
+    '<label class="field">希望日期 <span class="req">*</span><input type="date" id="crDate" value="'+todayStr()+'"></label>'+
+    '<label class="field">希望時間 <span class="req">*</span><input type="time" id="crTime" value="09:00"></label>'+
+    '<label class="field">優先級<select id="crPri">'+Object.keys(PRIORITY).map(k=>
+      '<option value="'+k+'"'+(k==="normal"?" selected":"")+">"+PRIORITY[k]+"</option>").join("")+"</select></label>"+
+    '<label class="field">要求內容<textarea id="crDesc" placeholder="工作內容、位置、標準及注意事項"></textarea></label>'+
+    '<div class="field">現場相片（可多張）<div class="btn-row">'+
+    '<label class="btn secondary">📷 拍攝相片<input type="file" id="crPhotosCam" multiple accept="image/*" capture="environment" hidden></label>'+
+    '<label class="btn secondary">🖼️ 選擇檔案<input type="file" id="crPhotosFile" multiple accept="image/*" hidden></label>'+
+    "</div></div>"+
+    '<div class="btn-row"><button class="btn" onclick="submitClientRequest()">📩 提交要求畀主管</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function submitClientRequest(){
+  const title = $("crTitle").value.trim(), date = $("crDate").value, time = $("crTime").value;
+  if(!title || !date || !time){ formError("請填妥工作名稱、日期及時間。"); return; }
+  if(MODE!=="cloud"){ toast("客人要求請用正式模式。","error"); return; }
+  const {data,error} = await sb.from("work_orders").insert({
+    title, type:$("crType").value, site_id:me().siteId, assignee_id:null,
+    work_date:date, start_time:time, priority:$("crPri").value,
+    description:$("crDesc").value.trim(), status:"unassigned", created_by:me().id
+  }).select("id").single();
+  if(error){ cloudFail(error); return; }
+  const files = [...($("crPhotosCam").files||[]),...($("crPhotosFile").files||[])];
+  if(files.length){
+    try{
+      const paths = [];
+      for(const file of files){
+        const ext = (file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+        const path = data.id+"/dispatch-"+Date.now()+"-"+paths.length+"."+ext;
+        const {error} = await sb.storage.from("work-photos")
+          .upload(path,file,{contentType:file.type||"image/jpeg",upsert:false});
+        if(error) throw error;
+        paths.push(path);
+      }
+      await sb.from("work_orders").update({dispatch_photo_paths:paths}).eq("id",data.id);
+    }catch(e){ console.error(e); toast("要求已提交，但相片上傳失敗。","error"); }
+  }
+  closeModal(); await refreshCloud();
+  toast("要求已提交 ✅ 主管會收到通知跟進。");
+}
+function exportClientOrders(){
+  const orders = state.tasks.filter(t=>t.siteId===me().siteId)
+    .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  if(!orders.length){ toast("暫時冇工單數據。","error"); return; }
+  const head = ["日期","時間","工單","類型","地盤","負責人","優先級","狀態","描述"];
+  const rows = orders.map(t=>[t.date,t.time,t.title,t.type,site(t.siteId).name,
+    t.assigneeId?person(t.assigneeId).name:"未分派",PRIORITY[t.priority]||t.priority,
+    STATUS[t.status]||t.status,t.desc||""]);
+  const csv = [head,...rows].map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  downloadBlob(csv,"text/csv;charset=utf-8","工單數據-"+site(me().siteId).name+"-"+todayStr()+".csv");
+  toast("工單數據已輸出（Excel 可開啟）。");
 }
 
 /* ---------- 主管／隊長工作台 ---------- */
