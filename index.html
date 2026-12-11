@@ -1218,6 +1218,13 @@ function viewAttendance(){
     : open ? '<span class="badge st-completed">在崗（第 '+segs.length+' 段）</span>'+(open.late?' <span class="badge pri-high">遲到</span>':'')+' '+fenceBadge(open)
     : '<span class="badge st-unassigned">已下班（今日 '+segs.length+' 段）</span>';
   let h = "<h1>出勤打卡</h1>"+
+    '<div class="card">'+
+    '<label class="field">今段工作地盤<select id="clockSite">'+state.sites.map(s=>'<option value="'+s.id+'"'+((open?open.siteId:m.siteId)===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select></label>'+
+    '<label class="field">今段工作地點（可填）<input id="clockLocation" placeholder="例如：大堂、停車場、B座天台"></label>'+
+    '<div class="btn-row">'+
+    '<button class="btn" onclick="clockIn()"'+(open?" disabled":"")+'>🟢 上班打卡</button>'+
+    '<button class="btn secondary" onclick="clockOut()"'+(!open?" disabled":"")+'>🔴 下班打卡</button>'+
+    '<button class="btn warn" onclick="openMakeup()">📝 補卡申請</button></div></div>'+
     '<div class="card"><div class="task-head"><strong>'+esc(m.name)+"</strong>"+status+"</div>"+
     '<div class="meta"><span>📍 站點：'+esc(site(m.siteId).name)+'</span>'+
     "<span>🕘 上班："+(open?open.clockIn:"—")+"</span><span>🕘 下班："+(a&&a.clockOut?a.clockOut:"—")+"</span>"+
@@ -1226,12 +1233,7 @@ function viewAttendance(){
     (MODE==="cloud"
       ? '<div class="alert info">📡 不在電子圍欄內都可以打卡，狀態會顯示「⚠️ 不在電子圍欄內」；站點未設定座標時標示「定位未確認」。打卡會記錄時間同 GPS 座標。</div>'
       : '<div class="alert info">📡 定位狀態（模擬）：已在電子圍欄範圍內 · 定位準確度約 ±12 米。正式模式打卡會記錄時間同 GPS 地點座標。</div>')+
-    '<label class="field">今段工作地盤<select id="clockSite">'+state.sites.map(s=>'<option value="'+s.id+'"'+((open?open.siteId:m.siteId)===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select></label>'+
-    '<label class="field">今段工作地點（可填）<input id="clockLocation" placeholder="例如：大堂、停車場、B座天台"></label>'+
-    '<div class="btn-row">'+
-    '<button class="btn" onclick="clockIn()"'+(open?" disabled":"")+'>🟢 上班打卡</button>'+
-    '<button class="btn secondary" onclick="clockOut()"'+(!open?" disabled":"")+'>🔴 下班打卡</button>'+
-    '<button class="btn warn" onclick="openMakeup()">📝 補卡申請</button></div></div>';
+'</div>';
   const mine = state.attendance.filter(x=>x.personId===m.id)
     .sort((x,y)=>y.date.localeCompare(x.date)).slice(0,10);
   h += "<h2>我的出勤紀錄</h2>";
