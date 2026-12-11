@@ -1040,6 +1040,12 @@ function getPosition(){
       pos=>resolve(pos), ()=>resolve(null), {timeout:6000, maximumAge:60000});
   });
 }
+function clockPopup(title,sub){
+  openModal('<div style="text-align:center;padding:1.5rem 0">'+
+    '<div style="font-size:2rem;font-weight:700">'+title+"</div>"+
+    '<p class="small">'+sub+"</p>"+
+    '<div class="btn-row" style="justify-content:center"><button class="btn" onclick="closeModal()">知道</button></div></div>');
+}
 async function clockIn(){
   if(!needsClockIn()){ toast("董事及管理層不用打卡","error"); return; }
   if(myAttendanceToday()){ toast("今日已經打過上班卡","error"); return; }
@@ -1066,7 +1072,7 @@ async function clockIn(){
       clock_in_lng:pos?pos.coords.longitude:null});
     if(error){ cloudFail(error); return; }
     await refreshCloud();
-    toast("上班打卡成功（"+nowTime()+"）"+
+    clockPopup("🤸 請做體操","上班打卡成功（"+nowTime()+"）"+
       (inFence===true?"，已在電子圍欄範圍內":inFence===false?"，⚠️ 定位顯示喺圍欄範圍外":"，定位未確認"));
     return;
   }
@@ -1074,7 +1080,7 @@ async function clockIn(){
   state.attendance.push({id:"A"+Date.now(), personId:me().id, date:todayStr(), siteId:me().siteId,
     clockIn:t, clockOut:"", late:t>"08:15", inFence:true, accuracy:12});
   save(); render();
-  toast("上班打卡成功（"+t+"）"+(t>"08:15"?"，已標示遲到":""));
+  clockPopup("🤸 請做體操","上班打卡成功（"+t+"）"+(t>"08:15"?"，已標示遲到":""));
 }
 async function clockOut(){
   if(!needsClockIn()){ toast("董事及管理層不用打卡","error"); return; }
@@ -1097,11 +1103,11 @@ async function clockOut(){
         clock_out_accuracy_m:outAccuracy, clock_out_in_fence:outFence}).eq("id",a.id);
     if(error){ cloudFail(error); return; }
     await refreshCloud();
-    toast("下班打卡成功，辛苦晒！");
+    clockPopup("🙏 大家辛苦了","下班打卡成功");
     return;
   }
   a.clockOut = nowTime(); save(); render();
-  toast("下班打卡成功（"+a.clockOut+"），辛苦晒！");
+  clockPopup("🙏 大家辛苦了","下班打卡成功（"+a.clockOut+"）");
 }
 function openMakeup(){
   openModal(modalHead("補卡申請")+
