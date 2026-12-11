@@ -246,7 +246,8 @@ const ROLES = {
   cleaner:    {label:"清潔員",     scope:"self"},
   worker:     {label:"外圍隊隊員", scope:"self"},
   technician: {label:"維修員",     scope:"self"},
-  client:     {label:"地盤客人",   scope:"site"}
+  client:     {label:"地盤客人",   scope:"site"},
+  storekeeper:{label:"物資管理員", scope:"company"}
 };
 const PAGES = {
   overview:     {label:"概覽",     ico:"🏠"},
@@ -289,7 +290,8 @@ const ROLE_PAGES = {
   worker:      ["tasks","records","attendance","overview","knowledge","documents","company","notifications","hr"],
   technician:  ["tasks","records","attendance","overview","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
   client:     ["overview","client","tasks","company","notifications"],
-  hr:         ["hr"]
+  hr:         ["hr"],
+  storekeeper:["materials"]
 };
 /* 後台權限矩陣可開關的功能頁 */
 const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents","records"];
@@ -534,6 +536,8 @@ function can(page){ return visiblePages().includes(page); }
 function isManagerRole(){ return ["admin","director","management","supervisor","leader"].includes(state.currentRole); }
 function isHrRole(){ return state.currentRole==="hr"; }
 function isHrAdmin(){ return isCompanyRole() || isHrRole(); }
+function isStorekeeper(){ return state.currentRole==="storekeeper"; }
+function isMaterialsAdmin(){ return isCompanyRole() || isStorekeeper() || ["supervisor","leader"].includes(state.currentRole); }
 function firstPage(){ const v=visiblePages(); return v.length?v[0]:"hr"; }
 /* 按數據範圍過濾工單：前線只看自己、主管/隊長看自己站點團隊、管理層看全公司 */
 function scopedTasks(){
@@ -1127,7 +1131,7 @@ function openSegmentToday(){
   return mySegmentsToday().find(a=>a.clockIn && !a.clockOut);
 }
 /* 董事及管理層不用打卡；其他階級必須上班、下班打卡並記錄 GPS 地點 */
-function needsClockIn(role){ return !["admin","director","management","hr","client"].includes(role||me().role); }
+function needsClockIn(role){ return !["admin","director","management","hr","client","storekeeper"].includes(role||me().role); }
 function gpsCell(lat,lng){
   if(lat==null || lng==null) return "—";
   if(!isCompanyRole()) return "📍 已記錄（遮掩）";
@@ -3449,6 +3453,18 @@ function exportMaterialCost(fmt){
     "</tbody></table><script>window.onload=function(){window.print()}<\\/script></body></html>");
   w.document.close();
 }
+function exportMaterialsStock(){
+  const rows=scopedMaterials().map(x=>[x.name,site(x.siteId).name,x.stock,x.unit,x.safety,x.unitCost||0,Math.round(x.stock*(x.unitCost||0)),x.supplier||"",x.batchNo||"",x.expiryDate||"",x.stock<=x.safety?"低庫存":"正常"]);
+  downloadBlob("\ufeff"+[["物資","地盤","現存","單位","警告線","單位成本","庫存價值","供應商","批次","到期日","狀態"],...rows].map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv;charset=utf-8","物資庫存_"+todayStr()+".csv");
+}
+function exportReorder(){
+  const rows=scopedMaterials().filter(x=>x.stock<=x.safety).map(x=>{
+    const qty=Math.max(0,x.safety*2-x.stock);
+    return [x.name,site(x.siteId).name,x.stock,x.safety,qty,x.unit,x.unitCost||0,Math.round(qty*(x.unitCost||0)),x.supplier||""];
+  });
+  if(!rows.length){toast("暫時冇低庫存，唔使補貨。");return;}
+  downloadBlob("\ufeff"+[["物資","地盤","現存","警告線","建議補貨量","單位","單位成本","預計金額","供應商"],...rows].map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv;charset=utf-8","補貨建議_"+todayStr()+".csv");
+}
 function viewMaterials(){
   const tab = ui.matTab || "stock";
   const tabs = '<div class="btn-row" style="margin-bottom:.8rem">'+
@@ -3457,21 +3473,29 @@ function viewMaterials(){
     '<button class="btn '+(tab==="cost"?"":"secondary")+'" onclick="ui.matTab=\'cost\';render()">📈 物資成本分析</button></div>';
   if(tab==="monthly") return "<h1>🧴 物資管理</h1>"+tabs+viewMonthlyMaterial();
   if(tab==="cost") return "<h1>🧴 物資管理</h1>"+tabs+viewMaterialCost();
-  const list = scopedMaterials();
-  const low = list.filter(x=>x.stock<=x.safety);
+  const q=(ui.matQ||"").toLowerCase();
+  const list = scopedMaterials().filter(x=>!q||(x.name+site(x.siteId).name+(x.supplier||"")+(x.batchNo||"")).toLowerCase().includes(q));
+  const low = scopedMaterials().filter(x=>x.stock<=x.safety);
+  const expiring = scopedMaterials().filter(x=>x.expiryDate&&x.expiryDate<=new Date(Date.now()+30*864e5).toISOString().slice(0,10));
   return "<h1>🧴 物資管理</h1>"+tabs+
     (low.length?'<div class="alert warn">⚠️ '+low.length+" 項物資低於安全庫存："+
-      low.map(x=>esc(x.name)).join("、")+"</div>":"")+
-    (isManagerRole()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資</button></div>':"")+
+      low.map(x=>esc(x.name)+"（建議補貨 "+Math.max(0,x.safety*2-x.stock)+" "+esc(x.unit)+"，約 "+money(Math.max(0,x.safety*2-x.stock)*(x.unitCost||0))+"）").join("、")+"</div>":"")+
+    (expiring.length?'<div class="alert warn">⏰ '+expiring.length+" 項物資 30 日內到期/已到期："+
+      expiring.map(x=>esc(x.name)+"（"+esc(x.expiryDate)+"）").join("、")+"</div>":"")+
+    '<div class="toolbar"><input placeholder="🔎 搜尋物資/地盤/供應商/批次" value="'+esc(ui.matQ||"")+'" oninput="ui.matQ=this.value;render();this.focus();this.setSelectionRange(this.value.length,this.value.length)">'+
+    '<button class="btn secondary small-btn" onclick="exportMaterialsStock()">📊 輸出庫存 Excel</button>'+
+    '<button class="btn secondary small-btn" onclick="exportReorder()">🛒 輸出補貨建議</button></div>'+
+    (isMaterialsAdmin()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資</button></div>':"")+
     (list.length?'<div class="grid cards">'+list.map(x=>{
       const isLow = x.stock<=x.safety;
       return '<article class="card"><div class="task-head"><span class="tag">'+esc(site(x.siteId).name)+"</span>"+
         (isLow?'<span class="badge pri-urgent">⚠️ 低庫存</span>':'<span class="badge st-completed">存量充足</span>')+"</div>"+
         '<div class="task-title">'+esc(x.name)+"</div>"+
         '<p class="small">現存 '+x.stock+" "+esc(x.unit)+" · ⚠️ 警告線 "+x.safety+" "+esc(x.unit)+(isLow?"（已到警告數量）":"")+
-        "<br>單位成本 "+money(x.unitCost||0)+"/"+esc(x.unit)+" · 庫存價值 "+money(x.stock*(x.unitCost||0))+"</p>"+
+        "<br>單位成本 "+money(x.unitCost||0)+"/"+esc(x.unit)+" · 庫存價值 "+money(x.stock*(x.unitCost||0))+
+        (x.supplier?"<br>供應商："+esc(x.supplier):"")+(x.batchNo?" · 批次："+esc(x.batchNo):"")+(x.expiryDate?" · 到期："+esc(x.expiryDate):"")+"</p>"+
         '<div class="btn-row"><button class="btn secondary small-btn" onclick="requestMaterial(\''+x.id+'\')">📥 申請申領</button>'+
-        (isManagerRole()?
+        (isMaterialsAdmin()?
           '<button class="btn secondary small-btn" onclick="openStockAction(\''+x.id+'\',\'in\')">入庫</button>'+
           '<button class="btn secondary small-btn" onclick="openStockAction(\''+x.id+'\',\'out\')">出庫</button>'+
           '<button class="btn secondary small-btn" onclick="openTransfer(\''+x.id+'\')">轉移</button>'+
@@ -3499,7 +3523,7 @@ function viewMonthlyMaterial(){
         '<span class="badge '+(r.status==="approved"?"st-completed":r.status==="rejected"?"pri-urgent":"st-pending_accept")+'">'+(REPAIR_STATUS[r.status]||esc(r.status))+'</span></div>'+
         '<div class="task-title">🗓️ '+esc(r.period||"")+' 物資申請</div>'+lines+
         '<div class="meta"><span>👤 申請人：'+esc(by?by.name:"—")+'</span><span>📅 '+esc(r.requestDate||r.date||"—")+'</span></div>'+
-        (isManagerRole()&&r.status==="pending"?
+        (isMaterialsAdmin()&&r.status==="pending"?
           '<div class="btn-row"><button class="btn small-btn" onclick="decideRequest(\''+r.id+'\',true)">✔️ 批准</button>'+
           '<button class="btn warn small-btn" onclick="decideRequest(\''+r.id+'\',false)">✕ 駁回</button></div>':"")+
         '</article>';
@@ -3507,7 +3531,7 @@ function viewMonthlyMaterial(){
 }
 function openMonthlyMaterial(){
   const now=new Date();
-  const company=isCompanyRole();
+  const company=isCompanyRole()||isStorekeeper();
   matDraft={period:now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0"),
     siteId: company ? ((state.sites.find(s=>!s.isWarehouse)||state.sites[0]||{}).id||"") : (me().siteId||""),
     others:[{name:"",custom:"",qty:0,unit:"件"},{name:"",custom:"",qty:0,unit:"件"},{name:"",custom:"",qty:0,unit:"件"}]};
@@ -3520,7 +3544,7 @@ function monthlyCatalog(){
 }
 function renderMonthlyForm(){
   const d=matDraft; if(!d) return;
-  const company=isCompanyRole();
+  const company=isCompanyRole()||isStorekeeper();
   const catalog=monthlyCatalog();
   const rows=d.others.map((o,i)=>
     '<tr><td style="text-align:center"><input type="checkbox" id="mmSelO'+i+'" style="width:22px;height:22px"'+(o.checked?" checked":"")+'></td>'+
@@ -3591,7 +3615,7 @@ async function uploadProductImage(id,input){
 async function submitMonthlyMaterial(){
   matSyncOthers();
   const d=matDraft;
-  if(!isCompanyRole()) d.siteId=me().siteId;
+  if(!isCompanyRole()&&!isStorekeeper()) d.siteId=me().siteId;
   const lines=[];
   d.others.forEach((o,i)=>{
     const name=o.name==="__other__"?o.custom:o.name;
@@ -3797,7 +3821,10 @@ function openAddResource(kind){
       ? '<label class="field">初始庫存<input type="number" id="rsStock" value="0" min="0"></label>'+
         '<label class="field">安全庫存<input type="number" id="rsSafety" value="5" min="0"></label>'+
         '<label class="field">單位<input type="text" id="rsUnit" value="件"></label>'+
-        '<label class="field">單位成本 HK$（每單位）<input type="number" id="rsUnitCost" value="0" min="0" step="0.1"></label>'
+        '<label class="field">單位成本 HK$（每單位）<input type="number" id="rsUnitCost" value="0" min="0" step="0.1"></label>'+
+        '<label class="field">供應商<input type="text" id="rsSupplier" placeholder="例：永安清潔用品"></label>'+
+        '<label class="field">批次編號<input type="text" id="rsBatch"></label>'+
+        '<label class="field">到期日<input type="date" id="rsExpiry"></label>'
       : '<label class="field">設備分類<select id="rsCategory">'+EQUIP_CATS.map(c=>'<option>'+c+'</option>').join("")+'</select></label>'+
         '<label class="field">公司編號（自動生成，可改）<input type="text" id="rsCode" value="'+nextEquipCode()+'"></label>'+
         '<label class="field">機種<input type="text" id="rsModel"></label>'+
@@ -3855,7 +3882,7 @@ async function saveResource(kind){
   if(MODE==="cloud"){
     const payload = kind==="material"
       ? {kind,name,site_id:siteId,stock:Number($("rsStock").value||0),
-         safety_stock:Number($("rsSafety").value||0),unit:$("rsUnit").value.trim()||"件",status:"正常",unit_cost:Number($("rsUnitCost").value||0)}
+         safety_stock:Number($("rsSafety").value||0),unit:$("rsUnit").value.trim()||"件",status:"正常",unit_cost:Number($("rsUnitCost").value||0),supplier:($("rsSupplier")?$("rsSupplier").value.trim():""),batch_no:($("rsBatch")?$("rsBatch").value.trim():""),expiry_date:($("rsExpiry")&&$("rsExpiry").value)||null}
       : {kind,name,site_id:siteId,code:$("rsCode").value.trim(),
          next_maint_date:$("rsMaint").value||null,status:"正常",stock:1,safety_stock:1,unit:"部",category:$("rsCategory").value,model:$("rsModel").value.trim(),serial_no:$("rsSerial").value.trim(),purchase_date:$("rsPurchase").value||null,warranty_date:$("rsWarranty").value||null};
     const {data,error} = await sb.from("resources").insert(payload).select("id").single();
@@ -6171,7 +6198,7 @@ async function loadCloudData(){
       outLat:a.clock_out_lat, outLng:a.clock_out_lng,
       outInFence:a.clock_out_in_fence, locationName:a.location_name||""})),
     materials: rows.resources.filter(r=>r.kind==="material").map(r=>({id:r.id, name:r.name,
-      siteId:r.site_id, stock:Number(r.stock||0), safety:Number(r.safety_stock||0), unit:r.unit||"", imagePath:r.image_path||"", unitCost:Number(r.unit_cost||0)})),
+      siteId:r.site_id, stock:Number(r.stock||0), safety:Number(r.safety_stock||0), unit:r.unit||"", imagePath:r.image_path||"", unitCost:Number(r.unit_cost||0),supplier:r.supplier||"",batchNo:r.batch_no||"",expiryDate:r.expiry_date||""})),
     equipment: rows.resources.filter(r=>r.kind==="equipment").map(r=>({id:r.id, name:r.name,
       code:r.code||"", siteId:r.site_id, status:r.status||"正常",
       nextMaint:r.next_maint_date||"", usage:r.note||"—", category:r.category||"", model:r.model||"", serialNo:r.serial_no||"", purchaseDate:r.purchase_date||"", warrantyDate:r.warranty_date||"", photoPath:r.photo_path||""})),
