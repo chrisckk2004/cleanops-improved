@@ -881,6 +881,9 @@ async function openTask(id){
   let actions = "";
   if(t.status==="unassigned" && isManagerRole())
     actions += '<button class="btn" onclick="openAssign(\''+t.id+'\')">👤 分派工單</button>';
+  if(t.status!=="unassigned" && !["completed","cancelled"].includes(t.status) &&
+     ["admin","director","management","supervisor"].includes(state.currentRole))
+    actions += '<button class="btn secondary" onclick="openAssign(\''+t.id+'\')">🔄 更改指定人員</button>';
   if(t.status==="pending_accept" && canAct)
     actions += '<button class="btn" onclick="taskTransition(\''+t.id+'\',\'accepted\')">✅ 接單</button>';
   if(t.status==="accepted" && canAct)
@@ -3633,7 +3636,7 @@ function openAssign(taskId){
       '<div class="btn-row"><button class="btn secondary" onclick="closeModal()">關閉</button></div>');
     return;
   }
-  openModal(modalHead(t ? "分派工單" : "派工")+
+  openModal(modalHead(t ? (t.assigneeId?"更改指定人員":"分派工單") : "派工")+
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">工作名稱 <span class="req">*</span><input type="text" id="asTitle" value="'+(t?esc(t.title):"")+'" placeholder="例如：大堂地面清潔"></label>'+
     '<label class="field">類型<select id="asType">'+TASK_TYPES.map(x=>
@@ -3641,7 +3644,7 @@ function openAssign(taskId){
     '<label class="field">站點<select id="asSite">'+state.sites.map(s=>
       '<option value="'+s.id+'"'+(t&&t.siteId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("")+"</select></label>"+
     '<label class="field">被派人員 <span class="req">*</span><select id="asPerson">'+staff.map(p=>
-      '<option value="'+p.id+'">'+esc(p.name)+"（"+ROLES[p.role].label+" · "+esc(site(p.siteId).name)+"）</option>").join("")+"</select></label>"+
+      '<option value="'+p.id+'"'+(t&&t.assigneeId===p.id?" selected":"")+'>'+esc(p.name)+"（"+ROLES[p.role].label+" · "+esc(site(p.siteId).name)+"）</option>").join("")+"</select></label>"+
     '<label class="field">日期 <span class="req">*</span><input type="date" id="asDate" value="'+(t?t.date:todayStr())+'"></label>'+
     '<label class="field">時間 <span class="req">*</span><input type="time" id="asTime" value="'+(t?t.time:"09:00")+'"></label>'+
     '<label class="field">優先級<select id="asPri">'+Object.keys(PRIORITY).map(k=>
