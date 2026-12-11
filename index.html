@@ -773,7 +773,7 @@ function viewOverview(){
         : a.clockOut ? '<span class="badge st-unassigned">已下班 '+a.clockOut+'</span>'
         : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':"");
       return "<tr><td>"+esc(p.name)+'</td><td>'+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+
-        "</td><td>"+(a?a.clockIn:"—")+"</td><td>"+(a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockOut||"進行中").join("<br>"):"—")+"</td><td>"+(a?gpsCell(a.outLat,a.outLng):"—")+"</td><td>"+st+"</td></tr>";
+        "</td><td>"+(a?a.clockIn:"—")+"</td><td>"+(a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(a&&a.clockOut?a.clockOut:"—")+"</td><td>"+(a?gpsCell(a.outLat,a.outLng):"—")+"</td><td>"+st+"</td></tr>";
     }).join("");
     h += '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>站點</th><th>上班</th><th>上班 GPS</th><th>下班</th><th>下班 GPS</th><th>狀態</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
   }
@@ -1128,7 +1128,7 @@ function viewSiteRoster(){
           : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':'')+' '+fenceBadge(a);
         return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+
           esc((a&&a.locationName)||locationName(p.workLocationId)||"—")+(segsP.length>1?"（"+segsP.length+"段）":"")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockIn).join("<br>"):"—")+"</td><td>"+
-          (a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(a&&a.clockOut?a.clockOut:"—")+"</td><td>"+
+          (a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockOut||"進行中").join("<br>"):"—")+"</td><td>"+
           (a?gpsCell(a.outLat,a.outLng):"—")+"</td><td>"+st+"</td></tr>";
       }).join("")+"</tbody></table></div></div>";
   }
