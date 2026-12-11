@@ -1255,18 +1255,18 @@ function viewAttendance(){
     '<div class="card"><div class="task-head"><strong>'+esc(m.name)+"</strong>"+status+"</div>"+
     '<div class="meta"><span>📍 站點：'+esc(site(m.siteId).name)+'</span>'+
     "<span>🕘 上班："+(open?open.clockIn:"—")+"</span><span>🕘 下班："+(a&&a.clockOut?a.clockOut:"—")+"</span>"+
-    "<span>上班 GPS："+(a?gpsCell(a.inLat,a.inLng):"—")+"</span><span>下班 GPS："+(a?gpsCell(a.outLat,a.outLng):"—")+"</span></div>"+
+    "</div>"+
     (segs.length?'<div class="meta">'+segs.map((x,i)=>'<span>第'+(i+1)+'段 '+esc(site(x.siteId).name)+(x.locationName?"·"+esc(x.locationName):"")+' '+x.clockIn+'–'+(x.clockOut||"進行中")+'</span>').join("")+'</div>':"")+
     (MODE==="cloud"
-      ? '<div class="alert info">📡 不在電子圍欄內都可以打卡，狀態會顯示「⚠️ 不在電子圍欄內」；站點未設定座標時標示「定位未確認」。打卡會記錄時間同 GPS 座標。</div>'
+      ? '<div class="alert info">📡 不在電子圍欄內都可以打卡，狀態會顯示「⚠️ 不在電子圍欄內」；站點未設定座標時標示「定位未確認」。打卡會記錄時間同定位（座標只供管理層查看）。</div>'
       : '<div class="alert info">📡 定位狀態（模擬）：已在電子圍欄範圍內 · 定位準確度約 ±12 米。正式模式打卡會記錄時間同 GPS 地點座標。</div>')+
 '</div>';
   const mine = state.attendance.filter(x=>x.personId===m.id)
     .sort((x,y)=>y.date.localeCompare(x.date)).slice(0,10);
   h += "<h2>我的出勤紀錄</h2>";
-  h += mine.length ? '<div class="table-wrap"><table><thead><tr><th>日期</th><th>站點</th><th>上班</th><th>上班 GPS</th><th>下班</th><th>下班 GPS</th><th>狀態</th></tr></thead><tbody>'+
-    mine.map(x=>"<tr><td>"+x.date+"</td><td>"+esc(site(x.siteId).name)+"</td><td>"+x.clockIn+"</td><td>"+gpsCell(x.inLat,x.inLng)+"</td><td>"+
-      (x.clockOut||"進行中")+"</td><td>"+gpsCell(x.outLat,x.outLng)+"</td><td>"+(x.late?'<span class="badge pri-high">遲到</span> ':'')+
+  h += mine.length ? '<div class="table-wrap"><table><thead><tr><th>日期</th><th>站點</th><th>上班</th><th>下班</th><th>狀態</th></tr></thead><tbody>'+
+    mine.map(x=>"<tr><td>"+x.date+"</td><td>"+esc(site(x.siteId).name)+"</td><td>"+x.clockIn+"</td><td>"+
+      (x.clockOut||"進行中")+"</td><td>"+(x.late?'<span class="badge pri-high">遲到</span> ':'')+
       fenceBadge(x)+
       "</td></tr>").join("")+"</tbody></table></div>"
     : emptyState("🕘","暫時沒有出勤紀錄。打卡後紀錄會顯示在這裡。");
