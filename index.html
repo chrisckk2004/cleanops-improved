@@ -2694,7 +2694,10 @@ function openSafetyEdit(id){
       '<option value="'+k+'"'+(i&&i.overall===k?" selected":"")+">"+label+"</option>").join("")+"</select></label>"+
     '<label class="field">發現問題<textarea id="sfFindings" placeholder="記錄巡查發現嘅安全問題">'+esc(i?i.findings:"")+"</textarea></label>"+
     '<label class="field">改善建議<textarea id="sfSuggestions" placeholder="建議點改善、邊個跟進">'+esc(i?i.suggestions:"")+"</textarea></label>"+
-    '<label class="field">巡查相片（拍攝或上傳，可多張）<input type="file" id="sfPhotos" multiple accept="image/*"></label>'+
+    '<div class="field">巡查相片（可多張）<div class="btn-row">'+
+    '<label class="btn secondary">📷 拍攝相片<input type="file" id="sfPhotosCam" multiple accept="image/*" capture="environment" hidden></label>'+
+    '<label class="btn secondary">🖼️ 選擇檔案<input type="file" id="sfPhotosFile" multiple accept="image/*" hidden></label>'+
+    "</div></div>"+
     '<div class="btn-row"><button class="btn" onclick="saveSafety('+(i?"'"+i.id+"'":"null")+')">儲存巡查</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
@@ -2714,7 +2717,7 @@ async function saveSafety(id){
     if(error){ cloudFail(error); return; }
     inspId = data.id;
   }
-  const files = [...($("sfPhotos").files||[])];
+  const files = [...($("sfPhotosCam").files||[]),...($("sfPhotosFile").files||[])];
   if(files.length){
     try{
       const cur = id ? ((state.safetyInspections||[]).find(x=>x.id===id)||{}).photoPaths||[] : [];
