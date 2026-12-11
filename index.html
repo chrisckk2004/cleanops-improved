@@ -1486,7 +1486,167 @@ function viewHR(){
       "<th>工作地點</th><th>大假剩餘</th><th>例假剩餘</th><th>事假剩餘</th><th></th></tr></thead><tbody>"+rows+"</tbody></table></div>"+
       '<p class="small">撳「管理」可以改員工姓名、編號、手機、階級、站點、入職日期同假期日數，或者停用帳戶。</p>';
   }
+  h += viewHRPayroll();
   return h;
+}
+/* ---------- HR 專區：計糧 / 糧單 / 福利（香港法例） ---------- */
+const HK_MIN_WAGE=42.10; // 2025-05-01 起
+function mpfCalc(gross){
+  const capped=Math.min(Math.max(gross,0),30000);
+  return {employee: gross<7100?0:Math.round(capped*0.05), employer: Math.round(capped*0.05)};
+}
+function annualLeaveByService(hireDate){
+  if(!hireDate) return 7;
+  const years=(Date.now()-new Date(hireDate+"T00:00:00"))/(365.25*86400000);
+  if(years<1) return 0;
+  return Math.min(14, 7+Math.max(0,Math.floor(years)-2));
+}
+function serviceYears(hireDate){
+  if(!hireDate) return "—";
+  const y=(Date.now()-new Date(hireDate+"T00:00:00"))/(365.25*86400000);
+  return y<1?Math.floor(y*12)+" 個月":y.toFixed(1)+" 年";
+}
+function privOf(id){ return (state.employeePrivate||[]).find(x=>x.profileId===id)||{}; }
+function maskBank(a){ if(!a) return "—"; return a.length<=4?a:"****"+a.slice(-4); }
+function money(n){ return "$"+Number(n||0).toLocaleString("zh-HK",{maximumFractionDigits:0}); }
+function payrollFor(period){ return (state.payroll||[]).filter(r=>r.period===period); }
+function viewHRPayroll(){
+  const m=me();
+  const period=ui.payPeriod||todayStr().slice(0,7);
+  let h='<h2>💼 HR 專區 — 計糧、糧單、福利</h2>';
+  // benefits for everyone
+  h+='<div class="card"><h3>🎁 人事福利（香港法例）</h3><div class="small">'+
+    '• 年假：按年資 7–14 日（你入職 '+(m.hireDate||"—")+'，年資 '+serviceYears(m.hireDate)+'，法定建議 '+annualLeaveByService(m.hireDate)+' 日；公司現行大假 '+leaveEntitlement(m,"annual")+' 日）<br>'+
+    '• 例假：每 7 日 1 日（公司 '+leaveEntitlement(m,"rest")+' 日/年）· 事假 '+leaveEntitlement(m,"personal")+' 日<br>'+
+    '• 病假津貼：平均工資五分之四 · 產假 14 星期五分之四 · 侍產假 5 日五分之四<br>'+
+    '• 強積金 MPF：僱員/僱主各 5%，入息下限 $7,100、上限 $30,000（封頂 $1,500）<br>'+
+    '• 最低工資：$'+HK_MIN_WAGE.toFixed(2)+'/小時（2025-05-01 起）· 工資記錄保存 7 年'+
+    '</div></div>';
+  // my payslips
+  const mine=(state.payroll||[]).filter(r=>r.profileId===m.id).sort((a,b)=>b.period.localeCompare(a.period));
+  h+='<h3>🧾 我的糧單</h3>'+(mine.length?'<div class="grid cards">'+mine.map(r=>
+    '<article class="card"><div class="task-head"><strong>'+r.period+'</strong><span class="badge st-completed">'+({draft:"草稿",confirmed:"已確認",paid:"已出糧"}[r.status])+'</span></div>'+
+    '<p class="small">基本 '+money(r.basic)+' · 津貼 '+money(r.allowance)+' · 加班 '+money(r.overtimePay)+'<br>強積金（僱員）-'+money(r.mpfEmployee)+' · 實收 <strong>'+money(r.netPay)+'</strong><br>出糧：'+(r.payMethod==="bank"?"銀行轉帳":"支票")+' '+(r.payDate||"")+'</p>'+
+    '<button class="btn secondary small-btn" onclick="printPayslip(\''+r.id+'\')">🖨️ 列印糧單 PDF</button></article>').join("")+'</div>'
+    :emptyState("🧾","暫時未有糧單。"));
+  if(!isCompanyRole()) return h;
+  // company HR: overview + payroll table
+  const staff=state.people.filter(p=>p.role!=="client"&&p.isActive!==false);
+  const recs=payrollFor(period);
+  const totalNet=recs.reduce((a,r)=>a+r.netPay,0), totalEr=recs.reduce((a,r)=>a+r.mpfEmployer,0);
+  h+='<div class="card"><h3>👥 員工總覽（HR 董事級權限）</h3><p class="small">員工 '+staff.length+' 人 · '+
+    Object.keys(ROLES).filter(r=>r!=="client").map(r=>ROLES[r].label+" "+staff.filter(p=>p.role===r).length).join(" · ")+'</p>'+
+    '<div class="toolbar"><label>糧期 <input type="month" value="'+period+'" onchange="ui.payPeriod=this.value;render()"></label>'+
+    '<button class="btn secondary small-btn" onclick="generatePayroll()">⚙️ 生成本月計糧</button>'+
+    '<button class="btn secondary small-btn" onclick="exportPayroll(\'excel\')">📊 薪酬報表 Excel</button>'+
+    '<button class="btn secondary small-btn" onclick="exportPayroll(\'pdf\')">📄 薪酬報表 PDF</button>'+
+    '<button class="btn secondary small-btn" onclick="printAllPayslips()">🖨️ 全體糧單</button></div>'+
+    '<p class="small">'+period+' 已有 '+recs.length+' 份糧單 · 實收總額 '+money(totalNet)+' · 僱主強積金 '+money(totalEr)+' · 公司總成本 '+money(totalNet+recs.reduce((a,r)=>a+r.mpfEmployee,0)+totalEr)+'</p></div>';
+  h+='<div class="table-wrap"><table><thead><tr><th>員工</th><th>地盤/年資</th><th>本月上班</th><th>基本</th><th>津貼</th><th>加班</th><th>扣減</th><th>MPF僱員</th><th>實收</th><th>狀態</th><th></th></tr></thead><tbody>'+
+    staff.map(p=>{
+      const r=recs.find(x=>x.profileId===p.id);
+      const attDays=new Set(state.attendance.filter(a=>a.personId===p.id&&a.date.startsWith(period)).map(a=>a.date)).size;
+      const hourly=r&&r.basic?r.basic/26/8:0;
+      const warn=hourly&&hourly<HK_MIN_WAGE?' <span class="badge pri-urgent">低過最低工資</span>':"";
+      return '<tr><td>'+esc(p.name)+'<br><span class="small">'+esc(p.code||"")+' '+ROLES[p.role].label+warn+'</span></td>'+
+      '<td>'+esc(site(p.siteId).name)+'<br><span class="small">'+serviceYears(p.hireDate)+'</span></td><td>'+attDays+' 日</td>'+
+      (r?'<td>'+money(r.basic)+'</td><td>'+money(r.allowance)+'</td><td>'+r.overtimeHours+'h '+money(r.overtimePay)+'</td><td>'+money(r.leaveDeduction+r.otherDeduction)+'</td><td>'+money(r.mpfEmployee)+'</td><td><strong>'+money(r.netPay)+'</strong></td><td>'+({draft:"草稿",confirmed:"已確認",paid:"已出糧"}[r.status])+'</td>'+
+        '<td><button class="btn secondary small-btn" onclick="openPayrollEdit(\''+r.id+'\')">計糧</button> <button class="btn secondary small-btn" onclick="printPayslip(\''+r.id+'\')">糧單</button></td>'
+        :'<td colspan="8" class="small">未生成（基本人工 '+(privOf(p.id).salary?money(privOf(p.id).salary):"未設定")+'）</td>')+'</tr>';
+    }).join("")+'</tbody></table></div>';
+  return h;
+}
+async function generatePayroll(){
+  const period=ui.payPeriod||todayStr().slice(0,7);
+  if(MODE!=="cloud"){toast("計糧請用正式模式。","error");return;}
+  const staff=state.people.filter(p=>p.role!=="client"&&p.isActive!==false);
+  let made=0;
+  for(const p of staff){
+    if((state.payroll||[]).some(r=>r.profileId===p.id&&r.period===period)) continue;
+    const basic=privOf(p.id).salary||0, gross=basic;
+    const mpf=mpfCalc(gross);
+    const {error}=await sb.from("payroll_records").insert({profile_id:p.id,period,basic,
+      allowance:0,overtime_hours:0,overtime_pay:0,leave_deduction:0,
+      mpf_employee:mpf.employee,mpf_employer:mpf.employer,other_deduction:0,
+      net_pay:gross-mpf.employee,pay_method:privOf(p.id).payMethod||"bank",status:"draft",created_by:me().id});
+    if(error){cloudFail(error);return;}
+    made++;
+  }
+  await refreshCloud(); toast(made?"已生成 "+made+" 份計糧草稿，請逐人核對。":"本月計糧已齊全。");
+}
+function openPayrollEdit(id){
+  const r=(state.payroll||[]).find(x=>x.id===id); if(!r)return;
+  const p=person(r.profileId);
+  openModal(modalHead("計糧 — "+esc(p?p.name:"")+" "+r.period)+
+    '<p class="small">出糧方式 '+(r.payMethod==="bank"?"銀行 "+esc(privOf(r.profileId).bankName||"")+" "+maskBank(privOf(r.profileId).bankAccount):"支票")+' · MPF 自動計算（5%，下限 $7,100 上限 $30,000）</p>'+
+    '<label class="field">基本薪金<input type="number" id="prBasic" value="'+r.basic+'"></label>'+
+    '<label class="field">津貼<input type="number" id="prAllow" value="'+r.allowance+'"></label>'+
+    '<label class="field">加班時數<input type="number" id="prOtH" step="0.5" value="'+r.overtimeHours+'"></label>'+
+    '<label class="field">加班倍率（時薪=基本/26/8）<input type="number" id="prOtRate" step="0.1" value="1.5"></label>'+
+    '<label class="field">無薪假/病假扣減<input type="number" id="prLeave" value="'+r.leaveDeduction+'"></label>'+
+    '<label class="field">其他扣款<input type="number" id="prOther" value="'+r.otherDeduction+'"></label>'+
+    '<label class="field">出糧方式<select id="prMethod"><option value="bank"'+(r.payMethod==="bank"?" selected":"")+'>銀行轉帳</option><option value="cheque"'+(r.payMethod==="cheque"?" selected":"")+'>支票</option></select></label>'+
+    '<label class="field">出糧日期<input type="date" id="prDate" value="'+(r.payDate||"")+'"></label>'+
+    '<label class="field">狀態<select id="prStatus">'+["draft|草稿","confirmed|已確認（員工可睇）","paid|已出糧"].map(o=>{const[v,l]=o.split("|");return '<option value="'+v+'"'+(r.status===v?" selected":"")+'>'+l+'</option>';}).join("")+'</select></label>'+
+    '<label class="field">備註<input type="text" id="prNote" value="'+esc(r.note)+'"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="savePayroll(\''+id+'\')">儲存計糧</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function savePayroll(id){
+  const basic=Number($("prBasic").value||0), allow=Number($("prAllow").value||0);
+  const otH=Number($("prOtH").value||0), otRate=Number($("prOtRate").value||1.5);
+  const otPay=Math.round(basic/26/8*otRate*otH);
+  const leave=Number($("prLeave").value||0), other=Number($("prOther").value||0);
+  const gross=basic+allow+otPay-leave-other;
+  const mpf=mpfCalc(gross);
+  const payload={basic,allowance:allow,overtime_hours:otH,overtime_pay:otPay,leave_deduction:leave,
+    other_deduction:other,mpf_employee:mpf.employee,mpf_employer:mpf.employer,
+    net_pay:gross-mpf.employee,pay_method:$("prMethod").value,pay_date:$("prDate").value||null,
+    status:$("prStatus").value,note:$("prNote").value.trim(),updated_at:new Date().toISOString()};
+  if(basic/26/8<HK_MIN_WAGE) toast("⚠️ 時薪低過最低工資 $"+HK_MIN_WAGE+"，請核對。","error");
+  const {error}=await sb.from("payroll_records").update(payload).eq("id",id);
+  if(error){cloudFail(error);return;}
+  closeModal();await refreshCloud();toast("計糧已儲存，實收 "+money(payload.net_pay)+"。");
+}
+function payslipHtml(r){
+  const p=person(r.profileId)||{name:"",code:"",role:"cleaner",siteId:null};
+  const row=(a,b)=>'<tr><td>'+a+'</td><td style="text-align:right">'+b+'</td></tr>';
+  return '<div style="page-break-after:always;border:1px solid #999;padding:18px;margin-bottom:18px">'+
+    '<h2>新發清潔 — 糧單 Payslip</h2><p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+' · 地盤 '+esc(site(p.siteId).name)+'<br>糧期：'+r.period+' · 出糧日期：'+(r.payDate||"—")+' · 出糧方式：'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(r.profileId).bankAccount):"支票")+'</p>'+
+    '<table style="width:100%;border-collapse:collapse">'+
+    row("基本薪金",money(r.basic))+row("津貼",money(r.allowance))+
+    row("加班（"+r.overtimeHours+" 小時）",money(r.overtimePay))+
+    row("假期/病假扣減","-"+money(r.leaveDeduction))+
+    row("強積金供款（僱員 5%）","-"+money(r.mpfEmployee))+
+    row("其他扣款","-"+money(r.otherDeduction))+
+    '<tr style="font-weight:700;border-top:2px solid #333"><td>實收金額</td><td style="text-align:right">'+money(r.netPay)+'</td></tr></table>'+
+    '<p class="small">僱主強積金供款（公司承擔）：'+money(r.mpfEmployer)+'。工資記錄保存 7 年。'+esc(r.note)+'</p></div>';
+}
+function printPayslip(id){
+  const r=(state.payroll||[]).find(x=>x.id===id); if(!r)return;
+  const w=window.open("","_blank"); if(!w){toast("瀏覽器封鎖彈出視窗，請允許後再試。","error");return;}
+  w.document.write("<html><head><meta charset='utf-8'><title>糧單</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+payslipHtml(r)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close();
+}
+function printAllPayslips(){
+  const period=ui.payPeriod||todayStr().slice(0,7);
+  const recs=payrollFor(period); if(!recs.length){toast("本月未有糧單。");return;}
+  const w=window.open("","_blank"); if(!w){toast("瀏覽器封鎖彈出視窗。","error");return;}
+  w.document.write("<html><head><meta charset='utf-8'><title>糧單 "+period+"</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+recs.map(payslipHtml).join("")+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close();
+}
+function exportPayroll(fmt){
+  const period=ui.payPeriod||todayStr().slice(0,7);
+  const recs=payrollFor(period); if(!recs.length){toast("本月未有計糧記錄。");return;}
+  const head=["糧期","員工","編號","角色","地盤","基本","津貼","加班時數","加班費","扣減","MPF僱員","MPF僱主","實收","公司總成本","出糧方式","出糧日期","狀態"];
+  const rows=recs.map(r=>{const p=person(r.profileId)||{};return [r.period,p.name||"",p.code||"",ROLES[p.role]?ROLES[p.role].label:"",site(p.siteId).name,r.basic,r.allowance,r.overtimeHours,r.overtimePay,r.leaveDeduction+r.otherDeduction,r.mpfEmployee,r.mpfEmployer,r.netPay,r.netPay+r.mpfEmployee+r.mpfEmployer,r.payMethod==="bank"?"銀行":"支票",r.payDate||"",r.status];});
+  if(fmt==="excel"){
+    const csv=[head,...rows].map(x=>x.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    downloadBlob(csv,"text/csv;charset=utf-8","薪酬報表-"+period+".csv"); toast("已輸出薪酬報表。"); return;
+  }
+  const w=window.open("","_blank"); if(!w){toast("瀏覽器封鎖彈出視窗。","error");return;}
+  w.document.write("<html><head><meta charset='utf-8'><title>薪酬報表</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;font-size:11px}th,td{border:1px solid #999;padding:4px}th{background:#0f3b4c;color:#fff}</style></head><body><h2>新發清潔 — 薪酬報表 "+period+"</h2><table><thead><tr>"+head.map(x=>"<th>"+x+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(String(c))+"</td>").join("")+"</tr>").join("")+"</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close();
 }
 function hrCalendar(m){
   const base = ui.calMonth || todayStr().slice(0,7);
@@ -3704,7 +3864,7 @@ function exportSafetyReport(){
 const BACKUP_TABLES = ["profiles","clients","sites","locations","work_orders","order_events","attendance",
   "schedules","queue_items","resources","inventory_movements","kb_articles","kb_reads","documents",
   "notifications","permissions","leave_requests","work_records","company_posts","tenders",
-  "safety_inspections","safety_actions","employee_private"];
+  "safety_inspections","safety_actions","employee_private","payroll_records"];
 function viewSysAdmin(){
   if(!isCompanyRole()) return emptyState("🔒","系統管理只限系統管理員、董事及管理層。");
   const counts = [["員工",state.people.length],["地盤",state.sites.length],
@@ -4919,7 +5079,9 @@ async function loadCloudData(){
     companyPosts: sb.from("company_posts").select("*").order("created_at",{ascending:false}).limit(200),
     leaveRequests: sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(200),
     clients: sb.from("clients").select("*").order("name"),
-    workRecords: sb.from("work_records").select("*").order("work_date",{ascending:false}).limit(500)
+    workRecords: sb.from("work_records").select("*").order("work_date",{ascending:false}).limit(500),
+    payroll: sb.from("payroll_records").select("*").order("period",{ascending:false}).limit(500),
+    employeePrivate: sb.from("employee_private").select("profile_id,salary,payment_method,bank_name,bank_account")
   };
   const keys = Object.keys(queries);
   const results = await Promise.all(keys.map(k=>queries[k]));
@@ -4991,6 +5153,8 @@ async function loadCloudData(){
     leaveRequests: rows.leaveRequests.map(r=>({id:r.id, personId:r.profile_id, type:r.leave_type,
       startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
       status:r.status, decisionNote:r.decision_note||""})),
+    payroll: (rows.payroll||[]).map(r=>({id:r.id,profileId:r.profile_id,period:r.period,basic:Number(r.basic),allowance:Number(r.allowance),overtimeHours:Number(r.overtime_hours),overtimePay:Number(r.overtime_pay),leaveDeduction:Number(r.leave_deduction),mpfEmployee:Number(r.mpf_employee),mpfEmployer:Number(r.mpf_employer),otherDeduction:Number(r.other_deduction),netPay:Number(r.net_pay),payMethod:r.pay_method,payDate:r.pay_date||"",status:r.status,note:r.note||""})),
+    employeePrivate: (rows.employeePrivate||[]).map(r=>({profileId:r.profile_id,salary:r.salary!=null?Number(r.salary):null,payMethod:r.payment_method||"bank",bankName:r.bank_name||"",bankAccount:r.bank_account||""})),
     safetyInspections: rows.safetyInspections.map(i=>({id:i.id,siteId:i.site_id,location:i.location||"",
       date:i.inspection_date,inspectorId:i.inspector_id,overall:i.overall,checklist:i.checklist||[],
       findings:i.findings||"",suggestions:i.suggestions||"",photoPaths:i.photo_paths||[],status:i.status})),
