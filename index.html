@@ -930,9 +930,15 @@ async function openReport(id){
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">完成描述 <span class="req">*</span>'+
     '<textarea id="rDesc" placeholder="例如：已完成大堂地面濕拖及消毒，門把已抹淨。">'+esc(t.reportDesc)+"</textarea></label>"+
-    '<label class="field">施工前相片<input type="file" accept="image/*" capture="environment" onchange="pickPhoto(this,\'before\')"></label>'+
+    '<div class="field">施工前相片<div class="btn-row">'+
+    '<label class="btn secondary small-btn" style="cursor:pointer">📷 拍攝相片<input type="file" accept="image/*" capture="environment" style="display:none" onchange="pickPhoto(this,\'before\')"></label>'+
+    '<label class="btn secondary small-btn" style="cursor:pointer">🖼️ 選擇檔案<input type="file" accept="image/*" style="display:none" onchange="pickPhoto(this,\'before\')"></label>'+
+    '</div></div>'+
     '<div class="photo-preview" id="prevBefore">'+(reportPhotos.before?'<figure><img src="'+reportPhotos.before+'" alt="施工前預覽"><figcaption>施工前</figcaption></figure>':"")+"</div>"+
-    '<label class="field">施工後相片<input type="file" accept="image/*" capture="environment" onchange="pickPhoto(this,\'after\')"></label>'+
+    '<div class="field">施工後相片<div class="btn-row">'+
+    '<label class="btn secondary small-btn" style="cursor:pointer">📷 拍攝相片<input type="file" accept="image/*" capture="environment" style="display:none" onchange="pickPhoto(this,\'after\')"></label>'+
+    '<label class="btn secondary small-btn" style="cursor:pointer">🖼️ 選擇檔案<input type="file" accept="image/*" style="display:none" onchange="pickPhoto(this,\'after\')"></label>'+
+    '</div></div>'+
     '<div class="photo-preview" id="prevAfter">'+(reportPhotos.after?'<figure><img src="'+reportPhotos.after+'" alt="施工後預覽"><figcaption>施工後</figcaption></figure>':"")+"</div>"+
     '<label class="field">異常事項（選填）<textarea id="rAbnormal" placeholder="如有損壞、漏水等情況請在此說明">'+esc(t.abnormalNote)+"</textarea></label>"+
     '<div class="btn-row"><button class="btn" onclick="submitReport(\''+t.id+'\')">📤 提交，待主管審核</button>'+
