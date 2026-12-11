@@ -788,7 +788,7 @@ function viewOverview(){
   const scopeLabel = scope==="company" ? "全公司" : scope==="site" ? esc(site(m.siteId).name)+"團隊" : "我今日";
   let h = (MODE==="cloud" && !m.siteId && scope!=="company"
       ? '<div class="alert warn">⚠️ 你帳戶待管理層啟用：未指派站點。請通知管理層喺後台指派你嘅角色同站點，之後重新整理就可以睇到站點工單同打卡。</div>' : "")+
-    "<h1>"+esc(m.name)+"，你好 👋</h1>"+
+    "<h1>"+esc(m.name)+"，你好 👋</h1>"+alertsHtml()+
     '<p class="muted">'+scopeLabel+"工作概覽 · "+fmtDate(todayStr())+"</p>"+
     '<div class="grid kpi">'+
     kpiCard(tasks.length, scope==="self"?"我今日工單":"今日工單", "已完成 "+done+" 張")+
@@ -1312,6 +1312,27 @@ function clockPopup(title,sub){
     '<p class="small">'+sub+"</p>"+
     '<div class="btn-row" style="justify-content:center"><button class="btn" onclick="closeModal()">知道</button></div></div>');
 }
+function queueOfflineClock(item){
+  const q=JSON.parse(localStorage.getItem("xinfa-offline-clock")||"[]");
+  q.push(item); localStorage.setItem("xinfa-offline-clock",JSON.stringify(q));
+  toast("📴 冇網絡，打卡已存喺手機，有網絡時自動上傳。");
+}
+async function flushOfflineClock(){
+  if(MODE!=="cloud"||!navigator.onLine)return;
+  const q=JSON.parse(localStorage.getItem("xinfa-offline-clock")||"[]");
+  if(!q.length)return;
+  const rest=[];
+  for(const item of q){
+    if(item.type==="in"){
+      const {error}=await sb.from("attendance").insert({profile_id:me().id,site_id:item.site_id,
+        location_name:item.location_name||"",work_date:item.at.slice(0,10),clock_in_at:item.at,source:"app"});
+      if(error)rest.push(item);
+    }
+  }
+  localStorage.setItem("xinfa-offline-clock",JSON.stringify(rest));
+  if(q.length!==rest.length){toast("📴 離線打卡已上傳。");await refreshCloud();}
+}
+window.addEventListener("online",()=>{flushOfflineClock();});
 async function clockIn(){
   if(!needsClockIn()){ toast("董事及管理層不用打卡","error"); return; }
   if(openSegmentToday()){ toast("你而家在崗，請先打下班卡先可以開新一段。","error"); return; }
@@ -1338,7 +1359,7 @@ async function clockIn(){
       in_fence:inFence, accuracy_m:accuracy, source:"app",
       clock_in_lat:pos?pos.coords.latitude:null,
       clock_in_lng:pos?pos.coords.longitude:null});
-    if(error){ cloudFail(error); return; }
+    if(error){ queueOfflineClock({type:"in",site_id:clockSiteId,location_name:clockLocation,at:now.toISOString()}); return; }
     await refreshCloud();
     clockPopup("🤸 請做體操","上班打卡成功（"+nowTime()+"）"+
       (inFence===true?"，已在電子圍欄範圍內":inFence===false?"，⚠️ 不在電子圍欄內（已記錄）":"，定位未確認"));
@@ -2697,6 +2718,7 @@ function openRecordEdit(id){
         esc(r?r.location:(me().workLocationId?locationName(me().workLocationId):site(me().siteId).name))+'" disabled></label>'
       : '<label class="field">地點<select id="wrLocation">'+locationOptions(r?r.locationId:me().workLocationId)+"</select></label>")+
     '<label class="field">工作內容<textarea id="wrContent" placeholder="做咗啲乜、完成情況、有冇異常">'+esc(r?r.content:"")+"</textarea></label>"+
+    '<div class="btn-row"><button type="button" class="btn secondary small-btn" onclick="voiceInput(\'wrContent\')">🎙️ 語音輸入</button></div>'+
     '<label class="field">日期<input type="date" id="wrDate" value="'+(r?r.date:todayStr())+'"></label>'+
     '<label class="field">時間<input type="time" id="wrTime" value="'+(r?r.time:nowTime())+'"></label>'+
     '<div class="field"><span>相片（可多張）</span><div class="btn-row">'+
@@ -3537,6 +3559,38 @@ function exportReorder(){
   if(!rows.length){toast("暫時冇低庫存，唔使補貨。");return;}
   downloadBlob("\ufeff"+[["物資","地盤","現存","警告線","建議補貨量","單位","單位成本","預計金額","供應商"],...rows].map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv;charset=utf-8","補貨建議_"+todayStr()+".csv");
 }
+function purchaseOrdersHtml(){
+  const list=(state.requests||[]).filter(r=>r.kind==="purchase").sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  if(!list.length)return "";
+  return '<h2>🛒 採購訂單（'+list.length+'）</h2><div class="grid cards">'+list.map(r=>
+    '<article class="card"><div class="task-head"><span class="tag">'+esc(site(r.siteId).name)+'</span>'+
+    '<span class="badge '+(r.status==="approved"?"st-completed":r.status==="rejected"?"pri-urgent":"st-pending_accept")+'">'+(REPAIR_STATUS[r.status]||esc(r.status))+'</span></div>'+
+    '<div class="task-title">'+esc(r.title)+'</div><p class="small">'+esc(r.detail)+'</p>'+
+    (isMaterialsAdmin()&&r.status==="pending"?'<div class="btn-row"><button class="btn small-btn" onclick="decideRequest(\''+r.id+'\',true)">✔️ 批准/收貨</button><button class="btn warn small-btn" onclick="decideRequest(\''+r.id+'\',false)">✕ 駁回</button></div>':"")+
+    '</article>').join("")+'</div>';
+}
+function openPurchaseOrder(){
+  const low=scopedMaterials().filter(x=>x.stock<=x.safety);
+  openModal(modalHead("🛒 採購訂單")+
+    '<label class="field">供應商<input id="poSupplier" placeholder="例：永安清潔用品"></label>'+
+    '<label class="field">地盤<select id="poSite">'+state.sites.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("")+'</select></label>'+
+    '<label class="field">採購內容（每行一項：名稱 數量 單位）<textarea id="poDetail" rows="5">'+
+    low.map(x=>x.name+" "+Math.max(0,x.safety*2-x.stock)+" "+x.unit).join("\n")+'</textarea></label>'+
+    '<p class="small">已自動帶入低庫存補貨建議，可改。</p>'+
+    '<div class="btn-row"><button class="btn" onclick="submitPurchaseOrder()">提交採購</button><button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function submitPurchaseOrder(){
+  const detail=$("poDetail").value.trim(); if(!detail){formError("請填採購內容。");return;}
+  const title="採購訂單 — "+($("poSupplier").value.trim()||"供應商");
+  if(MODE==="cloud"){
+    const {error}=await sb.from("queue_items").insert({kind:"purchase",title,detail,
+      site_id:$("poSite").value,requested_by:me().id,request_date:todayStr()});
+    if(error){cloudFail(error);return;}
+    closeModal();await refreshCloud();toast("採購訂單已提交，批准後收貨入庫。");return;
+  }
+  state.requests.push({id:"PO"+Date.now(),kind:"purchase",title,detail,siteId:$("poSite").value,byId:me().id,status:"pending",date:todayStr()});
+  save();closeModal();render();toast("採購訂單已提交（示範）。");
+}
 function viewMaterials(){
   const tab = ui.matTab || "stock";
   const tabs = '<div class="btn-row" style="margin-bottom:.8rem">'+
@@ -3555,9 +3609,10 @@ function viewMaterials(){
     (expiring.length?'<div class="alert warn">⏰ '+expiring.length+" 項物資 30 日內到期/已到期："+
       expiring.map(x=>esc(x.name)+"（"+esc(x.expiryDate)+"）").join("、")+"</div>":"")+
     '<div class="toolbar"><input placeholder="🔎 搜尋物資/地盤/供應商/批次" value="'+esc(ui.matQ||"")+'" oninput="ui.matQ=this.value;render();this.focus();this.setSelectionRange(this.value.length,this.value.length)">'+
+    '<button class="btn secondary small-btn" onclick="scanBarcode()">📷 掃條碼</button>'+
     '<button class="btn secondary small-btn" onclick="exportMaterialsStock()">📊 輸出庫存 Excel</button>'+
     '<button class="btn secondary small-btn" onclick="exportReorder()">🛒 輸出補貨建議</button></div>'+
-    (isMaterialsAdmin()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資</button></div>':"")+
+    (isMaterialsAdmin()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資</button><button class="btn warn" onclick="openPurchaseOrder()">🛒 採購訂單</button></div>':"")+purchaseOrdersHtml()+
     (list.length?'<div class="grid cards">'+list.map(x=>{
       const isLow = x.stock<=x.safety;
       return '<article class="card"><div class="task-head"><span class="tag">'+esc(site(x.siteId).name)+"</span>"+
@@ -4167,6 +4222,60 @@ function costFilteredSites(d){
     return d.bySite.filter(r=>r.key!=="__none__"&&site(r.key).clientId===ui.costClient);
   return d.bySite;
 }
+function marginHtml(d){
+  const rows=d.bySite.map(r=>{const fee=site(r.key).contractFee||0;
+    return {name:r.name,fee,cost:r.total,profit:fee-r.total,margin:fee?Math.round((fee-r.total)/fee*1000)/10:0};})
+    .sort((a,b)=>a.margin-b.margin);
+  const fee=rows.reduce((a,r)=>a+r.fee,0),profit=fee-d.total;
+  return '<h3>💹 合約收入毛利（每月）</h3><div class="grid cards">'+
+    kpiCard(money(fee),"合約月費總收入",rows.length+" 個地盤")+
+    kpiCard(money(profit),"每月毛利",fee?Math.round(profit/fee*1000)/10+"% 毛利率":"")+
+    kpiCard(rows[0]?esc(rows[0].name):"—","毛利率最低地盤",rows[0]?rows[0].margin+"%":"")+'</div>'+
+    '<div class="table-wrap"><table><thead><tr><th>地盤</th><th>合約月費</th><th>總成本</th><th>毛利</th><th>毛利率</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+money(r.fee)+'</td><td>'+money(r.cost)+'</td><td><strong style="color:'+(r.profit>=0?"green":"red")+'">'+money(r.profit)+'</strong></td><td>'+r.margin+'%</td></tr>').join("")+
+    '</tbody></table></div><p class="small">合約月費喺後台地盤管理可改；紅色毛利地盤要檢討人手/物資/加價。</p>';
+}
+function systemAlerts(){
+  const alerts=[];const today=todayStr();
+  const overdue=state.tasks.filter(t=>isOverdue(t)).length;
+  if(overdue)alerts.push("⏰ "+overdue+" 張工單逾期");
+  const low=scopedMaterials().filter(x=>x.stock<=x.safety).length;
+  if(low)alerts.push("🧴 "+low+" 項物資低庫存");
+  const exp=scopedMaterials().filter(x=>x.expiryDate&&x.expiryDate<=new Date(Date.now()+30*864e5).toISOString().slice(0,10)).length;
+  if(exp)alerts.push("⏳ "+exp+" 項物資 30 日內到期");
+  const maint=state.equipment.filter(x=>x.nextMaint&&x.nextMaint<=new Date(Date.now()+14*864e5).toISOString().slice(0,10)).length;
+  if(maint)alerts.push("🔧 "+maint+" 部設備 14 日內要保養/已逾期");
+  const tender=(state.tenders||[]).filter(t=>t.deadline&&t.deadline>=today&&t.deadline<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)).length;
+  if(tender)alerts.push("📑 "+tender+" 個投標 7 日內截止");
+  const safety=(state.safetyActions||[]).filter(a=>a.status!=="done"&&a.dueDate&&a.dueDate<today).length;
+  if(safety)alerts.push("🦺 "+safety+" 項安全跟進逾期");
+  return alerts;
+}
+function alertsHtml(){
+  const a=systemAlerts(); if(!a.length)return "";
+  return '<div class="alert warn"><strong>🔔 自動提醒</strong><br>'+a.join("<br>")+'</div>';
+}
+function voiceInput(targetId){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast("呢部手機瀏覽器唔支援語音輸入，請用鍵盤麥克風。","error");return;}
+  const rec=new SR(); rec.lang="zh-HK";
+  rec.onresult=e=>{const el=document.getElementById(targetId);
+    if(el)el.value=(el.value?el.value+" ":"")+e.results[0][0].transcript;};
+  rec.onerror=()=>toast("語音輸入失敗，請再試。","error");
+  toast("🎙️ 講啦…"); rec.start();
+}
+async function scanBarcode(){
+  if(!("BarcodeDetector" in window)){toast("呢部手機唔支援條碼掃描，請用搜尋。","error");return;}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    const video=document.createElement("video"); video.srcObject=stream; await video.play();
+    const det=new BarcodeDetector(); toast("📷 對準條碼…");
+    for(let i=0;i<50;i++){const codes=await det.detect(video);
+      if(codes.length){ui.matQ=codes[0].rawValue;break;}
+      await new Promise(r=>setTimeout(r,200));}
+    stream.getTracks().forEach(t=>t.stop()); render();
+  }catch(e){toast("開唔到相機掃描。","error");}
+}
 function viewCostAnalysis(){
   if(!isCompanyRole()) return '<div class="alert warn">💰 成本分析只限董事／管理層／系統管理員。</div>';
   const period=ui.costPeriod||todayStr().slice(0,7);
@@ -4195,7 +4304,7 @@ function viewCostAnalysis(){
     kpiCard(topS?esc(topS.name):"—","最高地盤",topS?money(topS.total)+"（"+pctOf(topS.total,d.total)+"）":"")+
     kpiCard(d.repairCount+" 宗","設備維修申請","暫無金額，未計入總成本")+
     '</div>'+
-    costTable("🏢 每個客戶成本",costFilteredClients(d),d.total,false)+
+    marginHtml(d)+costTable("🏢 每個客戶成本",costFilteredClients(d),d.total,false)+
     barChart("客戶總成本",costFilteredClients(d).map(r=>[r.name,Math.round(r.total)]))+
     costTable("📍 每個地盤成本",costFilteredSites(d),d.total,true)+
     barChart("地盤總成本",costFilteredSites(d).map(r=>[r.name,Math.round(r.total)]))+
@@ -5079,6 +5188,43 @@ async function backupCsvAll(){
 }
 
 /* ---------- 客人專區（只睇指定地盤） ---------- */
+function clientRatingHtml(orders){
+  const done=orders.filter(t=>t.status==="completed").slice(0,10);
+  if(!done.length)return "";
+  const rated=done.filter(t=>t.clientRating);
+  const avg=rated.length?Math.round(rated.reduce((a,t)=>a+t.clientRating,0)/rated.length*10)/10:null;
+  return '<div class="card"><h3>⭐ 服務評分'+(avg?'（平均 '+avg+' / 5）':"")+'</h3>'+
+    done.map(t=>'<div style="border-bottom:1px solid #e5e7eb;padding:.4rem 0"><strong>'+esc(t.title)+'</strong> <span class="small">'+esc(t.date)+'</span><br>'+
+      [1,2,3,4,5].map(n=>'<button class="btn secondary small-btn" onclick="rateOrder(\''+t.id+'\','+n+')">'+(t.clientRating>=n?"★":"☆")+'</button>').join(" ")+
+      (t.clientComment?' <span class="small">'+esc(t.clientComment)+'</span>':"")+'</div>').join("")+'</div>';
+}
+async function rateOrder(id,n){
+  const comment=prompt("評分 "+n+" 星，有咩意見？（可留空）")||"";
+  if(MODE==="cloud"){
+    const {error}=await sb.rpc("rate_order",{p_order:id,p_rating:n,p_comment:comment});
+    if(error){cloudFail(error);return;}
+    await refreshCloud();
+  }else{
+    const t=state.tasks.find(x=>x.id===id); if(t){t.clientRating=n;t.clientComment=comment;} save(); render();
+  }
+  toast("多謝評分 ⭐");
+}
+function exportServiceReport(){
+  const period=todayStr().slice(0,7);
+  const orders=state.tasks.filter(t=>t.date.startsWith(period));
+  const done=orders.filter(t=>t.status==="completed");
+  const rated=done.filter(t=>t.clientRating);
+  const avg=rated.length?Math.round(rated.reduce((a,t)=>a+t.clientRating,0)/rated.length*10)/10:"—";
+  const w=window.open("","_blank");
+  if(!w){toast("瀏覽器封鎖咗彈出視窗。","error");return;}
+  w.document.write("<html><head><meta charset='utf-8'><title>每月服務報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left}</style></head><body>"+
+    "<h2>新發清潔 — 每月服務報告（"+period+"）</h2>"+
+    "<p>工單總數 "+orders.length+" · 已完成 "+done.length+" · 完成率 "+(orders.length?Math.round(done.length/orders.length*100):0)+"% · 客人平均評分 "+avg+" / 5</p>"+
+    "<table><thead><tr><th>日期</th><th>地盤</th><th>工作</th><th>狀態</th><th>評分</th></tr></thead><tbody>"+
+    orders.map(t=>"<tr><td>"+esc(t.date)+"</td><td>"+esc(site(t.siteId).name)+"</td><td>"+esc(t.title)+"</td><td>"+(STATUS[t.status]||t.status)+"</td><td>"+(t.clientRating?"★".repeat(t.clientRating):"—")+"</td></tr>").join("")+
+    "</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close();
+}
 function viewClient(){
   const m = me();
   if(m.role!=="client") return emptyState("🔒","客人專區只限地盤客人。");
@@ -5107,7 +5253,9 @@ function viewClient(){
       orders.filter(t=>t.status==="unassigned").length+'</div><div class="small">等主管分派</div></article></div>'+
     '<div class="btn-row"><button class="btn" onclick="openClientRequest()">📩 向主管發工單要求</button>'+
     '<button class="btn secondary" onclick="exportClientOrders()">📤 輸出工單數據</button>'+
-    '<button class="btn secondary" onclick="go(\'tasks\')">🧹 睇工單進度</button></div>'+
+    '<button class="btn secondary" onclick="go(\'tasks\')">🧹 睇工單進度</button>'+
+    '<button class="btn secondary" onclick="exportServiceReport()">📄 每月服務報告</button></div>'+
+    clientRatingHtml(orders)+
     '<div class="card"><h3>👥 現時人手（'+esc(selSite==="all"?"全部地盤":site(selSite).name)+'）</h3>'+
     (staff.length?'<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>地盤</th><th>工作地點</th><th>狀態</th></tr></thead><tbody>'+
       staff.map(p=>{
@@ -5590,6 +5738,8 @@ function requestRepair(id){
   openModal('<h2>🛠️ 申請維修</h2>'+
     '<p class="muted">設備：<strong>'+esc(x.name)+'</strong>（'+esc(x.code||"—")+'）· '+esc(site(x.siteId).name)+' · 現況：'+esc(x.status)+'</p>'+
     '<label class="field">維修內容（故障情況）<textarea id="rpContent" rows="4" placeholder="例如：吸塵機吸力減弱，摩打有異響"></textarea></label>'+
+    '<label class="field">預計維修成本 HK$<input type="number" id="rpCost" min="0" value="0"></label>'+
+    '<label class="field">需要零件<input id="rpParts" placeholder="例：密封圈、濾網、摩打"></label>'+
     '<label class="field">申請日期<input type="date" id="rpDate" value="'+todayStr()+'"></label>'+
     '<div class="field"><span>故障相片</span><div class="btn-row">'+
     '<label class="btn secondary" style="cursor:pointer">📷 拍攝相片<input type="file" id="rpPhotosCam" accept="image/*" capture="environment" multiple style="display:none"></label>'+
@@ -5608,7 +5758,7 @@ async function submitRepair(id){
   if(MODE==="cloud"){
     const {data, error} = await sb.from("queue_items").insert({
       kind:"repair", title:"報修："+x.name+"（"+x.code+"）", detail:content,
-      site_id:x.siteId, requested_by:me().id, resource_id:x.id, request_date:date})
+      site_id:x.siteId, requested_by:me().id, resource_id:x.id, request_date:date, repair_cost:Number($("rpCost").value||0), parts:$("rpParts").value.trim()})
       .select("id").single();
     if(error){ cloudFail(error); return; }
     if(files.length && data){
@@ -5648,7 +5798,7 @@ function repairRequestList(){
         '<span class="badge '+(r.status==="approved"?"st-completed":r.status==="rejected"?"pri-urgent":"st-pending_accept")+'">'+(REPAIR_STATUS[r.status]||esc(r.status))+'</span></div>'+
         '<div class="task-title">'+esc(r.title)+'</div>'+
         '<p>'+esc(r.detail)+'</p>'+
-        '<div class="meta"><span>📅 申請日期：'+esc(r.requestDate||r.date||"—")+'</span>'+
+        ((r.repairCost||r.parts)?'<p class="small">💲 維修成本 '+money(r.repairCost||0)+(r.parts?' · 零件：'+esc(r.parts):"")+'</p>':"")+'<div class="meta"><span>📅 申請日期：'+esc(r.requestDate||r.date||"—")+'</span>'+
         '<span>👤 申請人：'+esc(by?by.name:"—")+'</span></div>'+
         (photos?'<div>'+photos+'</div>':"")+'</article>';
     }).join("")+'</div>';
@@ -6249,7 +6399,7 @@ async function loadCloudData(){
   state = {
     version:1, currentRole:cloudProfile.role,
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
-      latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null, supervisorId:s.supervisor_id||null})),
+      latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null, supervisorId:s.supervisor_id||null,contractFee:Number(s.contract_monthly_fee||0)})),
     clients: (rows.clients||[]).map(c=>({id:c.id,name:c.name,contactName:c.contact_name||"",contactPhone:c.contact_phone||"",isActive:c.is_active})),
     locations: rows.locations.map(l=>({id:l.id, name:l.name, siteId:l.site_id, isActive:l.is_active})),
     people,
@@ -6257,7 +6407,7 @@ async function loadCloudData(){
       assigneeId:t.assignee_id, date:t.work_date, time:(t.start_time||"").slice(0,5)||"--:--",
       priority:t.priority, status:t.status, desc:t.description||"", special:t.special||"",
       beforePhoto:"", afterPhoto:"", beforePhotoPath:t.before_photo_path||"", afterPhotoPath:t.after_photo_path||"", dispatchPhotoPaths:t.dispatch_photo_paths||[],
-      reportDesc:t.report_desc||"", abnormalNote:t.abnormal_note||"", reviewNote:t.review_note||"",
+      reportDesc:t.report_desc||"",clientRating:t.client_rating||null,clientComment:t.client_comment||"", abnormalNote:t.abnormal_note||"", reviewNote:t.review_note||"",
       timeline: events.filter(e=>e.work_order_id===t.id).map(e=>({
         at:fmtStamp(e.created_at), by:nameOf(e.actor_id),
         text: e.event_type==="created" ? "工單建立，狀態："+(STATUS[e.to_status]||e.to_status)
@@ -6288,7 +6438,7 @@ async function loadCloudData(){
       date:s.work_date, start:(s.start_time||"").slice(0,5), end:(s.end_time||"").slice(0,5), title:s.title||""})),
     requests: rows.requests.map(r=>({id:r.id, kind:r.kind, title:r.title, detail:r.detail||"",
       siteId:r.site_id, byId:r.requested_by, status:r.status, date:(r.created_at||"").slice(0,10),
-      resourceId:r.resource_id, photoPaths:r.photo_paths||[], requestDate:r.request_date||"", lines:r.lines||[], period:r.period||""})),
+      resourceId:r.resource_id, photoPaths:r.photo_paths||[], requestDate:r.request_date||"", lines:r.lines||[], period:r.period||"", repairCost:Number(r.repair_cost||0), parts:r.parts||""})),
     notifications: rows.notifications.map(n=>({id:n.id, toPersonId:n.recipient_id, title:n.title,
       body:n.body||"", page:n.page||"notifications", taskId:n.work_order_id||"",
       read:!!n.is_read, at:fmtStamp(n.created_at)})),
