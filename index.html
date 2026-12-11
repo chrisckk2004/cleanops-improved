@@ -1597,6 +1597,7 @@ function viewHRPayroll(){
       }).join("");
     }).join("")+'</tbody></table></div>';
   h+=viewShiftPayroll(period,staff);
+  h+=viewLabourAnalysis(period);
   return h;
 }
 async function generatePayroll(){
@@ -1909,6 +1910,124 @@ function shiftPayslipAppendix(profileId,period){
     list.map(x=>'<tr><td>'+x.date+'</td><td>'+x.start+'–'+x.end+'（'+x.hours+'h）</td><td>'+esc(x.jobType||"—")+'</td><td>'+shiftRateLabel(x)+' · '+(x.payMethod==="bank"?"銀行":"支票")+'</td><td style="text-align:right">'+money(x.amount)+'</td></tr>').join("")+
     '<tr style="font-weight:700"><td colspan="4">時段小計</td><td style="text-align:right">'+money(list.reduce((a,x)=>a+x.amount,0))+'</td></tr></table>';
 }
+/* ---------- 人工分析報告 + 統計（客戶/地盤/員工/工種） ---------- */
+function labourEntries(period){
+  const out=[];
+  payrollFor(period).forEach(r=>{
+    const p=person(r.profileId)||{};
+    const sid=r.siteId||p.siteId||null;
+    out.push({profileId:r.profileId,siteId:sid,clientId:sid?site(sid).clientId:null,
+      job:r.jobType||"崗位",type:EMP_TYPE[r.employmentType]||"月薪",
+      net:r.netPay||0,mpfEr:r.mpfEmployer||0,cost:(r.netPay||0)+(r.mpfEmployer||0)});
+  });
+  (state.payrollShifts||[]).filter(x=>x.period===period).forEach(x=>{
+    const p=person(x.profileId)||{};
+    const sid=x.siteId||p.siteId||null;
+    out.push({profileId:x.profileId,siteId:sid,clientId:sid?site(sid).clientId:null,
+      job:x.jobType||"時段工作",type:"時段",net:x.amount||0,mpfEr:0,cost:x.amount||0});
+  });
+  return out;
+}
+function labourGroup(entries,keyFn,nameFn){
+  const m={};
+  entries.forEach(e=>{
+    const k=keyFn(e)||"__none__";
+    if(!m[k]) m[k]={key:k,name:nameFn(e),cost:0,net:0,mpfEr:0,people:new Set(),jobs:{}};
+    const g=m[k]; g.cost+=e.cost; g.net+=e.net; g.mpfEr+=e.mpfEr;
+    g.people.add(e.profileId); g.jobs[e.job]=(g.jobs[e.job]||0)+e.cost;
+  });
+  return Object.values(m).map(g=>({key:g.key,name:g.name,cost:g.cost,net:g.net,mpfEr:g.mpfEr,
+    headcount:g.people.size,avg:g.people.size?g.cost/g.people.size:0,
+    jobs:Object.entries(g.jobs).sort((a,b)=>b[1]-a[1])})).sort((a,b)=>b.cost-a.cost);
+}
+function labourData(period){
+  const entries=labourEntries(period);
+  const total=entries.reduce((a,e)=>a+e.cost,0);
+  const byClient=labourGroup(entries,e=>e.clientId,e=>clientName(e.clientId)||"未歸入客戶");
+  const bySite=labourGroup(entries,e=>e.siteId,e=>site(e.siteId).name);
+  const byEmp=labourGroup(entries,e=>e.profileId,e=>{const p=person(e.profileId);return p?p.name:"—";});
+  const byJob=labourGroup(entries,e=>e.job,e=>e.job);
+  const byType=labourGroup(entries,e=>e.type,e=>e.type);
+  const costs=byEmp.map(x=>x.cost).sort((a,b)=>a-b);
+  const median=costs.length?(costs.length%2?costs[(costs.length-1)/2]:(costs[costs.length/2-1]+costs[costs.length/2])/2):0;
+  const periods=[];
+  const base=new Date(period+"-01T00:00:00");
+  for(let i=5;i>=0;i--){
+    const d=new Date(base.getFullYear(),base.getMonth()-i,1);
+    const per=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    periods.push([per,labourEntries(per).reduce((a,e)=>a+e.cost,0)]);
+  }
+  return {entries,total,byClient,bySite,byEmp,byJob,byType,median,
+    avg:byEmp.length?total/byEmp.length:0,periods};
+}
+function pctOf(v,total){ return total?Math.round(v/total*1000)/10+"%":"—"; }
+function labourTable(title,rows,total,extra){
+  return '<h3>'+title+'</h3>'+(rows.length?
+    '<div class="table-wrap"><table><thead><tr><th>名稱</th><th>人工總成本</th><th>佔比</th><th>人數</th><th>平均每人</th>'+(extra?'<th>主要工種</th>':"")+'</tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td><strong>'+money(r.cost)+'</strong></td><td>'+pctOf(r.cost,total)+'</td><td>'+r.headcount+'</td><td>'+money(r.avg)+'</td>'+
+      (extra?'<td class="small">'+r.jobs.slice(0,3).map(j=>esc(j[0])+" "+money(j[1])).join("<br>")+'</td>':"")+'</tr>').join("")+
+    '</tbody></table></div>':'<p class="small">期間內冇數據。</p>');
+}
+function viewLabourAnalysis(period){
+  if(!isHrAdmin()) return "";
+  const d=labourData(period);
+  let h='<div class="card"><h3>📈 人工分析報告（'+period+'）</h3>'+
+    '<p class="small">成本口徑：計糧實收＋僱主強積金＋時段金額；按記錄地盤歸屬客戶，無地盤記錄用員工主要地盤。</p>'+
+    '<div class="toolbar"><label>月份 <input type="month" value="'+period+'" onchange="ui.payPeriod=this.value;render()"></label>'+
+    '<button class="btn secondary small-btn" onclick="exportLabour(\'excel\')">📊 輸出 Excel</button>'+
+    '<button class="btn secondary small-btn" onclick="exportLabour(\'pdf\')">📄 輸出 PDF 報告</button></div>';
+  if(!d.entries.length) return h+emptyState("📈","呢個月未有計糧/時段數據，請先生成計糧或倒入數據。")+'</div>';
+  const topC=d.byClient[0], lowC=d.byClient[d.byClient.length-1];
+  const topS=d.bySite[0], lowS=d.bySite[d.bySite.length-1];
+  h+='<div class="grid cards">'+
+    kpiCard(money(d.total),"人工總成本",period+" · "+d.byEmp.length+" 名員工")+
+    kpiCard(money(d.avg),"平均每人","中位數 "+money(d.median))+
+    kpiCard(topC?esc(topC.name):"—","最高客戶",topC?money(topC.cost)+"（"+pctOf(topC.cost,d.total)+"）":"")+
+    kpiCard(lowC?esc(lowC.name):"—","最低客戶",lowC?money(lowC.cost):"")+
+    kpiCard(topS?esc(topS.name):"—","最高地盤",topS?money(topS.cost)+"（"+pctOf(topS.cost,d.total)+"）":"")+
+    kpiCard(lowS?esc(lowS.name):"—","最低地盤",lowS?money(lowS.cost):"")+
+    '</div>'+
+    labourTable("🏢 每個客戶人工",d.byClient,d.total,true)+
+    barChart("客戶人工成本",d.byClient.map(r=>[r.name,Math.round(r.cost)]))+
+    labourTable("📍 每個地盤人工",d.bySite,d.total,true)+
+    barChart("地盤人工成本",d.bySite.map(r=>[r.name,Math.round(r.cost)]))+
+    labourTable("👤 每個員工人工",d.byEmp,d.total,true)+
+    labourTable("🧹 按工種統計",d.byJob,d.total,false)+
+    labourTable("📋 按僱傭類型統計",d.byType,d.total,false)+
+    barChart("最近 6 個月人工總成本趨勢",d.periods.map(x=>[x[0],Math.round(x[1])]))+
+    '</div>';
+  return h;
+}
+function labourExportRows(period){
+  const d=labourData(period);
+  const head=["糧期","分類","名稱","人工總成本","實收/金額","僱主強積金","佔比","人數","平均每人"];
+  const rows=[];
+  [["客戶",d.byClient],["地盤",d.bySite],["員工",d.byEmp],["工種",d.byJob],["僱傭類型",d.byType]]
+    .forEach(([cat,list])=>list.forEach(r=>rows.push([period,cat,r.name,Math.round(r.cost),Math.round(r.net),Math.round(r.mpfEr),pctOf(r.cost,d.total),r.headcount,Math.round(r.avg)])));
+  rows.push([period,"總計","全月人工總成本",Math.round(d.total),"","","100%",d.byEmp.length,Math.round(d.avg)]);
+  d.periods.forEach(x=>rows.push([x[0],"趨勢","月度總成本",Math.round(x[1]),"","","","",""]));
+  return [head,rows];
+}
+function exportLabour(fmt){
+  if(!isHrAdmin()){toast("只限董事/管理層/人力資源。","error");return;}
+  const period=ui.payPeriod||todayStr().slice(0,7);
+  const [head,rows]=labourExportRows(period);
+  if(fmt==="excel"){ hrCsvDownload(head,rows,"人工分析報告-"+period); toast("已輸出人工分析 Excel。"); return; }
+  const d=labourData(period);
+  const tbl=(title,list)=>"<h3>"+title+"</h3><table><thead><tr><th>名稱</th><th>人工總成本</th><th>佔比</th><th>人數</th><th>平均每人</th></tr></thead><tbody>"+
+    list.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.cost)+"</td><td>"+pctOf(r.cost,d.total)+"</td><td>"+r.headcount+"</td><td>"+money(r.avg)+"</td></tr>").join("")+"</tbody></table>";
+  const w=window.open("","_blank");
+  if(!w){toast("瀏覽器封鎖咗彈出視窗，請允許後再試。");return;}
+  w.document.write("<html><head><meta charset='utf-8'><title>人工分析報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#0f3b4c;color:#fff}</style></head><body>"+
+    "<h2>新發清潔 — 人工分析報告（"+period+"）</h2>"+
+    "<p>人工總成本 <strong>"+money(d.total)+"</strong> · 員工 "+d.byEmp.length+" 人 · 平均每人 "+money(d.avg)+" · 中位數 "+money(d.median)+"</p>"+
+    "<p class='small'>成本口徑：計糧實收＋僱主強積金＋時段金額。</p>"+
+    tbl("每個客戶人工",d.byClient)+tbl("每個地盤人工",d.bySite)+tbl("每個員工人工",d.byEmp)+
+    tbl("按工種統計",d.byJob)+tbl("按僱傭類型統計",d.byType)+
+    "<h3>最近 6 個月趨勢</h3><table><tbody>"+d.periods.map(x=>"<tr><td>"+x[0]+"</td><td>"+money(x[1])+"</td></tr>").join("")+"</tbody></table>"+
+    "<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close();
+}
 /* ---------- HR Excel 輸出選單 + Excel 倒入 ---------- */
 function hrCsvDownload(head,rows,name){
   const csv=[head,...rows].map(x=>x.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
@@ -1953,6 +2072,7 @@ function hrExportSets(period){
               er=rs.reduce((a,r)=>a+r.mpfEmployer,0), sh=ss.reduce((a,x)=>a+x.amount,0);
         return [period,pcode(pid),pname(pid),net,ee,er,sh,net+ee+er+sh];})
         .concat([[period,"","全月總計",recs.reduce((a,r)=>a+r.netPay,0),recs.reduce((a,r)=>a+r.mpfEmployee,0),recs.reduce((a,r)=>a+r.mpfEmployer,0),shifts.reduce((a,x)=>a+x.amount,0),recs.reduce((a,r)=>a+r.netPay+r.mpfEmployee+r.mpfEmployer,0)+shifts.reduce((a,x)=>a+x.amount,0)]])]},
+    labour:{label:"人工分析報告（"+period+"）",build:()=>labourExportRows(period)},
     attendance:{label:"打卡記錄（"+period+"）",build:()=>[
       ["日期","員工編號","姓名","地盤","工作地點","上班","下班","遲到","電子圍欄"],
       state.attendance.filter(a=>a.date.startsWith(period)).map(a=>[a.date,pcode(a.personId),pname(a.personId),site(a.siteId).name,a.locationName||"",a.clockIn||"",a.clockOut||"",a.late?"遲到":"",a.inFence==null?"定位未確認":a.inFence?"圍欄內":"不在圍欄內"])]},
@@ -3066,6 +3186,7 @@ function viewAnalytics(){
     '<div class="card">'+barChart("員工工作記錄排行",countBy(records,r=>{const p=person(r.personId);return p?p.name:"—";}))+"</div>"+
     '<div class="card">'+barChart("假期類型分佈",countBy(leaves,r=>({annual:"大假",rest:"例假",personal:"事假",sick:"病假",other:"其他"}[r.type]||r.type)))+"</div>"+
     '<div class="card">'+barChart("申請類型分佈",countBy(reqs,r=>({material:"物資",repair:"維修",makeup:"補打卡",other:"其他"}[r.kind]||r.kind)))+"</div>"+
+    (isCompanyRole()?viewLabourAnalysis(ui.payPeriod||todayStr().slice(0,7)):"")+
     viewExportCenter();
 }
 const EXPORT_SETS = {
