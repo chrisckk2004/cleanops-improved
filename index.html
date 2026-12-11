@@ -3494,7 +3494,7 @@ function viewMonthlyMaterial(){
       const by=person(r.byId);
       const lines=(r.lines||[]).map(l=>'<div style="display:flex;gap:.6rem;align-items:center;margin:.3rem 0">'+
         (l.photo?'<img data-material-photo="'+esc(l.photo)+'" alt="產品圖片" style="width:56px;height:56px;object-fit:cover;border-radius:8px">':'<span style="width:56px;text-align:center">🧴</span>')+
-        '<span><strong>'+esc(l.name)+'</strong> × '+esc(String(l.qty))+' '+esc(l.unit||"")+'</span></div>').join("");
+        '<span><strong>'+esc(l.name)+'</strong> × '+esc(String(l.qty))+' '+esc(l.unit||"")+(l.unitCost?'（$'+l.unitCost+'/'+esc(l.unit||"")+'）小計 <strong>$'+((l.total||l.qty*l.unitCost)||0).toLocaleString()+'</strong>':'')+'</span></div>').join("");
       return '<article class="card"><div class="task-head"><span class="tag">'+esc(site(r.siteId).name)+'</span>'+
         '<span class="badge '+(r.status==="approved"?"st-completed":r.status==="rejected"?"pri-urgent":"st-pending_accept")+'">'+(REPAIR_STATUS[r.status]||esc(r.status))+'</span></div>'+
         '<div class="task-title">🗓️ '+esc(r.period||"")+' 物資申請</div>'+lines+
@@ -3526,11 +3526,13 @@ function renderMonthlyForm(){
     '<tr><td style="text-align:center"><input type="checkbox" id="mmSelO'+i+'" style="width:22px;height:22px"'+(o.checked?" checked":"")+'></td>'+
     '<td><select id="mmOtherName'+i+'" style="width:150px" onchange="matNameChanged('+i+')">'+
       '<option value="">— 從列表選擇產品 —</option>'+
-      catalog.map(x=>'<option value="'+esc(x.name)+'" data-unit="'+esc(x.unit)+'"'+(o.name===x.name?" selected":"")+'>'+esc(x.name)+'</option>').join("")+
+      catalog.map(x=>'<option value="'+esc(x.name)+'" data-unit="'+esc(x.unit)+'" data-cost="'+(x.unitCost||0)+'"'+(o.name===x.name?" selected":"")+'>'+esc(x.name)+'（$'+(x.unitCost||0)+'/'+esc(x.unit)+'）</option>').join("")+
       '<option value="__other__"'+(o.name==="__other__"?" selected":"")+'>其他（自填）</option></select>'+
       '<input id="mmOtherCustom'+i+'" value="'+esc(o.custom||"")+'" placeholder="其他產品名" style="width:150px;margin-top:4px;'+(o.name==="__other__"?"":"display:none")+'"></td>'+
-    '<td><input type="number" id="mmOtherQty'+i+'" min="0" value="'+o.qty+'" style="width:72px" oninput="document.getElementById(\'mmSelO'+i+'\').checked=Number(this.value)>0"></td>'+
-    '<td><input id="mmOtherUnit'+i+'" value="'+esc(o.unit)+'" style="width:56px"></td></tr>').join("");
+    '<td><input type="number" id="mmOtherQty'+i+'" min="0" value="'+o.qty+'" style="width:72px" oninput="document.getElementById(\'mmSelO'+i+'\').checked=Number(this.value)>0;matCalcTotals()"></td>'+
+    '<td><input id="mmOtherUnit'+i+'" value="'+esc(o.unit)+'" style="width:56px"></td>'+
+    '<td><input type="number" id="mmOtherCost'+i+'" min="0" step="0.1" value="'+(o.unitCost||0)+'" style="width:72px" oninput="matCalcTotals()"></td>'+
+    '<td id="mmLineTotal'+i+'" style="white-space:nowrap"><strong>$'+((o.qty||0)*(o.unitCost||0)).toLocaleString()+'</strong></td></tr>').join("");
   openModal('<h2>🗓️ 每月向公司申請物資（表格）</h2>'+
     '<label class="field">申請月份<input type="month" id="mmPeriod" value="'+esc(d.period)+'"></label>'+
     (company
@@ -3539,8 +3541,9 @@ function renderMonthlyForm(){
       : '<p class="muted">地盤：<strong>'+esc(site(d.siteId).name)+'</strong>（只可為自己地盤下單）</p>')+
     '<p class="muted">產品名稱從列表選擇，一次過揀多個，填申請數量。</p>'+
     '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+
-    '<thead><tr><th>選擇</th><th style="text-align:left">產品名稱</th><th>申請數量</th><th>單位</th></tr></thead>'+
+    '<thead><tr><th>選擇</th><th style="text-align:left">產品名稱（成本）</th><th>申請數量</th><th>單位</th><th>單位成本 $</th><th>小計</th></tr></thead>'+
     '<tbody>'+rows+'</tbody></table></div>'+
+    '<p style="text-align:right"><strong>申請總成本：<span id="mmGrandTotal">$0</span></strong></p>'+
     '<div class="btn-row" style="margin-top:.6rem"><button class="btn secondary" onclick="matAddOther()">➕ 加其他種類</button></div>'+
     '<div class="btn-row" style="margin-top:.8rem"><button class="btn" onclick="submitMonthlyMaterial()">提交申請</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
@@ -3548,8 +3551,21 @@ function renderMonthlyForm(){
 function matNameChanged(i){
   const sel=$("mmOtherName"+i), custom=$("mmOtherCustom"+i);
   custom.style.display = sel.value==="__other__" ? "" : "none";
-  const unit=sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].dataset.unit;
-  if(unit) $("mmOtherUnit"+i).value=unit;
+  const opt=sel.options[sel.selectedIndex];
+  if(opt&&opt.dataset.unit) $("mmOtherUnit"+i).value=opt.dataset.unit;
+  if(opt&&opt.dataset.cost!==undefined) $("mmOtherCost"+i).value=opt.dataset.cost;
+  matCalcTotals();
+}
+function matCalcTotals(){
+  if(!matDraft)return; let grand=0;
+  matDraft.others.forEach((o,i)=>{
+    const q=Number(($("mmOtherQty"+i)||{}).value)||0;
+    const c=Number(($("mmOtherCost"+i)||{}).value)||0;
+    const sel=$("mmSelO"+i);
+    if($("mmLineTotal"+i))$("mmLineTotal"+i).innerHTML="<strong>$"+(q*c).toLocaleString()+"</strong>";
+    if(sel&&sel.checked)grand+=q*c;
+  });
+  if($("mmGrandTotal"))$("mmGrandTotal").textContent="$"+grand.toLocaleString();
 }
 function matSyncOthers(){
   const d=matDraft; if(!d) return;
@@ -3557,7 +3573,7 @@ function matSyncOthers(){
   if($("mmSite")) d.siteId=$("mmSite").value;
   d.others=d.others.map((o,i)=>({checked:$("mmSelO"+i).checked,name:$("mmOtherName"+i).value,
     custom:$("mmOtherCustom"+i).value.trim(),
-    qty:Number($("mmOtherQty"+i).value)||0, unit:$("mmOtherUnit"+i).value.trim()||"件"}));
+    qty:Number($("mmOtherQty"+i).value)||0, unit:$("mmOtherUnit"+i).value.trim()||"件", unitCost:Number($("mmOtherCost"+i).value)||0}));
 }
 function matAddOther(){ matSyncOthers(); matDraft.others.push({name:"",custom:"",qty:0,unit:"件"}); renderMonthlyForm(); }
 async function uploadProductImage(id,input){
@@ -3580,7 +3596,7 @@ async function submitMonthlyMaterial(){
   d.others.forEach((o,i)=>{
     const name=o.name==="__other__"?o.custom:o.name;
     if($("mmSelO"+i).checked && name && o.qty>0)
-      lines.push({name,qty:o.qty,unit:o.unit,photo:""});
+      lines.push({name,qty:o.qty,unit:o.unit,photo:"",unitCost:o.unitCost||0,total:(o.qty*(o.unitCost||0))});
   });
   if(!d.period){ formError("請選擇申請月份。"); return; }
   if(!lines.length){ formError("請從列表選擇產品並填申請數量。"); return; }
