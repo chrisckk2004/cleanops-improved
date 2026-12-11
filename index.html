@@ -1120,6 +1120,7 @@ function openSegmentToday(){
 function needsClockIn(role){ return !["admin","director","management","client"].includes(role||me().role); }
 function gpsCell(lat,lng){
   if(lat==null || lng==null) return "—";
+  if(!isCompanyRole()) return "📍 已記錄（遮掩）";
   const q = Number(lat).toFixed(6)+","+Number(lng).toFixed(6);
   return '<a href="https://www.google.com/maps?q='+q+'" target="_blank" rel="noopener">📍 '+q+'</a>';
 }
@@ -1214,7 +1215,7 @@ function rosterExportRows(){
     const segs=att.filter(x=>x.personId===p.id).sort((x,y)=>String(x.clockIn).localeCompare(String(y.clockIn)));
     const a=segs.find(x=>x.clockIn&&!x.clockOut)||segs[segs.length-1];
     const st=!needsClockIn(p.role)?"不用打卡":!a?"未打卡":a.clockOut?"已下班":"在崗"+(a.late?"（遲到）":"");
-    const gps=(lat,lng)=>lat!=null&&lng!=null?lat+","+lng:"";
+    const gps=(lat,lng)=>lat==null||lng==null?"":isCompanyRole()?lat+","+lng:"已記錄（遮掩）";
     return [date, p.siteId?site(p.siteId).name:"未指派地盤", p.name, ROLES[p.role].label, p.code||"",
       (a&&a.locationName)||locationName(p.workLocationId)||"", segs.length||0,
       segs.map(x=>x.clockIn).join(" / "), a?gps(a.inLat,a.inLng):"",
