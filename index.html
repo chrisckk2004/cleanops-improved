@@ -1540,10 +1540,14 @@ function viewHRPayroll(){
     '</div></div>';
   // my payslips
   const mine=(state.payroll||[]).filter(r=>r.profileId===m.id).sort((a,b)=>b.period.localeCompare(a.period));
-  h+='<h3>🧾 我的糧單</h3>'+(mine.length?'<div class="grid cards">'+mine.map(r=>
-    '<article class="card"><div class="task-head"><strong>'+r.period+'</strong><span class="badge st-completed">'+({draft:"草稿",confirmed:"已確認",paid:"已出糧"}[r.status])+'</span></div>'+
-    '<p class="small">'+(EMP_TYPE[r.employmentType]||"月薪")+(isCasualType(r.employmentType)?'：日薪 '+money(r.dailyRate)+' × '+r.workDays+' 日 = '+money(r.basic):'基本 '+money(r.basic))+' · 津貼 '+money(r.allowance)+' · 加班 '+money(r.overtimePay)+'<br>'+(isCasualType(r.employmentType)?'強積金：不適用（散工/日薪）':'強積金（僱員）-'+money(r.mpfEmployee))+' · 實收 <strong>'+money(r.netPay)+'</strong><br>出糧：'+(r.payMethod==="bank"?"銀行轉帳":"支票")+' '+(r.payDate||"")+'</p>'+
-    '<button class="btn secondary small-btn" onclick="printPayslip(\''+r.id+'\')">🖨️ 列印糧單 PDF</button></article>').join("")+'</div>'
+  const minePeriods=[...new Set(mine.map(r=>r.period))];
+  h+='<h3>🧾 我的糧單（合併多工種）</h3>'+(mine.length?'<div class="grid cards">'+minePeriods.map(period=>{
+    const rs=mine.filter(r=>r.period===period);
+    return '<article class="card"><div class="task-head"><strong>'+period+'</strong><span class="badge st-completed">'+rs.length+' 個工種</span></div>'+
+    rs.map(r=>'<p class="small"><strong>'+esc(r.jobType||EMP_TYPE[r.employmentType]||"崗位")+'</strong>（'+(EMP_TYPE[r.employmentType]||"月薪")+' · '+esc(site(r.siteId||m.siteId).name)+'）'+(isCasualType(r.employmentType)?'日薪 '+money(r.dailyRate)+' × '+r.workDays+' 日':'基本 '+money(r.basic))+' · 實收 <strong>'+money(r.netPay)+'</strong> · '+(r.payMethod==="bank"?"銀行":"支票")+'</p>').join("")+
+    '<p class="small">總實收 <strong>'+money(rs.reduce((a,r)=>a+r.netPay,0))+'</strong></p>'+
+    '<button class="btn secondary small-btn" onclick="printCombinedPayslip(\''+m.id+'\',\''+period+'\')">🖨️ 合併糧單 PDF</button></article>';
+  }).join("")+'</div>'
     :emptyState("🧾","暫時未有糧單。"));
   if(!isCompanyRole()) return h;
   // company HR: overview + payroll table
@@ -1560,17 +1564,27 @@ function viewHRPayroll(){
     '<button class="btn secondary small-btn" onclick="exportPayroll(\'pdf\')">📄 薪酬報表 PDF</button>'+
     '<button class="btn secondary small-btn" onclick="printAllPayslips()">🖨️ 全體糧單</button></div>'+
     '<p class="small">'+period+' 已有 '+recs.length+' 份糧單 · 實收總額 '+money(totalNet)+' · 僱主強積金 '+money(totalEr)+' · 公司總成本 '+money(totalNet+recs.reduce((a,r)=>a+r.mpfEmployee,0)+totalEr)+'</p></div>';
-  h+='<div class="table-wrap"><table><thead><tr><th>員工</th><th>地盤/年資</th><th>類型/本月上班</th><th>基本/日薪×日數</th><th>津貼</th><th>加班</th><th>扣減</th><th>MPF僱員</th><th>實收</th><th>狀態</th><th></th></tr></thead><tbody>'+
+  h+='<p class="small">同一員工同一個月可有多個工種（不同薪金/出糧方式/MPF），撳「➕ 加工種」新增；糧單可合併列印。</p>';
+  h+='<div class="table-wrap"><table><thead><tr><th>員工</th><th>工種/地盤</th><th>類型/本月上班</th><th>基本/日薪×日數</th><th>津貼</th><th>加班</th><th>扣減</th><th>MPF僱員</th><th>實收</th><th>出糧</th><th>狀態</th><th></th></tr></thead><tbody>'+
     staff.map(p=>{
-      const r=recs.find(x=>x.profileId===p.id);
+      const rs=recs.filter(x=>x.profileId===p.id);
       const attDays=new Set(state.attendance.filter(a=>a.personId===p.id&&a.date.startsWith(period)).map(a=>a.date)).size;
-      const hourly=r&&r.basic?(isCasualType(r.employmentType)?(r.dailyRate||0)/8:r.basic/26/8):0;
-      const warn=hourly&&hourly<HK_MIN_WAGE?' <span class="badge pri-urgent">低過最低工資</span>':"";
-      return '<tr><td>'+esc(p.name)+'<br><span class="small">'+esc(p.code||"")+' '+ROLES[p.role].label+warn+'</span></td>'+
-      '<td>'+esc(site(p.siteId).name)+'<br><span class="small">'+serviceYears(p.hireDate)+'</span></td><td>'+(EMP_TYPE[empTypeOf(p.id)]||"月薪")+'<br>'+attDays+' 日</td>'+
-      (r?'<td>'+(isCasualType(r.employmentType)?money(r.dailyRate)+'×'+r.workDays+'日<br>':'')+money(r.basic)+'</td><td>'+money(r.allowance)+'</td><td>'+r.overtimeHours+'h '+money(r.overtimePay)+'</td><td>'+money(r.leaveDeduction+r.otherDeduction)+'</td><td>'+(isCasualType(r.employmentType)?'不適用':money(r.mpfEmployee))+'</td><td><strong>'+money(r.netPay)+'</strong></td><td>'+({draft:"草稿",confirmed:"已確認",paid:"已出糧"}[r.status])+'</td>'+
-        '<td><button class="btn secondary small-btn" onclick="openPayrollEdit(\''+r.id+'\')">計糧</button> <button class="btn secondary small-btn" onclick="printPayslip(\''+r.id+'\')">糧單</button></td>'
-        :'<td colspan="8" class="small">未生成（'+(isCasualType(empTypeOf(p.id))?'日薪 '+(privOf(p.id).dailyRate?money(privOf(p.id).dailyRate):"未設定"):'基本人工 '+(privOf(p.id).salary?money(privOf(p.id).salary):"未設定"))+'）</td>')+'</tr>';
+      const head='<tr><td rowspan="'+Math.max(rs.length,1)+'">'+esc(p.name)+'<br><span class="small">'+esc(p.code||"")+' '+ROLES[p.role].label+'<br>'+esc(site(p.siteId).name)+' · '+serviceYears(p.hireDate)+'</span><br>'+
+        '<button class="btn secondary small-btn" onclick="addJobPayroll(\''+p.id+'\')">➕ 加工種</button> '+
+        (rs.length?'<button class="btn secondary small-btn" onclick="printCombinedPayslip(\''+p.id+'\',\''+period+'\')">合併糧單</button>':"")+'</td>';
+      if(!rs.length) return head+'<td colspan="11" class="small">未生成（'+(isCasualType(empTypeOf(p.id))?'日薪 '+(privOf(p.id).dailyRate?money(privOf(p.id).dailyRate):"未設定"):'基本人工 '+(privOf(p.id).salary?money(privOf(p.id).salary):"未設定"))+'）· 本月打卡 '+attDays+' 日</td></tr>';
+      const subtotal=rs.reduce((a,r)=>a+r.netPay,0);
+      return rs.map((r,i)=>{
+        const hourly=r.basic?(isCasualType(r.employmentType)?(r.dailyRate||0)/8:r.basic/26/8):0;
+        const warn=hourly&&hourly<HK_MIN_WAGE?' <span class="badge pri-urgent">低過最低工資</span>':"";
+        return (i===0?head:'<tr>')+
+        '<td><strong>'+esc(r.jobType||"崗位")+'</strong>'+warn+'<br><span class="small">'+esc(site(r.siteId||p.siteId).name)+'</span></td>'+
+        '<td>'+(EMP_TYPE[r.employmentType]||"月薪")+'<br><span class="small">打卡 '+attDays+' 日</span></td>'+
+        '<td>'+(isCasualType(r.employmentType)?money(r.dailyRate)+'×'+r.workDays+'日<br>':'')+money(r.basic)+'</td><td>'+money(r.allowance)+'</td><td>'+r.overtimeHours+'h '+money(r.overtimePay)+'</td><td>'+money(r.leaveDeduction+r.otherDeduction)+'</td><td>'+(isCasualType(r.employmentType)||!r.mpfEmployee?'不適用/冇':money(r.mpfEmployee))+'</td><td><strong>'+money(r.netPay)+'</strong>'+(rs.length>1&&i===rs.length-1?'<br><span class="small">小計 '+money(subtotal)+'</span>':"")+'</td>'+
+        '<td>'+(r.payMethod==="bank"?"銀行":"支票")+'</td><td>'+({draft:"草稿",confirmed:"已確認",paid:"已出糧"}[r.status])+'</td>'+
+        '<td><button class="btn secondary small-btn" onclick="openPayrollEdit(\''+r.id+'\')">計糧</button> <button class="btn secondary small-btn" onclick="printPayslip(\''+r.id+'\')">糧單</button>'+
+        (r.status==="draft"?' <button class="btn secondary small-btn" onclick="deleteJobPayroll(\''+r.id+'\')">刪除</button>':"")+'</td></tr>';
+      }).join("");
     }).join("")+'</tbody></table></div>';
   return h;
 }
@@ -1590,7 +1604,7 @@ async function generatePayroll(){
     const {error}=await sb.from("payroll_records").insert({profile_id:p.id,period,basic,
       allowance:0,overtime_hours:0,overtime_pay:0,leave_deduction:0,
       mpf_employee:mpf.employee,mpf_employer:mpf.employer,other_deduction:0,
-      work_days:workDays,daily_rate:dailyRate,employment_type:type,
+      work_days:workDays,daily_rate:dailyRate,employment_type:type,job_type:$("prJobCustom").value.trim()||$("prJobType").value,site_id:$("prSite").value||null,job_type:isCasualType(type)?(type==='daily'?'日更清潔':'外圍隊'):'月薪崗位',site_id:p.siteId||null,
       net_pay:gross-mpf.employee,pay_method:priv.payMethod||(isCasualType(type)?"cheque":"bank"),status:"draft",created_by:me().id});
     if(error){cloudFail(error);return;}
     made++;
@@ -1604,11 +1618,15 @@ function openPayrollEdit(id){
   const attDays=new Set(state.attendance.filter(a=>a.personId===r.profileId&&a.date.startsWith(r.period)).map(a=>a.date)).size;
   openModal(modalHead("計糧 — "+esc(p?p.name:"")+" "+r.period)+
     '<p class="small">僱傭類型 '+(EMP_TYPE[r.employmentType]||"月薪")+' · 出糧方式 '+(r.payMethod==="bank"?"銀行 "+esc(privOf(r.profileId).bankName||"")+" "+maskBank(privOf(r.profileId).bankAccount):"支票")+' · '+(casual?'強積金不適用（散工/日薪，預設無 MPF）；如受僱滿 60 日請自行確認強積金責任':'MPF 自動計算（5%，下限 $7,100 上限 $30,000）')+'</p>'+
-    '<label class="field">僱傭類型<select id="prEmpType">'+Object.keys(EMP_TYPE).map(t=>'<option value="'+t+'"'+(r.employmentType===t?" selected":"")+'>'+EMP_TYPE[t]+'</option>').join("")+'</select></label>'+
-    (casual
-      ? '<label class="field">工作日數（打卡 '+attDays+' 日，可改，半日 0.5）<input type="number" id="prWorkDays" step="0.5" min="0" value="'+(r.workDays||attDays)+'"></label>'+
-        '<label class="field">日薪 HK$<input type="number" id="prDailyRate" min="0" step="10" value="'+(r.dailyRate||privOf(r.profileId).dailyRate||0)+'"></label>'
-      : '<label class="field">基本薪金<input type="number" id="prBasic" value="'+r.basic+'"></label>')+
+    '<label class="field">工種<select id="prJobType">'+["日更清潔","外圍隊","夜更","夜更替假","外圍夜更","替假","維修","主管替假","月薪崗位","其他（自填）"].map(t=>'<option'+(r.jobType===t?" selected":"")+'>'+t+'</option>').join("")+'</select>'+
+    '<input type="text" id="prJobCustom" placeholder="自填工種" value="'+esc(["日更清潔","外圍隊","夜更","夜更替假","外圍夜更","替假","維修","主管替假","月薪崗位"].includes(r.jobType)?"":(r.jobType||""))+'" style="margin-top:6px"></label>'+
+    '<label class="field">工種所屬地盤<select id="prSite"><option value="">— 員工主要地盤 —</option>'+state.sites.map(x=>'<option value="'+x.id+'"'+(r.siteId===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
+    '<label class="field">僱傭類型<select id="prEmpType" onchange="prTypeToggle()">'+Object.keys(EMP_TYPE).map(t=>'<option value="'+t+'"'+(r.employmentType===t?" selected":"")+'>'+EMP_TYPE[t]+'</option>').join("")+'</select></label>'+
+    '<div id="prDailyFields" style="display:'+(casual?"block":"none")+'">'+
+      '<label class="field">工作日數（打卡 '+attDays+' 日，可改，半日 0.5）<input type="number" id="prWorkDays" step="0.5" min="0" value="'+(r.workDays||attDays)+'"></label>'+
+      '<label class="field">日薪 HK$<input type="number" id="prDailyRate" min="0" step="10" value="'+(r.dailyRate||privOf(r.profileId).dailyRate||0)+'"></label></div>'+
+    '<div id="prMonthlyFields" style="display:'+(casual?"none":"block")+'">'+
+      '<label class="field">基本薪金<input type="number" id="prBasic" value="'+(casual?0:r.basic)+'"></label></div>'+
     '<label class="field">津貼<input type="number" id="prAllow" value="'+r.allowance+'"></label>'+
     '<label class="field">加班時數<input type="number" id="prOtH" step="0.5" value="'+r.overtimeHours+'"></label>'+
     '<label class="field">加班倍率（時薪='+(casual?'日薪/8':'基本/26/8')+'）<input type="number" id="prOtRate" step="0.1" value="1.5"></label>'+
@@ -1644,11 +1662,58 @@ async function savePayroll(id){
   if(error){cloudFail(error);return;}
   closeModal();await refreshCloud();toast("計糧已儲存，實收 "+money(payload.net_pay)+"。");
 }
+function prTypeToggle(){
+  const casual=isCasualType($("prEmpType").value);
+  $("prDailyFields").style.display=casual?"block":"none";
+  $("prMonthlyFields").style.display=casual?"none":"block";
+  if(casual){ $("prMethod").value="cheque"; $("prMpf").value="0"; }
+}
+async function addJobPayroll(profileId){
+  const period=ui.payPeriod||todayStr().slice(0,7);
+  if(MODE!=="cloud"){toast("計糧請用正式模式。","error");return;}
+  const p=person(profileId);
+  const {data,error}=await sb.from("payroll_records").insert({profile_id:profileId,period,basic:0,
+    allowance:0,overtime_hours:0,overtime_pay:0,leave_deduction:0,mpf_employee:0,mpf_employer:0,
+    other_deduction:0,net_pay:0,work_days:0,daily_rate:privOf(profileId).dailyRate||0,
+    employment_type:"casual",job_type:"夜更替假",site_id:p?p.siteId:null,
+    pay_method:"cheque",status:"draft",created_by:me().id}).select("id").single();
+  if(error){cloudFail(error);return;}
+  await refreshCloud(); openPayrollEdit(data.id);
+  toast("已新增工種，請填工種/日薪/日數/出糧方式。");
+}
+async function deleteJobPayroll(id){
+  if(!confirm("刪除呢條未確認工種計糧？"))return;
+  const {error}=await sb.from("payroll_records").delete().eq("id",id).eq("status","draft");
+  if(error){cloudFail(error);return;}
+  await refreshCloud(); toast("已刪除工種記錄。");
+}
+function combinedPayslipHtml(profileId,period){
+  const rs=(state.payroll||[]).filter(r=>r.profileId===profileId&&r.period===period);
+  const p=person(profileId)||{name:"",code:"",role:"cleaner",siteId:null};
+  const total=rs.reduce((a,r)=>a+r.netPay,0);
+  return '<div style="page-break-after:always;border:1px solid #999;padding:18px;margin-bottom:18px">'+
+    '<h2>新發清潔 — 合併糧單 Payslip（多工種）</h2><p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+'<br>糧期：'+period+' · 工種數目：'+rs.length+'</p>'+
+    rs.map(r=>'<h3>'+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+' · '+esc(site(r.siteId||p.siteId).name)+'）</h3>'+
+      '<table style="width:100%;border-collapse:collapse">'+
+      '<tr><td>'+(isCasualType(r.employmentType)?'日薪 '+money(r.dailyRate)+' × '+r.workDays+' 日':'基本薪金')+'</td><td style="text-align:right">'+money(r.basic)+'</td></tr>'+
+      '<tr><td>津貼 / 加班（'+r.overtimeHours+' 小時）</td><td style="text-align:right">'+money(r.allowance)+' / '+money(r.overtimePay)+'</td></tr>'+
+      '<tr><td>扣減（假期/其他）</td><td style="text-align:right">-'+money(r.leaveDeduction+r.otherDeduction)+'</td></tr>'+
+      '<tr><td>強積金（僱員）</td><td style="text-align:right">'+(r.mpfEmployee?'-'+money(r.mpfEmployee):'不適用/冇')+'</td></tr>'+
+      '<tr><td>出糧方式 / 日期</td><td style="text-align:right">'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(profileId).bankAccount):"支票")+' '+(r.payDate||"")+'</td></tr>'+
+      '<tr style="font-weight:700"><td>呢個工種實收</td><td style="text-align:right">'+money(r.netPay)+'</td></tr></table>').join("")+
+    '<table style="width:100%;border-collapse:collapse"><tr style="font-weight:700;border-top:2px solid #333;font-size:18px"><td>總實收金額（全部工種）</td><td style="text-align:right">'+money(total)+'</td></tr></table>'+
+    '<p class="small">不同工種可分開出糧（支票/銀行）。工資記錄保存 7 年。散工如受僱滿 60 日，強積金一般仍須參加，請公司自行確認。</p></div>';
+}
+function printCombinedPayslip(profileId,period){
+  const w=window.open("","_blank"); if(!w){toast("瀏覽器封鎖彈出視窗，請允許後再試。","error");return;}
+  w.document.write("<html><head><meta charset='utf-8'><title>合併糧單</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+combinedPayslipHtml(profileId,period)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close();
+}
 function payslipHtml(r){
   const p=person(r.profileId)||{name:"",code:"",role:"cleaner",siteId:null};
   const row=(a,b)=>'<tr><td>'+a+'</td><td style="text-align:right">'+b+'</td></tr>';
   return '<div style="page-break-after:always;border:1px solid #999;padding:18px;margin-bottom:18px">'+
-    '<h2>新發清潔 — 糧單 Payslip</h2><p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+' · '+(EMP_TYPE[r.employmentType]||"月薪")+' · 地盤 '+esc(site(p.siteId).name)+'<br>糧期：'+r.period+' · 出糧日期：'+(r.payDate||"—")+' · 出糧方式：'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(r.profileId).bankAccount):"支票")+'</p>'+
+    '<h2>新發清潔 — 糧單 Payslip</h2><p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+' · 工種 '+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+'） · 地盤 '+esc(site(r.siteId||p.siteId).name)+'<br>糧期：'+r.period+' · 出糧日期：'+(r.payDate||"—")+' · 出糧方式：'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(r.profileId).bankAccount):"支票")+'</p>'+
     '<table style="width:100%;border-collapse:collapse">'+
     (isCasualType(r.employmentType)
       ? row("日薪 "+money(r.dailyRate)+" × "+r.workDays+" 日",money(r.basic))
@@ -1673,14 +1738,20 @@ function printAllPayslips(){
   const period=ui.payPeriod||todayStr().slice(0,7);
   const recs=payrollFor(period); if(!recs.length){toast("本月未有糧單。");return;}
   const w=window.open("","_blank"); if(!w){toast("瀏覽器封鎖彈出視窗。","error");return;}
-  w.document.write("<html><head><meta charset='utf-8'><title>糧單 "+period+"</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+recs.map(payslipHtml).join("")+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  const pids=[...new Set(recs.map(r=>r.profileId))]; w.document.write("<html><head><meta charset='utf-8'><title>糧單 "+period+"</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+pids.map(id=>combinedPayslipHtml(id,period)).join("")+"<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
 }
 function exportPayroll(fmt){
   const period=ui.payPeriod||todayStr().slice(0,7);
   const recs=payrollFor(period); if(!recs.length){toast("本月未有計糧記錄。");return;}
-  const head=["糧期","員工","編號","角色","地盤","僱傭類型","工作日數","日薪","基本","津貼","加班時數","加班費","扣減","MPF僱員","MPF僱主","實收","公司總成本","出糧方式","出糧日期","狀態"];
-  const rows=recs.map(r=>{const p=person(r.profileId)||{};return [r.period,p.name||"",p.code||"",ROLES[p.role]?ROLES[p.role].label:"",site(p.siteId).name,EMP_TYPE[r.employmentType]||"月薪",r.workDays||0,r.dailyRate||0,r.basic,r.allowance,r.overtimeHours,r.overtimePay,r.leaveDeduction+r.otherDeduction,r.mpfEmployee,r.mpfEmployer,r.netPay,r.netPay+r.mpfEmployee+r.mpfEmployer,r.payMethod==="bank"?"銀行":"支票",r.payDate||"",r.status];});
+  const head=["糧期","員工","編號","角色","工種","地盤","僱傭類型","工作日數","日薪","基本","津貼","加班時數","加班費","扣減","MPF僱員","MPF僱主","實收","公司總成本","出糧方式","出糧日期","狀態"];
+  const rows=[];
+  [...new Set(recs.map(r=>r.profileId))].forEach(pid=>{
+    const rs=recs.filter(r=>r.profileId===pid), p=person(pid)||{};
+    rs.forEach(r=>rows.push([r.period,p.name||"",p.code||"",ROLES[p.role]?ROLES[p.role].label:"",r.jobType||"",site(r.siteId||p.siteId).name,EMP_TYPE[r.employmentType]||"月薪",r.workDays||0,r.dailyRate||0,r.basic,r.allowance,r.overtimeHours,r.overtimePay,r.leaveDeduction+r.otherDeduction,r.mpfEmployee,r.mpfEmployer,r.netPay,r.netPay+r.mpfEmployee+r.mpfEmployer,r.payMethod==="bank"?"銀行":"支票",r.payDate||"",r.status]));
+    if(rs.length>1) rows.push([period,p.name||"","","","員工小計（"+rs.length+" 工種）","","","","","","","","","","",rs.reduce((a,r)=>a+r.netPay,0),rs.reduce((a,r)=>a+r.netPay+r.mpfEmployee+r.mpfEmployer,0),"","",""]);
+  });
+  rows.push([period,"全月總計","","","","","","","","","","","","","",recs.reduce((a,r)=>a+r.netPay,0),recs.reduce((a,r)=>a+r.netPay+r.mpfEmployee+r.mpfEmployer,0),"","",""]);
   if(fmt==="excel"){
     const csv=[head,...rows].map(x=>x.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     downloadBlob(csv,"text/csv;charset=utf-8","薪酬報表-"+period+".csv"); toast("已輸出薪酬報表。"); return;
@@ -5212,7 +5283,7 @@ async function loadCloudData(){
     leaveRequests: rows.leaveRequests.map(r=>({id:r.id, personId:r.profile_id, type:r.leave_type,
       startDate:r.start_date, endDate:r.end_date, days:Number(r.days), reason:r.reason||"",
       status:r.status, decisionNote:r.decision_note||""})),
-    payroll: (rows.payroll||[]).map(r=>({id:r.id,profileId:r.profile_id,period:r.period,basic:Number(r.basic),allowance:Number(r.allowance),overtimeHours:Number(r.overtime_hours),overtimePay:Number(r.overtime_pay),leaveDeduction:Number(r.leave_deduction),mpfEmployee:Number(r.mpf_employee),mpfEmployer:Number(r.mpf_employer),otherDeduction:Number(r.other_deduction),netPay:Number(r.net_pay),payMethod:r.pay_method,payDate:r.pay_date||"",status:r.status,note:r.note||"",workDays:Number(r.work_days||0),dailyRate:Number(r.daily_rate||0),employmentType:r.employment_type||"monthly"})),
+    payroll: (rows.payroll||[]).map(r=>({id:r.id,profileId:r.profile_id,period:r.period,basic:Number(r.basic),allowance:Number(r.allowance),overtimeHours:Number(r.overtime_hours),overtimePay:Number(r.overtime_pay),leaveDeduction:Number(r.leave_deduction),mpfEmployee:Number(r.mpf_employee),mpfEmployer:Number(r.mpf_employer),otherDeduction:Number(r.other_deduction),netPay:Number(r.net_pay),payMethod:r.pay_method,payDate:r.pay_date||"",status:r.status,note:r.note||"",workDays:Number(r.work_days||0),dailyRate:Number(r.daily_rate||0),employmentType:r.employment_type||"monthly",jobType:r.job_type||"",siteId:r.site_id||null})),
     employeePrivate: (rows.employeePrivate||[]).map(r=>({profileId:r.profile_id,salary:r.salary!=null?Number(r.salary):null,payMethod:r.payment_method||"bank",bankName:r.bank_name||"",bankAccount:r.bank_account||"",employmentType:r.employment_type||"monthly",dailyRate:Number(r.daily_rate||0),mpfExempt:!!r.mpf_exempt})),
     safetyInspections: rows.safetyInspections.map(i=>({id:i.id,siteId:i.site_id,location:i.location||"",
       date:i.inspection_date,inspectorId:i.inspector_id,overall:i.overall,checklist:i.checklist||[],
