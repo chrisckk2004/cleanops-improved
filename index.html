@@ -2454,23 +2454,24 @@ function viewMaterials(){
     '<button class="btn '+(tab==="monthly"?"":"secondary")+'" onclick="ui.matTab=\'monthly\';render()">🗓️ 每月向公司申請物資</button></div>';
   if(tab==="monthly") return "<h1>🧴 物資管理</h1>"+tabs+viewMonthlyMaterial();
   const list = scopedMaterials();
-  const low = list.filter(x=>x.stock<x.safety);
+  const low = list.filter(x=>x.stock<=x.safety);
   return "<h1>🧴 物資管理</h1>"+tabs+
     (low.length?'<div class="alert warn">⚠️ '+low.length+" 項物資低於安全庫存："+
       low.map(x=>esc(x.name)).join("、")+"</div>":"")+
     (isManagerRole()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資</button></div>':"")+
     (list.length?'<div class="grid cards">'+list.map(x=>{
-      const isLow = x.stock<x.safety;
+      const isLow = x.stock<=x.safety;
       return '<article class="card"><div class="task-head"><span class="tag">'+esc(site(x.siteId).name)+"</span>"+
         (isLow?'<span class="badge pri-urgent">⚠️ 低庫存</span>':'<span class="badge st-completed">存量充足</span>')+"</div>"+
         '<div class="task-title">'+esc(x.name)+"</div>"+
-        '<p class="small">現存 '+x.stock+" "+esc(x.unit)+" · 安全線 "+x.safety+" "+esc(x.unit)+"</p>"+
+        '<p class="small">現存 '+x.stock+" "+esc(x.unit)+" · ⚠️ 警告線 "+x.safety+" "+esc(x.unit)+(isLow?"（已到警告數量）":"")+"</p>"+
         '<div class="btn-row"><button class="btn secondary small-btn" onclick="requestMaterial(\''+x.id+'\')">📥 申請申領</button>'+
         (isManagerRole()?
           '<button class="btn secondary small-btn" onclick="openStockAction(\''+x.id+'\',\'in\')">入庫</button>'+
           '<button class="btn secondary small-btn" onclick="openStockAction(\''+x.id+'\',\'out\')">出庫</button>'+
           '<button class="btn secondary small-btn" onclick="openTransfer(\''+x.id+'\')">轉移</button>'+
-          '<button class="btn secondary small-btn" onclick="openStockAction(\''+x.id+'\',\'count\')">盤點</button>':"")+
+          '<button class="btn secondary small-btn" onclick="openStockAction(\''+x.id+'\',\'count\')">盤點</button>'+
+          '<button class="btn secondary small-btn" onclick="openSafetyStock(\''+x.id+'\')">⚙️ 設定警告數量</button>':"")+
         "</div></article>"; }).join("")+"</div>"
     :emptyState("🧴","暫時冇物資記錄。"))+
     warehouseSummary()+movementHistory();
@@ -2824,6 +2825,25 @@ async function saveResource(kind){
     closeModal(); await refreshCloud(); toast("已新增。"); return;
   }
   toast("示範模式請用正式模式管理物資設備。","error");
+}
+function openSafetyStock(id){
+  const x=state.materials.find(m=>m.id===id); if(!x)return;
+  openModal(modalHead("設定低庫存警告 — "+esc(x.name))+
+    '<p class="small">現存 '+x.stock+" "+esc(x.unit)+'。當存量跌到或低過你設定嘅數量，系統會顯示 ⚠️ 低庫存警告，老闆駕駛艙同物資頁都會提示。</p>'+
+    '<label class="field">警告數量（'+esc(x.unit)+'）<input type="number" id="ssQty" min="0" value="'+x.safety+'"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveSafetyStock(\''+id+'\')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveSafetyStock(id){
+  const qty=Number($("ssQty").value);
+  if(!(qty>=0)){toast("請輸入正確數量。","error");return;}
+  if(MODE==="cloud"){
+    const {error}=await sb.from("resources").update({safety_stock:qty}).eq("id",id);
+    if(error){cloudFail(error);return;}
+    closeModal();await refreshCloud();toast("警告數量已設定為 "+qty+"。");return;
+  }
+  const x=state.materials.find(m=>m.id===id); if(x)x.safety=qty;
+  save();closeModal();render();toast("警告數量已設定（示範模式）。");
 }
 function openStockAction(id,kind){
   const x = state.materials.find(m=>m.id===id); if(!x) return;
