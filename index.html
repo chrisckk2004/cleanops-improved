@@ -2622,6 +2622,7 @@ function filteredEquipment(){
   return list;
 }
 function viewEquipment(){
+  setTimeout(fillEquipPhotos,50);
   const all=scopedEquipment();
   const list=filteredEquipment();
   const due=list.filter(e=>e.nextMaint && e.nextMaint<=addDaysStr(todayStr(),14));
@@ -2661,10 +2662,13 @@ function viewEquipment(){
       '<span class="tag">'+esc(equipCategory(e))+'</span>'+
       '<span class="badge '+(e.status==="正常"?"st-completed":e.status==="待維修"?"pri-urgent":"st-pending_accept")+'">'+esc(e.status)+"</span></div>"+
       '<div class="task-title">'+esc(e.name)+"</div>"+
-      '<p class="small">客戶 '+(esc(clientName(site(e.siteId).clientId))||"—")+" · 編號 "+(esc(e.code)||"—")+" · 下次保養 "+(e.nextMaint||"未定")+
+      '<p class="small">公司編號 '+(esc(e.code)||"—")+" · 機種 "+(esc(e.model)||"—")+" · 序號 "+(esc(e.serialNo)||"—")+"<br>"+
+      "客戶 "+(esc(clientName(site(e.siteId).clientId))||"—")+" · 購買日期 "+(e.purchaseDate||"—")+" · 保養日期 "+(e.warrantyDate||"—")+"<br>下次保養 "+(e.nextMaint||"未定")+
       (e.nextMaint&&e.nextMaint<todayStr()?' <span class="badge pri-urgent">已逾期</span>':"")+"</p>"+
+      (e.photoPath?'<div class="photo-preview"><figure><img data-equip-photo="'+esc(e.photoPath)+'" alt="設備相片"></figure></div>':"")+
       '<div class="btn-row"><button class="btn secondary small-btn" onclick="requestRepair(\''+e.id+'\')">🛠️ 申請維修</button>'+
       (isManagerRole()?
+        '<button class="btn secondary small-btn" onclick="openEquipEdit(\''+e.id+'\')">✏️ 編輯資料</button>'+
         '<button class="btn secondary small-btn" onclick="openEquipStatus(\''+e.id+'\')">更改狀態</button>'+
         '<button class="btn secondary small-btn" onclick="openEquipTransfer(\''+e.id+'\')">轉移站點</button>':"")+
       "</div></article>").join("")+"</div>"
@@ -2675,8 +2679,8 @@ function viewEquipment(){
 function exportEquipment(fmt){
   const list=filteredEquipment();
   if(!list.length){ toast("冇設備可以輸出。"); return; }
-  const head=["客戶","地盤","分類","設備名稱","編號","狀態","下次保養"];
-  const rows=list.map(e=>[clientName(site(e.siteId).clientId)||"",site(e.siteId).name,equipCategory(e),e.name,e.code||"",e.status,e.nextMaint||""]);
+  const head=["公司編號","設備名稱","機種","序號","分類","客戶","地盤","狀態","購買日期","保養日期","下次保養"];
+  const rows=list.map(e=>[e.code||"",e.name,e.model||"",e.serialNo||"",equipCategory(e),clientName(site(e.siteId).clientId)||"",site(e.siteId).name,e.status,e.purchaseDate||"",e.warrantyDate||"",e.nextMaint||""]);
   if(fmt==="excel"){
     const csv="\ufeff"+[head,...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     downloadBlob(csv,"text/csv;charset=utf-8","設備報告-"+todayStr()+".csv");
@@ -2694,6 +2698,56 @@ function exportEquipment(fmt){
     "<h2>新發清潔 — 設備報告（"+todayStr()+"）</h2>"+table+
     "<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
+}
+async function fillEquipPhotos(){
+  if(MODE!=="cloud")return;
+  for(const img of document.querySelectorAll("img[data-equip-photo]")){
+    if(img.dataset.done)continue; img.dataset.done="1";
+    const {data}=await sb.storage.from("equipment-photos").createSignedUrl(img.dataset.equipPhoto,3600);
+    if(data)img.src=data.signedUrl;
+  }
+}
+function equipFieldsHtml(e){
+  e=e||{};
+  return '<label class="field">公司編號<input type="text" id="eqCode" value="'+esc(e.code||"")+'"></label>'+
+  '<label class="field">名稱 <span class="req">*</span><input type="text" id="eqName" value="'+esc(e.name||"")+'"></label>'+
+  '<label class="field">機種<input type="text" id="eqModel" value="'+esc(e.model||"")+'"></label>'+
+  '<label class="field">序號<input type="text" id="eqSerial" value="'+esc(e.serialNo||"")+'"></label>'+
+  '<label class="field">分類<select id="eqCategory">'+EQUIP_CATS.map(c=>'<option'+(equipCategory(e)===c?" selected":"")+'>'+c+'</option>').join("")+'</select></label>'+
+  '<label class="field">狀態<select id="eqStatus">'+["正常","待維修","維修中","已報廢"].map(x=>'<option'+((e.status||"正常")===x?" selected":"")+'>'+x+'</option>').join("")+'</select></label>'+
+  '<label class="field">購買日期<input type="date" id="eqPurchase" value="'+(e.purchaseDate||"")+'"></label>'+
+  '<label class="field">保養日期<input type="date" id="eqWarranty" value="'+(e.warrantyDate||"")+'"></label>'+
+  '<label class="field">下次保養日期<input type="date" id="eqMaint" value="'+(e.nextMaint||"")+'"></label>'+
+  '<div class="field"><span>設備相片</span><div class="btn-row">'+
+  '<label class="btn secondary" style="cursor:pointer">📷 拍攝相片<input type="file" id="eqPhotoCam" accept="image/*" capture="environment" style="display:none"></label>'+
+  '<label class="btn secondary" style="cursor:pointer">🖼️ 選擇檔案<input type="file" id="eqPhotoFile" accept="image/*" style="display:none"></label>'+
+  '</div></div>';
+}
+function openEquipEdit(id){
+  const e=state.equipment.find(x=>x.id===id); if(!e)return;
+  openModal(modalHead("編輯設備資料")+'<div class="form-error" id="formError"></div>'+equipFieldsHtml(e)+
+    '<div class="btn-row"><button class="btn" onclick="saveEquipEdit(\''+id+'\')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveEquipEdit(id){
+  const name=$("eqName").value.trim();
+  if(!name){formError("請填設備名稱。");return;}
+  if(MODE!=="cloud"){toast("示範模式請用正式模式。","error");return;}
+  const payload={name,code:$("eqCode").value.trim(),model:$("eqModel").value.trim(),
+    serial_no:$("eqSerial").value.trim(),category:$("eqCategory").value,status:$("eqStatus").value,
+    purchase_date:$("eqPurchase").value||null,warranty_date:$("eqWarranty").value||null,
+    next_maint_date:$("eqMaint").value||null};
+  const file=($("eqPhotoCam").files||[])[0]||($("eqPhotoFile").files||[])[0];
+  if(file){
+    const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+    const path=id+"/photo-"+Date.now()+"."+ext;
+    const {error:upErr}=await sb.storage.from("equipment-photos").upload(path,file,{contentType:file.type||"image/jpeg"});
+    if(upErr){cloudFail(upErr);return;}
+    payload.photo_path=path;
+  }
+  const {error}=await sb.from("resources").update(payload).eq("id",id);
+  if(error){cloudFail(error);return;}
+  closeModal();await refreshCloud();toast("設備資料已更新。");
 }
 function addDaysStr(base,n){ return dstr(addDays(new Date(base+"T00:00:00"),n)); }
 function openAddResource(kind){
@@ -2715,7 +2769,15 @@ function openAddResource(kind){
         '<label class="field">單位<input type="text" id="rsUnit" value="件"></label>'
       : '<label class="field">設備分類<select id="rsCategory">'+EQUIP_CATS.map(c=>'<option>'+c+'</option>').join("")+'</select></label>'+
         '<label class="field">設備編號<input type="text" id="rsCode"></label>'+
-        '<label class="field">下次保養日期<input type="date" id="rsMaint"></label>')+
+        '<label class="field">機種<input type="text" id="rsModel"></label>'+
+        '<label class="field">序號<input type="text" id="rsSerial"></label>'+
+        '<label class="field">購買日期<input type="date" id="rsPurchase"></label>'+
+        '<label class="field">保養日期<input type="date" id="rsWarranty"></label>'+
+        '<label class="field">下次保養日期<input type="date" id="rsMaint"></label>'+
+        '<div class="field"><span>設備相片</span><div class="btn-row">'+
+        '<label class="btn secondary" style="cursor:pointer">📷 拍攝相片<input type="file" id="rsPhotoCam" accept="image/*" capture="environment" style="display:none"></label>'+
+        '<label class="btn secondary" style="cursor:pointer">🖼️ 選擇檔案<input type="file" id="rsPhotoFile" accept="image/*" style="display:none"></label>'+
+        '</div></div>')+
     '<div class="btn-row"><button class="btn" onclick="saveResource(\''+kind+'\')">儲存</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
@@ -2739,9 +2801,18 @@ async function saveResource(kind){
       ? {kind,name,site_id:siteId,stock:Number($("rsStock").value||0),
          safety_stock:Number($("rsSafety").value||0),unit:$("rsUnit").value.trim()||"件",status:"正常"}
       : {kind,name,site_id:siteId,code:$("rsCode").value.trim(),
-         next_maint_date:$("rsMaint").value||null,status:"正常",stock:1,safety_stock:1,unit:"部",category:$("rsCategory").value};
+         next_maint_date:$("rsMaint").value||null,status:"正常",stock:1,safety_stock:1,unit:"部",category:$("rsCategory").value,model:$("rsModel").value.trim(),serial_no:$("rsSerial").value.trim(),purchase_date:$("rsPurchase").value||null,warranty_date:$("rsWarranty").value||null};
     const {data,error} = await sb.from("resources").insert(payload).select("id").single();
     if(error){ cloudFail(error); return; }
+    if(kind==="equipment"){
+      const pf=($("rsPhotoCam").files||[])[0]||($("rsPhotoFile").files||[])[0];
+      if(pf){
+        const ext=(pf.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+        const path=data.id+"/photo-"+Date.now()+"."+ext;
+        const {error:upErr}=await sb.storage.from("equipment-photos").upload(path,pf,{contentType:pf.type||"image/jpeg"});
+        if(!upErr) await sb.from("resources").update({photo_path:path}).eq("id",data.id);
+      }
+    }
     await logMovement(data.id,name,"add",payload.stock||1,null,siteId,"新增"+(kind==="material"?"物資":"設備"));
     closeModal(); await refreshCloud(); toast("已新增。"); return;
   }
@@ -4697,7 +4768,7 @@ async function loadCloudData(){
       siteId:r.site_id, stock:Number(r.stock||0), safety:Number(r.safety_stock||0), unit:r.unit||"", imagePath:r.image_path||""})),
     equipment: rows.resources.filter(r=>r.kind==="equipment").map(r=>({id:r.id, name:r.name,
       code:r.code||"", siteId:r.site_id, status:r.status||"正常",
-      nextMaint:r.next_maint_date||"", usage:r.note||"—", category:r.category||""})),
+      nextMaint:r.next_maint_date||"", usage:r.note||"—", category:r.category||"", model:r.model||"", serialNo:r.serial_no||"", purchaseDate:r.purchase_date||"", warrantyDate:r.warranty_date||"", photoPath:r.photo_path||""})),
     safety: rows.resources.filter(r=>r.kind==="safety").map(r=>({id:r.id, title:r.name,
       siteId:r.site_id, due:r.due_date||"", status:r.status||"", note:r.note||""})),
     training: rows.resources.filter(r=>r.kind==="training").map(r=>({id:r.id, title:r.name,
