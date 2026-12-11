@@ -850,7 +850,9 @@ function viewTasks(){
     '<button class="chip'+(ui.taskShowDone?" active":"")+'" onclick="ui.taskShowDone=!ui.taskShowDone;render()">顯示已完成</button>'+
     "</div>"+
     '<p class="small">共 '+list.length+' 張工單（按優先級、再按時間排序）。點擊工單查看詳情及操作。</p>';
-  h += list.length ? '<div class="grid cards">'+list.map(taskCard).join("")+"</div>"
+  const shown=list.slice(0,ui.taskLimit||30);
+  h += list.length ? '<div class="grid cards">'+shown.map(taskCard).join("")+"</div>"+
+    (list.length>shown.length?'<div class="btn-row"><button class="btn secondary" onclick="ui.taskLimit=(ui.taskLimit||30)+30;render()">顯示更多（已顯示 '+shown.length+' / '+list.length+'）</button></div>':"")
     : emptyState("🧹","沒有符合條件的工單。可以放寬篩選條件，或清除搜尋字眼。",
         '<button class="btn secondary small-btn" onclick="ui.taskQ=\'\';ui.taskStatus=\'all\';ui.taskSite=\'all\';ui.taskMine=false;render()">清除篩選</button>');
   return h;
@@ -3664,7 +3666,7 @@ async function submitClientRequest(){
         if(error) throw error;
         paths.push(path);
       }
-      await sb.from("work_orders").update({dispatch_photo_paths:paths}).eq("id",data.id);
+      const {error:rpcErr}=await sb.rpc("set_dispatch_photos",{p_order:data.id,p_paths:paths}); if(rpcErr) throw rpcErr;
     }catch(e){ console.error(e); toast("要求已提交，但相片上傳失敗。","error"); }
   }
   closeModal(); await refreshCloud();
