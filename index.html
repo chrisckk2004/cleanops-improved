@@ -420,13 +420,14 @@ function seed(){
     {id:"KB-009", cat:"清潔流程", title:"垃圾收集及分類回收程序", site:"全部站點", updated:dstr(addDays(new Date(),-3)),
      steps:["按樓層收集，更換垃圾袋並紮口","紙、膠、金屬分類放入回收桶","廚餘及一般垃圾分開運往垃圾房","垃圾房沖洗後關好房門防鼠患","記錄異常棄置物並通知主管"], readBy:["P06","P07"]}
   ];
+  const DOC_SAMPLE=(n,v,t)=>"【樣本文件】"+n+"\n版本："+v+"　類型："+t+"\n\n一、目的\n本文件為新發清潔有限公司「"+n+"」之樣本內容，供員工查閱及培訓使用。\n\n二、主要內容\n1. 員工須按本文件規定執行工作，遇有疑問即時向主管查詢。\n2. 工作前檢查物資及設備，確保安全齊備。\n3. 完成後檢查現場，拍照回報並記錄於系統。\n4. 發現異常或安全隱患，立即圍封、拍照及通知主管。\n\n三、責任\n主管負責監督執行；管理層負責審批及更新。";
   const documents = [
-    {id:"D1", name:"清潔服務合約（中環廣場）", type:"合約", version:"v3.0", status:"有效", expiry:dstr(addDays(new Date(),180)), roles:["director","management","supervisor"]},
-    {id:"D2", name:"職業安全健康政策", type:"政策", version:"v2.1", status:"有效", expiry:dstr(addDays(new Date(),300)), roles:["director","management","supervisor","leader","cleaner","worker","technician"]},
-    {id:"D3", name:"化學品安全數據表彙編", type:"安全文件", version:"v1.4", status:"有效", expiry:dstr(addDays(new Date(),25)), roles:["supervisor","leader","cleaner","worker","technician","management"]},
-    {id:"D4", name:"員工手冊", type:"人事", version:"v4.0", status:"有效", expiry:dstr(addDays(new Date(),365)), roles:["director","management","supervisor","leader","cleaner","worker","technician"]},
-    {id:"D5", name:"外圍隊工作指引（修訂稿）", type:"指引", version:"v0.9", status:"待審核", expiry:dstr(addDays(new Date(),90)), roles:["management","supervisor","leader"]},
-    {id:"D6", name:"設備保養紀錄表範本", type:"表格", version:"v1.2", status:"有效", expiry:dstr(addDays(new Date(),15)), roles:["supervisor","technician","management"]}
+    {id:"D1", name:"清潔服務合約（中環廣場）", type:"合約", version:"v3.0", status:"有效", expiry:dstr(addDays(new Date(),180)), roles:["director","management","supervisor"], content:DOC_SAMPLE("清潔服務合約（中環廣場）","v3.0","合約")},
+    {id:"D2", name:"職業安全健康政策", type:"政策", version:"v2.1", status:"有效", expiry:dstr(addDays(new Date(),300)), roles:["director","management","supervisor","leader","cleaner","worker","technician"], content:DOC_SAMPLE("職業安全健康政策","v2.1","政策")},
+    {id:"D3", name:"化學品安全數據表彙編", type:"安全文件", version:"v1.4", status:"有效", expiry:dstr(addDays(new Date(),25)), roles:["supervisor","leader","cleaner","worker","technician","management"], content:DOC_SAMPLE("化學品安全數據表彙編","v1.4","安全文件")},
+    {id:"D4", name:"員工手冊", type:"人事", version:"v4.0", status:"有效", expiry:dstr(addDays(new Date(),365)), roles:["director","management","supervisor","leader","cleaner","worker","technician"], content:DOC_SAMPLE("員工手冊","v4.0","人事")},
+    {id:"D5", name:"外圍隊工作指引（修訂稿）", type:"指引", version:"v0.9", status:"待審核", expiry:dstr(addDays(new Date(),90)), roles:["management","supervisor","leader"], content:DOC_SAMPLE("外圍隊工作指引（修訂稿）","v0.9","指引")},
+    {id:"D6", name:"設備保養紀錄表範本", type:"表格", version:"v1.2", status:"有效", expiry:dstr(addDays(new Date(),15)), roles:["supervisor","technician","management"], content:DOC_SAMPLE("設備保養紀錄表範本","v1.2","表格")}
   ];
   const monday = addDays(new Date(), -((new Date().getDay()+6)%7));
   const schedules = [
@@ -3709,12 +3710,26 @@ function viewDocuments(){
       '<div class="task-title">'+esc(d.name)+"</div>"+
       '<div class="meta"><span>版本 '+esc(d.version)+"</span><span>到期："+d.expiry+"</span>"+
       "<span>可見角色："+d.roles.map(r=>ROLES[r].label).join("、")+"</span></div>"+
-      '<div class="btn-row"><button class="btn secondary small-btn" onclick="toast(\''+
-        (MODE==="cloud" ? "文件內容尚未接雲端儲存，而家只顯示文件清單同權限。" : "示範模式：文件內容未附上，正式版會開啟受權限保護的文件。")+
-        '\')">📄 查看文件</button></div></article>';
+      '<div class="btn-row"><button class="btn secondary small-btn" onclick="openDocument(\''+d.id+'\')">📄 查看文件</button></div></article>';
   }).join("")+"</div>"
   : emptyState("📄","沒有符合條件、或你角色可查看的文件。");
   return h;
+}
+
+
+function openDocument(id){
+  const d=state.documents.find(x=>x.id===id); if(!d) return;
+  const body=d.content||"（此文件未有內容，請聯絡管理層上載。）";
+  openModal('<h2>📄 '+esc(d.name)+'</h2><p class="muted">版本 '+esc(d.version)+'　'+esc(d.type)+'　到期：'+esc(d.expiry||"—")+'</p>'+
+    '<div style="white-space:pre-wrap;line-height:1.8;background:var(--surface-2,#f6f7f9);padding:1rem;border-radius:.8rem;max-height:55vh;overflow:auto">'+esc(body)+'</div>'+
+    '<div class="btn-row" style="margin-top:.8rem"><button class="btn" onclick="printDocument(\''+d.id+'\')">🖨️ 列印／儲存 PDF</button>'+
+    '<button class="btn secondary" onclick="closeModal()">關閉</button></div>');
+}
+function printDocument(id){
+  const d=state.documents.find(x=>x.id===id); if(!d) return;
+  const w=window.open("","_blank"); if(!w){toast("瀏覽器阻擋彈出視窗，請允許後再試。");return;}
+  w.document.write('<html><head><meta charset="utf-8"><title>'+esc(d.name)+'</title></head><body style="font-family:sans-serif;padding:2rem;line-height:1.8"><h1>'+esc(d.name)+'</h1><p>新發清潔有限公司　版本 '+esc(d.version)+'</p><pre style="white-space:pre-wrap;font-family:inherit">'+esc(d.content||"")+'</pre></body></html>');
+  w.document.close(); w.print();
 }
 
 /* ---------- 通知中心 ---------- */
@@ -4119,7 +4134,7 @@ async function loadCloudData(){
       steps:Array.isArray(a.steps)?a.steps:[], mediaType:a.media_type||"none", mediaUrl:a.media_url||"",
       readBy: rows.kbReads.filter(r=>r.article_id===a.id).map(r=>r.profile_id)})),
     documents: rows.documents.map(d=>({id:d.id, name:d.name, type:d.type||"", version:d.version||"",
-      status:d.status, expiry:d.expiry_date||"", roles:d.allowed_roles||[], storagePath:d.storage_path||""})),
+      status:d.status, expiry:d.expiry_date||"", roles:d.allowed_roles||[], storagePath:d.storage_path||"", content:d.content||""})),
     schedules: rows.schedules.map(s=>({id:s.id, personId:s.profile_id, siteId:s.site_id,
       date:s.work_date, start:(s.start_time||"").slice(0,5), end:(s.end_time||"").slice(0,5), title:s.title||""})),
     requests: rows.requests.map(r=>({id:r.id, kind:r.kind, title:r.title, detail:r.detail||"",
