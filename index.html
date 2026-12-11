@@ -3080,40 +3080,189 @@ function tenderCalc(t){
     headcount: d.staffLines.reduce((s,r)=>s+(r.count||0),0)};
 }
 function money(n){ return "$"+Math.round(n||0).toLocaleString("en-HK"); }
+/* ---------- 投標升級：儀表板/Bid-NoBid/對手/情景/生產率/合規/建議書 ---------- */
+const BID_SCORE_ITEMS=[["profit","利潤吸引力"],["competition","競爭優勢"],["manpower","人力供應"],["distance","距離便利"],["relationship","客戶關係"],["risk","風險可控"]];
+const COMPLIANCE_ITEMS=[["br","公司註冊證明"],["insurance","保險文件（僱員補償/公眾責任）"],["mpf","強積金記錄"],["cases","參考個案"],["price","報價表"],["sign","簽署及蓋章"],["licence","相關牌照/資歷"],["safety","安全計劃書"]];
+function tenderExtra(t){
+  const a=(t&&t.assumptions)||{};
+  return {bidScore:a.bidScore||{},competitor:a.competitor||{},compliance:a.compliance||{},
+    sqftPerHour:a.sqftPerHour||2500,serviceScope:a.serviceScope||"",convertedSiteId:a.convertedSiteId||""};
+}
+function bidScore(t){
+  const bs=tenderExtra(t).bidScore;
+  const vals=BID_SCORE_ITEMS.map(([k])=>Number(bs[k]||0)).filter(v=>v>0);
+  if(!vals.length) return null;
+  const total=vals.reduce((x,y)=>x+y,0), max=BID_SCORE_ITEMS.length*5;
+  const pct=Math.round(total/max*100);
+  const advice=pct>=70?"✅ 建議投標":pct>=50?"⚠️ 謹慎投標":"❌ 建議不投";
+  const chance=Math.max(5,Math.min(90,Math.round(pct*0.9)));
+  return {total,max,pct,advice,chance};
+}
+function complianceRate(t){
+  const cp=tenderExtra(t).compliance;
+  const done=COMPLIANCE_ITEMS.filter(([k])=>cp[k]).length;
+  return {done,total:COMPLIANCE_ITEMS.length,pct:Math.round(done/COMPLIANCE_ITEMS.length*100)};
+}
+function tenderScenario(t,profitDelta){
+  const d=JSON.parse(JSON.stringify(tenderData(t)));
+  d.assumptions.profitPct=Math.max(0,(d.assumptions.profitPct||0)+profitDelta);
+  return tenderCalc({...d,contractMonths:t.contractMonths||12,areaSqft:t.areaSqft});
+}
+function tenderSensitivity(t){
+  const d=JSON.parse(JSON.stringify(tenderData(t)));
+  d.staffLines=d.staffLines.map(r=>({...r,salary:Math.round(r.salary*1.05)}));
+  return tenderCalc({...d,contractMonths:t.contractMonths||12,areaSqft:t.areaSqft});
+}
+function productivityHint(t,c){
+  const area=t.areaSqft||0; if(!area) return "";
+  const a=tenderData(t).assumptions, rate=tenderExtra(t).sqftPerHour||2500;
+  const hoursPerDay=area/rate;
+  const staffNeeded=Math.ceil(hoursPerDay/(a.hoursPerDay||8));
+  return "面積 "+area.toLocaleString()+" 呎 · 生產率 "+rate+" 呎/人時 → 每日約 "+hoursPerDay.toFixed(1)+
+    " 工時，建議人手約 "+staffNeeded+" 人（現編制 "+c.headcount+" 人）"+
+    (c.perSqft?" · 每呎月費 $"+c.perSqft.toFixed(2):"");
+}
+function openTenderAnalysis(id){
+  const t=(state.tenders||[]).find(x=>x.id===id); if(!t)return;
+  const c=tenderCalc(t), ex=tenderExtra(t), bs=bidScore(t), cp=complianceRate(t);
+  const scen=[["保守（利潤-3%）",tenderScenario(t,-3)],["標準（原方案）",c],["進取（利潤+3%）",tenderScenario(t,3)]];
+  const sens=tenderSensitivity(t);
+  const comp=ex.competitor||{};
+  const gap=comp.monthly?((c.monthly-comp.monthly)/comp.monthly*100):null;
+  openModal(modalHead("📊 投標分析 — "+esc(t.title))+
+    (bs?'<p><strong>Bid/No-Bid 評分：'+bs.total+"/"+bs.max+"（"+bs.pct+"%）"+bs.advice+
+      " · 中標機會估算 "+bs.chance+"%</strong></p>"+
+      '<p class="small">'+BID_SCORE_ITEMS.map(([k,l])=>l+" "+(ex.bidScore[k]||"—")+"/5").join(" · ")+"</p>"
+      :'<p class="small">未評分：撳「修改/計算」填 Bid/No-Bid 評分。</p>')+
+    (comp.name?'<p>競爭對手：<strong>'+esc(comp.name)+"</strong> 估計月費 "+money(comp.monthly)+
+      (gap!=null?" · 我方"+(gap>0?"貴 ":"平 ")+Math.abs(gap).toFixed(1)+"%":"")+"</p>":"")+
+    "<h3>三情景比較（good-better-best）</h3>"+
+    '<div class="table-wrap"><table><thead><tr><th>情景</th><th>月費</th><th>合約總價</th><th>毛利率</th></tr></thead><tbody>'+
+    scen.map(([l,x])=>"<tr><td>"+l+"</td><td>"+money(x.monthly)+"</td><td>"+money(x.total)+"</td><td>"+x.margin.toFixed(1)+"%</td></tr>").join("")+
+    "</tbody></table></div>"+
+    '<p class="small">敏感度：人工 +5% → 月費 '+money(sens.monthly)+"（+"+money(sens.monthly-c.monthly)+
+      "），毛利率 "+sens.margin.toFixed(1)+"%（原 "+c.margin.toFixed(1)+"%）</p>"+
+    (productivityHint(t,c)?'<p class="small">🧹 '+productivityHint(t,c)+"</p>":"")+
+    "<h3>合規清單 "+cp.done+"/"+cp.total+"（"+cp.pct+"%）</h3><ul>"+
+    COMPLIANCE_ITEMS.map(([k,l])=>"<li>"+(ex.compliance[k]?"✅":"⬜")+" "+l+"</li>").join("")+"</ul>"+
+    '<div class="btn-row"><button class="btn secondary" onclick="closeModal()">關閉</button></div>');
+}
+function printTenderProposal(id){
+  const t=(state.tenders||[]).find(x=>x.id===id); if(!t)return;
+  const c=tenderCalc(t), ex=tenderExtra(t);
+  const w=window.open("","_blank");
+  if(!w){toast("瀏覽器封鎖咗彈出視窗，請允許後再試。","error");return;}
+  const scope=ex.serviceScope||"日常清潔、洗手間清潔、垃圾處理、地面護理及主管巡查（按合約要求調整）。";
+  w.document.write("<html><head><meta charset='utf-8'><title>清潔服務建議書</title>"+
+    "<style>body{font-family:sans-serif;padding:32px;color:#123;line-height:1.7}h1{color:#0f3b4c;border-bottom:3px solid #14b8a6;padding-bottom:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:8px;text-align:left}.price{font-size:22px;color:#0f3b4c}</style></head><body>"+
+    "<h1>新發清潔 — 清潔服務建議書</h1>"+
+    "<p>致："+esc(t.client||"客戶")+"<br>項目："+esc(t.title)+"<br>地點："+esc(t.location||"—")+
+    "<br>合約期："+t.contractMonths+" 個月"+(t.areaSqft?"<br>清潔面積：約 "+Number(t.areaSqft).toLocaleString()+" 平方呎":"")+"</p>"+
+    "<h2>服務範圍</h2><p>"+esc(scope)+"</p>"+
+    "<h2>服務承諾</h2><ul><li>固定主管及員工編制，替假安排確保服務不中斷</li><li>定期安全巡查及質素檢查，附報告</li><li>員工制服、培訓及保險齊全</li><li>緊急事項快速跟進</li></ul>"+
+    "<h2>報價</h2><table><tr><th>項目</th><th>金額</th></tr>"+
+    "<tr><td>每月服務費</td><td class='price'>"+money(c.monthly)+"</td></tr>"+
+    "<tr><td>合約總額（"+t.contractMonths+" 個月）</td><td>"+money(c.total)+"</td></tr></table>"+
+    "<h2>條款</h2><p>報價有效期 30 日。服務費按月支付。具體服務時間、範圍及標準以雙方簽署合約為準。</p>"+
+    "<p style='margin-top:40px'>新發清潔<br>日期："+todayStr()+"</p>"+
+    "<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close();
+}
+async function convertTenderToSite(id){
+  const t=(state.tenders||[]).find(x=>x.id===id); if(!t)return;
+  if(tenderExtra(t).convertedSiteId){toast("呢個投標已經轉換過地盤。");return;}
+  if(!confirm("將中標投標「"+t.title+"」一鍵建立客戶同地盤？"))return;
+  if(MODE!=="cloud"){toast("請用正式模式。","error");return;}
+  let clientId=null;
+  const exist=(state.clients||[]).find(x=>x.name===(t.client||""));
+  if(exist) clientId=exist.id;
+  else if(t.client){
+    const {data,error}=await sb.from("clients").insert({name:t.client}).select("id").single();
+    if(error){cloudFail(error);return;}
+    clientId=data.id;
+  }
+  const {data:siteRow,error:siteErr}=await sb.from("sites")
+    .insert({name:t.location||t.title,client_id:clientId,is_active:true}).select("id").single();
+  if(siteErr){cloudFail(siteErr);return;}
+  const assumptions=Object.assign({},t.assumptions||{},{convertedSiteId:siteRow.id});
+  const {error}=await sb.from("tenders").update({status:"won",assumptions}).eq("id",id);
+  if(error){cloudFail(error);return;}
+  await refreshCloud();
+  toast("已建立客戶同地盤 ✅ 去後台指派固定主管同員工啦。");
+}
 function viewTenders(){
   if(!isCompanyRole()) return emptyState("🔒","投標系統只限董事及管理層。");
-  const list = [...(state.tenders||[])].sort((a,b)=>String(a.deadline||"9999").localeCompare(String(b.deadline||"9999")));
-  const soon = list.filter(t=>t.status==="preparing" && t.deadline &&
+  const all=[...(state.tenders||[])];
+  const statusF=ui.tdStatus||"all", sortBy=ui.tdSort||"deadline";
+  let list=all.filter(t=>statusF==="all"||t.status===statusF);
+  const calcMap={}; all.forEach(t=>calcMap[t.id]=tenderCalc(t));
+  list.sort((a,b)=> sortBy==="margin" ? calcMap[b.id].margin-calcMap[a.id].margin
+    : sortBy==="monthly" ? calcMap[b.id].monthly-calcMap[a.id].monthly
+    : String(a.deadline||"9999").localeCompare(String(b.deadline||"9999")));
+  const active=all.filter(t=>["preparing","submitted"].includes(t.status));
+  const won=all.filter(t=>t.status==="won"), lost=all.filter(t=>t.status==="lost");
+  const pipeline=active.reduce((sum,t)=>sum+calcMap[t.id].total,0);
+  const winRate=(won.length+lost.length)?Math.round(won.length/(won.length+lost.length)*100):0;
+  const avgMargin=all.length?all.reduce((sum,t)=>sum+calcMap[t.id].margin,0)/all.length:0;
+  const soon=all.filter(t=>t.status==="preparing" && t.deadline &&
     t.deadline>=todayStr() && t.deadline<=addDaysStr(todayStr(),7));
+  const dashboard='<div class="grid kpi">'+
+    kpiCard(money(pipeline),"Pipeline 總值","進行中 "+active.length+" 個")+
+    kpiCard(all.filter(t=>t.status==="preparing").length,"準備中","已遞交 "+all.filter(t=>t.status==="submitted").length)+
+    kpiCard(won.length,"已中標 🎉","落標 "+lost.length)+
+    kpiCard(winRate+"%","中標率","已決標 "+(won.length+lost.length)+" 個")+
+    kpiCard(avgMargin.toFixed(1)+"%","平均毛利率","")+
+    kpiCard(soon.length,"7 日內截止",soon.length?"⚠️ 要跟進":"")+
+    '</div>';
+  const toolbar='<div class="toolbar"><label>狀態 <select onchange="ui.tdStatus=this.value;render()">'+
+    '<option value="all">全部狀態</option>'+
+    Object.entries(TENDER_STATUS).map(([k,l])=>'<option value="'+k+'"'+(statusF===k?" selected":"")+'>'+l+'</option>').join("")+
+    '</select></label><label>排序 <select onchange="ui.tdSort=this.value;render()">'+
+    [["deadline","截止日期"],["margin","毛利率高→低"],["monthly","月費高→低"]].map(([k,l])=>
+      '<option value="'+k+'"'+(sortBy===k?" selected":"")+'>'+l+'</option>').join("")+
+    '</select></label></div>';
   return "<h1>📑 投標系統</h1>"+
-    '<p class="small">參考香港清潔合約投標成本表：輸入假設 → 人員/機械/化學耗材/保險特別要求明細 → 自動計直接成本、管理費、不可預見費、利潤同建議投標價。</p>'+
+    '<p class="small">香港清潔合約投標：成本計算 + Bid/No-Bid 評分 + 競爭對手 + 三情景比較 + 合規清單 + 建議書輸出。</p>'+
+    dashboard+
     (soon.length?'<div class="alert warn">⏰ '+soon.length+" 個投標一星期內截止："+
       soon.map(t=>esc(t.title)+"（"+t.deadline+"）").join("、")+"</div>":"")+
+    toolbar+
     '<div class="btn-row"><button class="btn" onclick="openTenderEdit()">➕ 新增投標</button></div>'+
     (list.length?'<div class="grid cards">'+list.map(t=>{
-      const c = tenderCalc(t), a = tenderData(t).assumptions;
+      const c = calcMap[t.id], a = tenderData(t).assumptions;
+      const bs=bidScore(t), cp=complianceRate(t), ex=tenderExtra(t);
       const comp = [["人員",c.staffMonth],["機械",c.equipMonth],["化學耗材",c.consMonth],["保險特別",c.insMonth]]
         .map(x=>x[0]+" "+(c.directMonth?Math.round(x[1]/c.directMonth*100):0)+"%").join(" · ");
+      const gap=ex.competitor&&ex.competitor.monthly?((c.monthly-ex.competitor.monthly)/ex.competitor.monthly*100):null;
       return '<article class="card"><div class="task-head"><span class="badge '+
         (t.status==="won"?"st-completed":t.status==="lost"||t.status==="cancelled"?"st-cancelled":"st-pending_accept")+'">'+
         TENDER_STATUS[t.status]+"</span>"+
+        (bs?'<span class="badge '+(bs.pct>=70?"st-completed":bs.pct>=50?"pri-high":"pri-urgent")+'">'+bs.advice+" "+bs.pct+"%</span>":"")+
         (t.deadline?'<span class="small">截止 '+t.deadline+"</span>":"")+"</div>"+
         '<div class="task-title">'+esc(t.title)+"</div>"+
         '<p class="small">'+esc(t.client)+(t.location?" · "+esc(t.location):"")+
         " · 合約 "+t.contractMonths+" 個月 · 人手 "+c.headcount+" 人</p>"+
         '<p>建議投標總價 <strong>'+money(c.total)+"</strong> · 每月平均 <strong>"+money(c.monthly)+"</strong>"+
-        (c.perSqft?" · 每呎 "+money(c.perSqft):"")+"</p>"+
-        '<p class="small">直接成本/合約 '+money(c.directContract)+" · 毛利率 "+c.margin.toFixed(1)+"%"+
-        (c.margin<a.minMarginPct?' <span class="badge pri-urgent">⚠️ 低於最低毛利率 '+a.minMarginPct+"%</span>":"")+"</p>"+
+        (c.perSqft?" · 每呎 $"+c.perSqft.toFixed(2):"")+"</p>"+
+        '<p class="small">毛利率 '+c.margin.toFixed(1)+"%"+
+        (c.margin<a.minMarginPct?' <span class="badge pri-urgent">⚠️ 低於最低毛利率 '+a.minMarginPct+"%</span>":"")+
+        " · 合規清單 "+cp.done+"/"+cp.total+"（"+cp.pct+"%）</p>"+
+        (ex.competitor&&ex.competitor.name?'<p class="small">對手 '+esc(ex.competitor.name)+" 估計月費 "+money(ex.competitor.monthly)+
+          (gap!=null?" · 我方"+(gap>0?"貴 ":"平 ")+Math.abs(gap).toFixed(1)+"%":"")+"</p>":"")+
+        (productivityHint(t,c)?'<p class="small">🧹 '+productivityHint(t,c)+"</p>":"")+
         '<p class="small">成本構成：'+comp+"</p>"+
         (t.notes?'<p class="small">📝 '+esc(t.notes)+"</p>":"")+
         ((t.docPaths||[]).length?'<p class="small">📎 投標文件 '+t.docPaths.length+" 份</p>":"")+
         '<div class="btn-row"><button class="btn secondary small-btn" onclick="openTenderEdit(\''+t.id+'\')">✏️ 修改/計算</button>'+
+        '<button class="btn secondary small-btn" onclick="openTenderAnalysis(\''+t.id+'\')">📊 分析</button>'+
+        '<button class="btn secondary small-btn" onclick="printTenderProposal(\''+t.id+'\')">📄 建議書</button>'+
         '<button class="btn secondary small-btn" onclick="exportTender(\''+t.id+'\')">📤 輸出摘要</button>'+
+        (t.status==="won"&&!ex.convertedSiteId?'<button class="btn small-btn" onclick="convertTenderToSite(\''+t.id+'\')">🎉 中標轉地盤</button>':"")+
+        (ex.convertedSiteId?'<span class="badge st-completed">已轉地盤</span>':"")+
         ((t.docPaths||[]).length?'<button class="btn secondary small-btn" onclick="openTenderDocs(\''+t.id+'\')">📎 睇文件</button>':"")+
         '<button class="btn warn small-btn" onclick="deleteTender(\''+t.id+'\')">刪除</button></div></article>';
     }).join("")+"</div>"
-    :emptyState("📑","暫時冇投標項目，撳「新增投標」開始計算成本。"))+
+    :emptyState("📑","冇符合篩選嘅投標項目。"))+
     '<div class="card"><h3>✅ 投標檢查清單</h3><ul>'+
     ["按投標年度更新法定假日／勞工假及年假 provision",
      "包括休息日、病假、替假、招聘流失及培訓覆蓋成本",
@@ -3222,6 +3371,10 @@ function tenderRemoveLine(section,i){
 function openTenderEdit(id){
   const t = id ? (state.tenders||[]).find(x=>x.id===id) : null;
   tenderDraft = tenderData(t);
+  tenderDraft.assumptions.bidScore = tenderDraft.assumptions.bidScore||{};
+  tenderDraft.assumptions.competitor = tenderDraft.assumptions.competitor||{};
+  tenderDraft.assumptions.compliance = tenderDraft.assumptions.compliance||{};
+  if(!tenderDraft.assumptions.sqftPerHour) tenderDraft.assumptions.sqftPerHour=2500;
   const v=(k,d)=> t? t[k] : d;
   openModal(modalHead(t?"修改投標":"新增投標")+
     '<div class="form-error" id="formError"></div>'+
@@ -3234,6 +3387,17 @@ function openTenderEdit(id){
     '<label class="field">狀態<select id="tdStatus">'+Object.entries(TENDER_STATUS).map(([k,label])=>
       '<option value="'+k+'"'+(v("status","preparing")===k?" selected":"")+">"+label+"</option>").join("")+"</select></label>"+
     '<div id="tdLines">'+tenderFormHtml()+"</div>"+
+    "<h3>🎯 Bid/No-Bid 評分（1-5 分）</h3>"+
+    BID_SCORE_ITEMS.map(([k,l])=>tf(l+"（1-5）","assumptions.bidScore."+k,tenderDraft.assumptions.bidScore[k]||3)).join("")+
+    "<h3>🏁 競爭對手</h3>"+
+    tf("對手名稱","assumptions.competitor.name",tenderDraft.assumptions.competitor.name||"","text")+
+    tf("對手估計月費 $","assumptions.competitor.monthly",tenderDraft.assumptions.competitor.monthly||0)+
+    "<h3>🧹 面積生產率</h3>"+
+    tf("每人每小時清潔面積（呎/人時）","assumptions.sqftPerHour",tenderDraft.assumptions.sqftPerHour)+
+    tf("服務範圍（建議書用）","assumptions.serviceScope",tenderDraft.assumptions.serviceScope||"","text")+
+    "<h3>✅ 合規清單</h3>"+
+    COMPLIANCE_ITEMS.map(([k,l])=>'<label style="display:block;padding:.25rem 0"><input type="checkbox" data-comp="'+k+'"'+
+      (tenderDraft.assumptions.compliance[k]?" checked":"")+' onchange="tenderDraft.assumptions.compliance[this.dataset.comp]=this.checked"> '+l+"</label>").join("")+
     '<label class="field">備註<textarea id="tdNotes">'+esc(v("notes",""))+"</textarea></label>"+
     '<label class="field">上傳投標文件（PDF/圖片，可多份）<input type="file" id="tdDocs" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx"></label>'+
     '<div class="card" id="tdPreview"></div>'+
@@ -3261,7 +3425,17 @@ function tenderPreview(){
     "</table><p>建議投標總價 <strong>"+money(c.total)+"</strong> · 每月平均 <strong>"+
     money(c.monthly)+"</strong>"+(c.perSqft?" · 每呎 "+money(c.perSqft):"")+
     "<br>估算毛利率 <strong>"+c.margin.toFixed(1)+"%</strong>"+
-    (c.margin<a.minMarginPct?' <span class="badge pri-urgent">⚠️ 低於最低可接受毛利率 '+a.minMarginPct+"%</span>":"")+"</p>";
+    (c.margin<a.minMarginPct?' <span class="badge pri-urgent">⚠️ 低於最低可接受毛利率 '+a.minMarginPct+"%</span>":"")+"</p>"+
+    (function(){
+      const fake={...tenderDraft,contractMonths:months,areaSqft:area};
+      const lo=tenderScenario(fake,-3), hi=tenderScenario(fake,3), sens=tenderSensitivity(fake);
+      const bs=bidScore(fake);
+      return '<p class="small">三情景月費：保守 '+money(lo.monthly)+"（毛利 "+lo.margin.toFixed(1)+"%）· 標準 "+
+        money(c.monthly)+" · 進取 "+money(hi.monthly)+"（毛利 "+hi.margin.toFixed(1)+"%）<br>"+
+        "敏感度：人工 +5% → 月費 "+money(sens.monthly)+"（+"+money(sens.monthly-c.monthly)+"）"+
+        (bs?"<br>Bid/No-Bid："+bs.total+"/"+bs.max+" "+bs.advice+" · 中標機會約 "+bs.chance+"%":"")+
+        (productivityHint(fake,c)?"<br>🧹 "+productivityHint(fake,c):"")+"</p>";
+    })();
 }
 async function saveTender(id){
   const title = $("tdTitle").value.trim();
