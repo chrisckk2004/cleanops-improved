@@ -1452,7 +1452,7 @@ function viewHR(){
   const myAtt = state.attendance.filter(a=>a.personId===m.id && a.date.startsWith(month));
   const mySched = state.schedules.filter(x=>x.personId===m.id && x.date>=todayStr())
     .sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
-  let h = "<h1>人事管理</h1>"+
+  let h = "<h1>人事管理</h1>"+(isHrAdmin()?viewHRPayroll():"")+ 
     '<div class="card"><div class="task-head"><strong>'+esc(m.name)+'</strong>'+
     '<span class="badge st-completed">'+ROLES[m.role].label+"</span></div>"+
     '<div class="meta"><span>員工編號：'+esc(m.code||"—")+"</span>"+
@@ -1494,7 +1494,7 @@ function viewHR(){
       "<th>工作地點</th><th>大假剩餘</th><th>例假剩餘</th><th>事假剩餘</th><th></th></tr></thead><tbody>"+rows+"</tbody></table></div>"+
       '<p class="small">撳「管理」可以改員工姓名、編號、手機、階級、站點、入職日期同假期日數，或者停用帳戶。</p>';
   }
-  h += viewHRPayroll();
+  if(!isHrAdmin()) h += viewHRPayroll();
   return h;
 }
 /* ---------- HR 專區：計糧 / 糧單 / 福利（香港法例） ---------- */
@@ -3187,7 +3187,7 @@ function viewAnalytics(){
     '<div class="card">'+barChart("員工工作記錄排行",countBy(records,r=>{const p=person(r.personId);return p?p.name:"—";}))+"</div>"+
     '<div class="card">'+barChart("假期類型分佈",countBy(leaves,r=>({annual:"大假",rest:"例假",personal:"事假",sick:"病假",other:"其他"}[r.type]||r.type)))+"</div>"+
     '<div class="card">'+barChart("申請類型分佈",countBy(reqs,r=>({material:"物資",repair:"維修",makeup:"補打卡",other:"其他"}[r.kind]||r.kind)))+"</div>"+
-    (isCompanyRole()?viewLabourAnalysis(ui.payPeriod||todayStr().slice(0,7)):"")+
+    (isHrAdmin()?viewLabourAnalysis(ui.payPeriod||todayStr().slice(0,7)):"")+
     viewExportCenter();
 }
 const EXPORT_SETS = {
