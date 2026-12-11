@@ -2711,7 +2711,7 @@ async function fillEquipPhotos(){
 }
 function equipFieldsHtml(e){
   e=e||{};
-  return '<label class="field">公司編號<input type="text" id="eqCode" value="'+esc(e.code||"")+'"></label>'+
+  return '<label class="field">公司編號<input type="text" id="eqCode" value="'+esc(e.code||nextEquipCode())+'"></label>'+
   '<label class="field">名稱 <span class="req">*</span><input type="text" id="eqName" value="'+esc(e.name||"")+'"></label>'+
   '<label class="field">機種<input type="text" id="eqModel" value="'+esc(e.model||"")+'"></label>'+
   '<label class="field">序號<input type="text" id="eqSerial" value="'+esc(e.serialNo||"")+'"></label>'+
@@ -2724,6 +2724,11 @@ function equipFieldsHtml(e){
   '<label class="btn secondary" style="cursor:pointer">📷 拍攝相片<input type="file" id="eqPhotoCam" accept="image/*" capture="environment" style="display:none"></label>'+
   '<label class="btn secondary" style="cursor:pointer">🖼️ 選擇檔案<input type="file" id="eqPhotoFile" accept="image/*" style="display:none"></label>'+
   '</div></div>';
+}
+function nextEquipCode(){
+  let max=0;
+  state.equipment.forEach(e=>{const m=String(e.code||"").match(/(\d+)\s*$/);if(m)max=Math.max(max,Number(m[1]));});
+  return "EQ-"+String(max+1).padStart(3,"0");
 }
 function openEquipEdit(id){
   const e=state.equipment.find(x=>x.id===id); if(!e)return;
@@ -2770,7 +2775,7 @@ function openAddResource(kind){
         '<label class="field">安全庫存<input type="number" id="rsSafety" value="5" min="0"></label>'+
         '<label class="field">單位<input type="text" id="rsUnit" value="件"></label>'
       : '<label class="field">設備分類<select id="rsCategory">'+EQUIP_CATS.map(c=>'<option>'+c+'</option>').join("")+'</select></label>'+
-        '<label class="field">設備編號<input type="text" id="rsCode"></label>'+
+        '<label class="field">公司編號（自動生成，可改）<input type="text" id="rsCode" value="'+nextEquipCode()+'"></label>'+
         '<label class="field">機種<input type="text" id="rsModel"></label>'+
         '<label class="field">序號<input type="text" id="rsSerial"></label>'+
         '<label class="field">購買日期<input type="date" id="rsPurchase"></label>'+
