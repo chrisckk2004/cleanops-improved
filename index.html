@@ -1113,7 +1113,9 @@ function viewSiteRoster(){
     '" onchange="ui.rosterDate=this.value;render()"></label>'+
     '<input type="search" id="rosterQ" placeholder="🔍 指定人名／員工編號" value="'+esc(ui.rosterQ||"")+
     '" oninput="ui.rosterQ=this.value;render();const el=document.getElementById(\'rosterQ\');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}">'+
-    '<span class="small">'+(isCompanyRole()?"全公司所有地盤":"只顯示你所屬地盤")+"</span></div>";
+    '<span class="small">'+(isCompanyRole()?"全公司所有地盤":"只顯示你所屬地盤")+"</span>"+
+    '<button class="btn secondary small-btn" onclick="exportRoster(\'excel\')">📊 輸出 Excel</button>'+
+    '<button class="btn secondary small-btn" onclick="exportRoster(\'pdf\')">📄 輸出 PDF</button></div>';
   if(!people.length) return h+emptyState("👥","冇符合地盤／人名條件嘅員工。");
   for(const sid of siteIds){
     const staff = people.filter(p=>(p.siteId||"none")===sid);
@@ -1141,6 +1143,46 @@ function viewSiteRoster(){
       }).join("")+"</tbody></table></div></div>";
   }
   return h;
+}
+function rosterExportRows(){
+  const m=me(), date=ui.rosterDate||todayStr();
+  const siteFilter=ui.rosterSite||"all";
+  const q=(ui.rosterQ||"").trim().toLowerCase();
+  const people=state.people.filter(p=>p.isActive!==false &&
+    (isCompanyRole() || p.siteId===m.siteId) &&
+    (siteFilter==="all" || (p.siteId||"none")===siteFilter) &&
+    (!q || p.name.toLowerCase().includes(q) || (p.code||"").toLowerCase().includes(q)));
+  const att=state.attendance.filter(a=>a.date===date);
+  return {date, rows:people.map(p=>{
+    const segs=att.filter(x=>x.personId===p.id).sort((x,y)=>String(x.clockIn).localeCompare(String(y.clockIn)));
+    const a=segs.find(x=>x.clockIn&&!x.clockOut)||segs[segs.length-1];
+    const st=!needsClockIn(p.role)?"不用打卡":!a?"未打卡":a.clockOut?"已下班":"在崗"+(a.late?"（遲到）":"");
+    const gps=(lat,lng)=>lat!=null&&lng!=null?lat+","+lng:"";
+    return [date, p.siteId?site(p.siteId).name:"未指派地盤", p.name, ROLES[p.role].label, p.code||"",
+      (a&&a.locationName)||locationName(p.workLocationId)||"", segs.length||0,
+      segs.map(x=>x.clockIn).join(" / "), a?gps(a.inLat,a.inLng):"",
+      segs.map(x=>x.clockOut||"進行中").join(" / "), a?gps(a.outLat,a.outLng):"", st];
+  })};
+}
+function exportRoster(fmt){
+  const {date,rows}=rosterExportRows();
+  const head=["日期","地盤","姓名","角色","員工編號","工作地點","段數","上班時間","上班 GPS","下班時間","下班 GPS","狀態"];
+  if(!rows.length){ toast("冇符合條件嘅員工可以輸出。"); return; }
+  if(fmt==="excel"){
+    const csv="\ufeff"+[head,...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"出勤列表-"+date+".csv");
+    toast("已輸出 Excel（CSV），共 "+rows.length+" 人。");
+    return;
+  }
+  const w=window.open("","_blank");
+  if(!w){ toast("瀏覽器封鎖咗彈出視窗，請允許彈出視窗再試。"); return; }
+  w.document.write("<html><head><meta charset='utf-8'><title>出勤列表 "+date+"</title>"+
+    "<style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#0f3b4c;color:#fff}</style></head><body>"+
+    "<h2>新發清潔 — 出勤列表（"+date+"）</h2><table><thead><tr>"+
+    head.map(x=>"<th>"+esc(x)+"</th>").join("")+"</tr></thead><tbody>"+
+    rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+
+    "</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close();
 }
 function viewAttendance(){
   const m = me(), a = myAttendanceToday();
