@@ -2212,6 +2212,7 @@ function viewEquipment(){
         '<button class="btn secondary small-btn" onclick="openEquipTransfer(\''+e.id+'\')">轉移站點</button>':"")+
       "</div></article>").join("")+"</div>"
     :emptyState("🔧","暫時冇設備記錄。"))+
+    repairRequestList()+
     movementHistory();
 }
 function addDaysStr(base,n){ return dstr(addDays(new Date(base+"T00:00:00"),n)); }
@@ -3491,32 +3492,83 @@ async function requestMaterial(id){
   save(); render();
   toast("申領已提交，主管審批後會通知你。");
 }
-async function requestRepair(id){
+const REPAIR_STATUS = {pending:"⏳ 待處理", approved:"✅ 已批准／處理中", rejected:"❌ 已拒絕"};
+function requestRepair(id){
   const x = state.equipment.find(e=>e.id===id); if(!x) return;
+  openModal('<h2>🛠️ 申請維修</h2>'+
+    '<p class="muted">設備：<strong>'+esc(x.name)+'</strong>（'+esc(x.code||"—")+'）· '+esc(site(x.siteId).name)+' · 現況：'+esc(x.status)+'</p>'+
+    '<label class="field">維修內容（故障情況）<textarea id="rpContent" rows="4" placeholder="例如：吸塵機吸力減弱，摩打有異響"></textarea></label>'+
+    '<label class="field">申請日期<input type="date" id="rpDate" value="'+todayStr()+'"></label>'+
+    '<div class="field"><span>故障相片</span><div class="btn-row">'+
+    '<label class="btn secondary" style="cursor:pointer">📷 拍攝相片<input type="file" id="rpPhotosCam" accept="image/*" capture="environment" multiple style="display:none"></label>'+
+    '<label class="btn secondary" style="cursor:pointer">🖼️ 選擇檔案<input type="file" id="rpPhotosFile" accept="image/*" multiple style="display:none"></label>'+
+    '</div></div>'+
+    '<p class="muted">申請狀況：提交後為「⏳ 待處理」，主管批准後會更新。</p>'+
+    '<div class="btn-row"><button class="btn" onclick="submitRepair(\''+x.id+'\')">提交申請</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function submitRepair(id){
+  const x = state.equipment.find(e=>e.id===id); if(!x) return;
+  const content = $("rpContent").value.trim();
+  if(!content){ formError("請填寫維修內容。"); return; }
+  const date = $("rpDate").value || todayStr();
+  const files = [...($("rpPhotosCam").files||[]), ...($("rpPhotosFile").files||[])];
   if(MODE==="cloud"){
-    const {error} = await sb.from("queue_items").insert({
-      kind:"repair", title:"報修："+x.name+"（"+x.code+"）",
-      detail:site(x.siteId).name+"設備狀態："+x.status,
-      site_id:x.siteId, requested_by:me().id, resource_id:x.id});
+    const {data, error} = await sb.from("queue_items").insert({
+      kind:"repair", title:"報修："+x.name+"（"+x.code+"）", detail:content,
+      site_id:x.siteId, requested_by:me().id, resource_id:x.id, request_date:date})
+      .select("id").single();
     if(error){ cloudFail(error); return; }
-    if(isManagerRole()){
-      const up = await sb.from("resources").update({status:"待維修"}).eq("id",x.id);
-      if(up.error) console.error(up.error);
+    if(files.length && data){
+      const paths=[];
+      for(let i=0;i<files.length;i++){
+        const ext=(files[i].name.split(".").pop()||"jpg").toLowerCase();
+        const path=data.id+"/repair-"+Date.now()+"-"+i+"."+ext;
+        const up=await sb.storage.from("repair-photos").upload(path,files[i]);
+        if(!up.error) paths.push(path);
+      }
+      if(paths.length) await sb.from("queue_items").update({photo_paths:paths}).eq("id",data.id);
     }
-    await refreshCloud();
-    toast("報修已提交，主管會收到通知跟進。");
+    if(isManagerRole()) await sb.from("resources").update({status:"待維修"}).eq("id",x.id);
+    closeModal(); await refreshCloud();
+    toast("維修申請已提交（⏳ 待處理），主管會收到通知跟進。");
     return;
   }
   state.counters.req++;
   state.requests.push({id:"R"+state.counters.req, kind:"repair",
-    title:"報修："+x.name+"（"+x.code+"）", detail:site(x.siteId).name+"設備狀態："+x.status,
-    siteId:x.siteId, byId:me().id, status:"pending", date:todayStr()});
+    title:"報修："+x.name+"（"+x.code+"）", detail:content,
+    siteId:x.siteId, byId:me().id, status:"pending", date, requestDate:date, photoPaths:[]});
   x.status = "待維修";
-  notifyManagers(x.siteId,"設備報修待跟進",me().name+" 報修「"+x.name+"」（"+x.code+"）。","workbench","");
-  save(); render();
-  toast("報修已提交，主管會收到通知跟進。");
+  notifyManagers(x.siteId,"設備報修待跟進",me().name+" 報修「"+x.name+"」："+content,"equipment","");
+  save(); closeModal(); render();
+  toast("維修申請已提交（⏳ 待處理）。");
 }
-
+function repairRequestList(){
+  const list=(state.requests||[]).filter(r=>r.kind==="repair")
+    .sort((a,b)=>String(b.requestDate||b.date).localeCompare(String(a.requestDate||a.date)));
+  setTimeout(fillRepairPhotos,50);
+  if(!list.length) return '<h2 style="margin-top:1.2rem">🛠️ 維修申請記錄</h2>'+emptyState("🛠️","暫時未有維修申請。");
+  return '<h2 style="margin-top:1.2rem">🛠️ 維修申請記錄（'+list.length+'）</h2><div class="grid cards">'+
+    list.map(r=>{
+      const by=person(r.byId);
+      const photos=(r.photoPaths||[]).map(path=>'<img data-repair-photo="'+esc(path)+'" alt="故障相片" style="width:120px;height:120px;object-fit:cover;border-radius:8px;margin:4px">').join("");
+      return '<article class="card"><div class="task-head"><span class="tag">'+esc(site(r.siteId).name)+'</span>'+
+        '<span class="badge '+(r.status==="approved"?"st-completed":r.status==="rejected"?"pri-urgent":"st-pending_accept")+'">'+(REPAIR_STATUS[r.status]||esc(r.status))+'</span></div>'+
+        '<div class="task-title">'+esc(r.title)+'</div>'+
+        '<p>'+esc(r.detail)+'</p>'+
+        '<div class="meta"><span>📅 申請日期：'+esc(r.requestDate||r.date||"—")+'</span>'+
+        '<span>👤 申請人：'+esc(by?by.name:"—")+'</span></div>'+
+        (photos?'<div>'+photos+'</div>':"")+'</article>';
+    }).join("")+'</div>';
+}
+async function fillRepairPhotos(){
+  if(MODE!=="cloud") return;
+  for(const img of document.querySelectorAll("[data-repair-photo]")){
+    if(img.src) continue;
+    const {data,error}=await sb.storage.from("repair-photos").createSignedUrl(img.dataset.repairPhoto,3600);
+    if(!error && data) img.src=data.signedUrl;
+  }
+}
 /* ---------- 知識庫 ---------- */
 /* 知識庫教材：video / link / pdf */
 const KB_MEDIA_LABEL = {video:"🎬 影片教材", link:"🔗 連結教材", pdf:"📄 PDF 教材", image:"🖼️ 圖片教材"};
@@ -4139,7 +4191,7 @@ async function loadCloudData(){
       date:s.work_date, start:(s.start_time||"").slice(0,5), end:(s.end_time||"").slice(0,5), title:s.title||""})),
     requests: rows.requests.map(r=>({id:r.id, kind:r.kind, title:r.title, detail:r.detail||"",
       siteId:r.site_id, byId:r.requested_by, status:r.status, date:(r.created_at||"").slice(0,10),
-      resourceId:r.resource_id})),
+      resourceId:r.resource_id, photoPaths:r.photo_paths||[], requestDate:r.request_date||""})),
     notifications: rows.notifications.map(n=>({id:n.id, toPersonId:n.recipient_id, title:n.title,
       body:n.body||"", page:n.page||"notifications", taskId:n.work_order_id||"",
       read:!!n.is_read, at:fmtStamp(n.created_at)})),
