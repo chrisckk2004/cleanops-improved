@@ -2172,9 +2172,14 @@ function movementHistory(){
     :'<p class="small">暫時未有記錄。</p>');
 }
 function viewMaterials(){
+  const tab = ui.matTab || "stock";
+  const tabs = '<div class="btn-row" style="margin-bottom:.8rem">'+
+    '<button class="btn '+(tab==="stock"?"":"secondary")+'" onclick="ui.matTab=\'stock\';render()">📦 地盤存貨出入紀錄</button>'+
+    '<button class="btn '+(tab==="monthly"?"":"secondary")+'" onclick="ui.matTab=\'monthly\';render()">🗓️ 每月向公司申請物資</button></div>';
+  if(tab==="monthly") return "<h1>🧴 物資管理</h1>"+tabs+viewMonthlyMaterial();
   const list = scopedMaterials();
   const low = list.filter(x=>x.stock<x.safety);
-  return "<h1>🧴 物資管理</h1>"+
+  return "<h1>🧴 物資管理</h1>"+tabs+
     (low.length?'<div class="alert warn">⚠️ '+low.length+" 項物資低於安全庫存："+
       low.map(x=>esc(x.name)).join("、")+"</div>":"")+
     (isManagerRole()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資</button></div>':"")+
@@ -2193,6 +2198,117 @@ function viewMaterials(){
         "</div></article>"; }).join("")+"</div>"
     :emptyState("🧴","暫時冇物資記錄。"))+
     warehouseSummary()+movementHistory();
+}
+let matDraft = null;
+function viewMonthlyMaterial(){
+  const list=(state.requests||[]).filter(r=>r.kind==="monthly_material")
+    .sort((a,b)=>String(b.period||b.date).localeCompare(String(a.period||a.date)));
+  setTimeout(fillMaterialPhotos,50);
+  return '<p class="muted">每月填一次表格向公司申請物資：產品名、圖片、申請數量，可加多種產品。</p>'+
+    '<div class="btn-row"><button class="btn" onclick="openMonthlyMaterial()">➕ 填寫每月申請表</button></div>'+
+    '<h2 style="margin-top:1rem">申請記錄（'+list.length+'）</h2>'+
+    (list.length?'<div class="grid cards">'+list.map(r=>{
+      const by=person(r.byId);
+      const lines=(r.lines||[]).map(l=>'<div style="display:flex;gap:.6rem;align-items:center;margin:.3rem 0">'+
+        (l.photo?'<img data-material-photo="'+esc(l.photo)+'" alt="產品圖片" style="width:56px;height:56px;object-fit:cover;border-radius:8px">':'<span style="width:56px;text-align:center">🧴</span>')+
+        '<span><strong>'+esc(l.name)+'</strong> × '+esc(String(l.qty))+' '+esc(l.unit||"")+'</span></div>').join("");
+      return '<article class="card"><div class="task-head"><span class="tag">'+esc(site(r.siteId).name)+'</span>'+
+        '<span class="badge '+(r.status==="approved"?"st-completed":r.status==="rejected"?"pri-urgent":"st-pending_accept")+'">'+(REPAIR_STATUS[r.status]||esc(r.status))+'</span></div>'+
+        '<div class="task-title">🗓️ '+esc(r.period||"")+' 物資申請</div>'+lines+
+        '<div class="meta"><span>👤 申請人：'+esc(by?by.name:"—")+'</span><span>📅 '+esc(r.requestDate||r.date||"—")+'</span></div>'+
+        (isManagerRole()&&r.status==="pending"?
+          '<div class="btn-row"><button class="btn small-btn" onclick="decideRequest(\''+r.id+'\',true)">✔️ 批准</button>'+
+          '<button class="btn warn small-btn" onclick="decideRequest(\''+r.id+'\',false)">✕ 駁回</button></div>':"")+
+        '</article>';
+    }).join("")+'</div>':emptyState("🗓️","暫時未有每月申請。"));
+}
+function openMonthlyMaterial(){
+  const now=new Date();
+  matDraft={period:now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0"),
+    siteId:(me().siteId||(state.sites[0]||{}).id||""), lines:[{name:"",custom:"",qty:1,unit:"件"}]};
+  renderMonthlyForm();
+}
+function matProductOptions(sel){
+  const names=[...new Set(scopedMaterials().map(x=>x.name))];
+  return '<option value="">— 選擇產品 —</option>'+
+    names.map(n=>'<option value="'+esc(n)+'"'+(sel===n?" selected":"")+'>'+esc(n)+'</option>').join("")+
+    '<option value="__other__"'+(sel==="__other__"?" selected":"")+'>其他（自填）</option>';
+}
+function renderMonthlyForm(){
+  const d=matDraft; if(!d) return;
+  openModal('<h2>🗓️ 每月向公司申請物資</h2>'+
+    '<label class="field">申請月份<input type="month" id="mmPeriod" value="'+esc(d.period)+'"></label>'+
+    '<label class="field">地盤<select id="mmSite">'+state.sites.map(s=>'<option value="'+s.id+'"'+(d.siteId===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select></label>'+
+    d.lines.map((l,i)=>
+      '<div style="border:1px solid var(--border,#ddd);border-radius:.8rem;padding:.7rem;margin:.6rem 0">'+
+      '<strong>產品 '+(i+1)+'</strong>'+
+      '<label class="field">產品名<select id="mmName'+i+'">'+matProductOptions(l.name)+'</select></label>'+
+      '<label class="field">其他產品名（如選「其他」先填）<input id="mmCustom'+i+'" value="'+esc(l.custom||"")+'" placeholder="例如：消毒噴霧"></label>'+
+      '<div style="display:flex;gap:.6rem"><label class="field" style="flex:1">申請數量<input type="number" id="mmQty'+i+'" min="1" value="'+l.qty+'"></label>'+
+      '<label class="field" style="flex:1">單位<input id="mmUnit'+i+'" value="'+esc(l.unit||"件")+'"></label></div>'+
+      '<div class="field"><span>產品圖片</span><div class="btn-row">'+
+      '<label class="btn secondary small-btn" style="cursor:pointer">📷 拍攝<input type="file" id="mmCam'+i+'" accept="image/*" capture="environment" style="display:none"></label>'+
+      '<label class="btn secondary small-btn" style="cursor:pointer">🖼️ 上傳<input type="file" id="mmFile'+i+'" accept="image/*" style="display:none"></label>'+
+      (d.lines.length>1?'<button class="btn warn small-btn" onclick="matRemoveLine('+i+')">刪除此項</button>':"")+
+      '</div></div></div>').join("")+
+    '<div class="btn-row"><button class="btn secondary" onclick="matAddLine()">➕ 加其他種類</button></div>'+
+    '<div class="btn-row" style="margin-top:.8rem"><button class="btn" onclick="submitMonthlyMaterial()">提交申請</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+function matSyncDraft(){
+  const d=matDraft; if(!d) return;
+  d.period=$("mmPeriod").value; d.siteId=$("mmSite").value;
+  d.lines=d.lines.map((l,i)=>({name:$("mmName"+i).value, custom:$("mmCustom"+i).value.trim(),
+    qty:Number($("mmQty"+i).value)||0, unit:$("mmUnit"+i).value.trim()||"件",
+    cam:$("mmCam"+i).files[0]||l.cam||null, file:$("mmFile"+i).files[0]||l.file||null}));
+}
+function matAddLine(){ matSyncDraft(); matDraft.lines.push({name:"",custom:"",qty:1,unit:"件"}); renderMonthlyForm(); }
+function matRemoveLine(i){ matSyncDraft(); matDraft.lines.splice(i,1); renderMonthlyForm(); }
+async function submitMonthlyMaterial(){
+  matSyncDraft();
+  const d=matDraft;
+  const lines=d.lines.map(l=>({name:l.name==="__other__"?l.custom:l.name, qty:l.qty, unit:l.unit, cam:l.cam, file:l.file}))
+    .filter(l=>l.name&&l.qty>0);
+  if(!d.period){ formError("請選擇申請月份。"); return; }
+  if(!lines.length){ formError("請至少填一項產品同數量。"); return; }
+  if(MODE==="cloud"){
+    const {data,error}=await sb.from("queue_items").insert({
+      kind:"monthly_material", title:d.period+" 每月物資申請",
+      detail:lines.map(l=>l.name+" ×"+l.qty+l.unit).join("、"),
+      site_id:d.siteId, requested_by:me().id, period:d.period,
+      request_date:todayStr(), lines:lines.map(l=>({name:l.name,qty:l.qty,unit:l.unit,photo:""}))})
+      .select("id").single();
+    if(error){ cloudFail(error); return; }
+    let changed=false;
+    for(let i=0;i<lines.length;i++){
+      const f=lines[i].cam||lines[i].file; if(!f) continue;
+      const ext=(f.name.split(".").pop()||"jpg").toLowerCase();
+      const path=data.id+"/line"+i+"-"+Date.now()+"."+ext;
+      const up=await sb.storage.from("material-photos").upload(path,f);
+      if(!up.error){ lines[i].photo=path; changed=true; }
+    }
+    if(changed) await sb.from("queue_items").update({
+      lines:lines.map(l=>({name:l.name,qty:l.qty,unit:l.unit,photo:l.photo||""}))}).eq("id",data.id);
+    closeModal(); await refreshCloud();
+    toast("每月物資申請已提交（⏳ 待處理）。");
+    return;
+  }
+  state.counters.req++;
+  state.requests.push({id:"R"+state.counters.req, kind:"monthly_material",
+    title:d.period+" 每月物資申請", detail:lines.map(l=>l.name+" ×"+l.qty).join("、"),
+    siteId:d.siteId, byId:me().id, status:"pending", date:todayStr(), requestDate:todayStr(),
+    period:d.period, lines:lines.map(l=>({name:l.name,qty:l.qty,unit:l.unit,photo:""})), photoPaths:[]});
+  notifyManagers(d.siteId,"每月物資申請待審批",me().name+" 提交 "+d.period+" 物資申請。","materials","");
+  save(); closeModal(); render();
+  toast("每月物資申請已提交（⏳ 待處理）。");
+}
+async function fillMaterialPhotos(){
+  if(MODE!=="cloud") return;
+  for(const img of document.querySelectorAll("[data-material-photo]")){
+    if(img.src) continue;
+    const {data,error}=await sb.storage.from("material-photos").createSignedUrl(img.dataset.materialPhoto,3600);
+    if(!error && data) img.src=data.signedUrl;
+  }
 }
 function viewEquipment(){
   const list = scopedEquipment();
@@ -4191,7 +4307,7 @@ async function loadCloudData(){
       date:s.work_date, start:(s.start_time||"").slice(0,5), end:(s.end_time||"").slice(0,5), title:s.title||""})),
     requests: rows.requests.map(r=>({id:r.id, kind:r.kind, title:r.title, detail:r.detail||"",
       siteId:r.site_id, byId:r.requested_by, status:r.status, date:(r.created_at||"").slice(0,10),
-      resourceId:r.resource_id, photoPaths:r.photo_paths||[], requestDate:r.request_date||""})),
+      resourceId:r.resource_id, photoPaths:r.photo_paths||[], requestDate:r.request_date||"", lines:r.lines||[], period:r.period||""})),
     notifications: rows.notifications.map(n=>({id:n.id, toPersonId:n.recipient_id, title:n.title,
       body:n.body||"", page:n.page||"notifications", taskId:n.work_order_id||"",
       read:!!n.is_read, at:fmtStamp(n.created_at)})),
