@@ -7435,8 +7435,130 @@ initApp();
 </script>
 <script>
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(()=>{}));
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").then(reg => {
+      const promptUpdate = () => {
+        if (document.getElementById("swUpdateBar")) return;
+        const bar = document.createElement("div");
+        bar.id = "swUpdateBar";
+        bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:150px;z-index:10000;background:#0b3b39;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 28px rgba(0,0,0,.3);font-size:14px";
+        bar.innerHTML = "<span style='flex:1'>🔄 有新版本可用</span>";
+        const ok = document.createElement("button");
+        ok.textContent = "撳此更新";
+        ok.style.cssText = "background:#14b8a6;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer";
+        ok.onclick = () => location.reload();
+        const later = document.createElement("button");
+        later.textContent = "稍後";
+        later.style.cssText = "background:none;color:#cfe;border:none;cursor:pointer";
+        later.onclick = () => bar.remove();
+        bar.appendChild(ok); bar.appendChild(later);
+        document.body.appendChild(bar);
+      };
+      reg.addEventListener("updatefound", () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener("statechange", () => {
+          if (nw.state === "installed" && navigator.serviceWorker.controller) promptUpdate();
+        });
+      });
+      let firstController = !navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (firstController) { firstController = false; return; }
+        promptUpdate();
+      });
+      setInterval(() => reg.update().catch(()=>{}), 30 * 60 * 1000);
+    }).catch(()=>{});
+  });
 }
+</script>
+
+<script>
+/* 安裝教學彈窗：未安裝 PWA 先顯示，關閉後 7 日內唔再彈；已安裝（standalone）永遠唔彈 */
+(function(){
+try{
+ var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+ if(standalone) return;
+ var last = +(localStorage.getItem('xinfa-install-dismissed')||0);
+ if(Date.now()-last < 7*24*3600*1000) return;
+ var ua = navigator.userAgent||'';
+ var isIOS = /iphone|ipad|ipod/i.test(ua);
+ var isHarmony = /harmonyos|huawei|honor/i.test(ua);
+ var steps = isIOS
+   ? '🍎 iPhone Safari：<br>1. 撳底部分享按鈕「⬆️」<br>2. 揀「加入主畫面」<br>3. 撳「加入」，之後撳圖示全屏開'
+   : isHarmony
+   ? '🌐 鴻蒙瀏覽器：<br>1. 撳選單按鈕<br>2. 揀「加入主畫面」<br>3. 確認，之後撳圖示全屏開'
+   : '🤖 Android Chrome：<br>1. 撳右上角「⋮」選單<br>2. 揀「安裝應用程式」或「加入主畫面」<br>3. 確認安裝，之後撳「新發」圖示全屏開';
+ setTimeout(function(){
+  if(document.getElementById('installCard'))return;
+  var card=document.createElement('div');card.id='installCard';
+  card.style.cssText='position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:#fff;color:#123;border-radius:16px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);font-size:14px;line-height:1.7';
+  card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b>📱 安裝新發清潔到主畫面</b><button id="installClose" style="background:none;border:none;font-size:18px;cursor:pointer">✕</button></div><div style="margin-top:6px">'+steps+'</div><button id="installOk" style="margin-top:10px;background:#0f766e;color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer">知道了</button>';
+  document.body.appendChild(card);
+  function dismiss(){try{localStorage.setItem('xinfa-install-dismissed',String(Date.now()));}catch(e){}card.remove();}
+  card.querySelector('#installClose').onclick=dismiss;
+  card.querySelector('#installOk').onclick=dismiss;
+ }, 2500);
+}catch(e){}
+})();
+</script>
+
+<style>
+#aiChatBtn{position:fixed;right:16px;bottom:84px;z-index:9998;background:#0f766e;color:#fff;border:none;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
+#aiChatBox{position:fixed;right:12px;bottom:142px;z-index:9999;width:min(360px,calc(100vw - 24px));max-height:70vh;display:none;flex-direction:column;background:#fff;color:#123;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden;font-size:14px}
+#aiChatBox.open{display:flex}
+#aiChatHead{background:#0f766e;color:#fff;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+#aiChatHead button{background:none;border:none;color:#fff;font-size:18px;cursor:pointer}
+#aiChatMsgs{padding:12px;overflow-y:auto;flex:1;background:#f4f7f7}
+.aiMsg{margin:6px 0;padding:9px 12px;border-radius:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.aiMsg.bot{background:#e6f2f0;margin-right:32px}
+.aiMsg.me{background:#0f766e;color:#fff;margin-left:32px}
+#aiChatQuick{padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;background:#fff;border-top:1px solid #e3eaea}
+#aiChatQuick button{border:1px solid #0f766e;color:#0f766e;background:#fff;border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer}
+#aiChatForm{display:flex;border-top:1px solid #e3eaea}
+#aiChatInput{flex:1;border:none;padding:12px;font-size:14px;outline:none}
+#aiChatSend{background:#0f766e;color:#fff;border:none;padding:0 18px;font-weight:700;cursor:pointer}
+</style>
+
+<script>
+/* AI 智能客服（純前端規則式，唔使外部 API、無費用；將來可接真 AI 模型。聊天記錄只存本機） */
+(function(){
+var KB=[
+{k:['打卡','gps','上班','下班','clock','考勤'],a:'打卡方法：去「🕘 打卡」頁，揀今段工作地盤同地點，撳「上班打卡」；收工撳「下班打卡」。一日可以多段打卡，唔同地盤分開計。唔喺電子圍欄內都打到，會顯示 ⚠️ 提示。董事／管理層／HR／物資管理員／客人唔使打卡。'},
+{k:['請假','假期','leave','大假','例假','事假'],a:'請假：去「👥 人事」頁睇自己大假／例假／事假餘額，撳「申請假期」揀日期（日數自動計），提交後上司批核會通知你。'},
+{k:['派工','工單','派單','work order','任務'],a:'派工：主管以上去工單頁撳新增／派工，揀地盤、員工、優先級，可影派工相。員工接受→開始→完成時影施工前後相交報告，主管審批或退回。'},
+{k:['計糧','人工','payroll','糧單','強積金','mpf','散工'],a:'計糧：HR／管理層去「👥 人事」頁頂 HR 專區，揀月份生成計糧；散工日薪×日數、支票、唔計 MPF 都支援；一個員工多工種／多時段分開計，合併糧單可列印 PDF。員工喺人事頁睇自己糧單。'},
+{k:['加員工','新增員工','new employee','註冊員工'],a:'加員工：管理層／主管／隊長／HR 去「👥 人事」撳「➕ 新增員工」，填名、電話、角色、地盤、人工同出糧方式，可影身份證／住址／銀行證明上傳。系統會畀臨時密碼，員工用電話號碼登入。'},
+{k:['忘記密碼','唔記得密碼','password','重設密碼','forgot'],a:'忘記密碼：登入頁撳「忘記密碼」，用電郵帳戶會收到重設連結。手機號碼帳戶請聯絡管理員喺人事頁重設／畀新臨時密碼。'},
+{k:['登入','login','入唔到','登入唔到'],a:'登入：用手機號碼或電郵＋密碼。如果顯示舊版面或錯誤，關閉所有分頁重新開 https://2519culture.com/ ，系統會自動攞最新版。'},
+{k:['物資','申請物資','庫存','低存量'],a:'物資：去「🧴 物資」頁睇地盤存貨、出入記錄；每月申請用表格一次勾選多種產品，主管／隊長只可申請自己地盤，管理層審批。清潔員同外圍隊員冇物資功能。'},
+{k:['工作記錄','記錄','影相','相片'],a:'工作記錄：去「📚 工作記錄」新增，填項目、地點、內容，撳 📷 直接影相或揀相，可用 🎙️ 語音輸入。隊長可改／刪團隊記錄，可按日／星期／月匯出報告。'},
+{k:['安全巡查','巡查','safety'],a:'安全巡查（主管以上）：去「🦺 安全巡查」揀地盤日期，10 項逐項評級，影相記錄問題，跟進事項派負責人同期限，逾期會紅字提醒。'},
+{k:['月結單','收費','付款','billing','費用'],a:'收費／月結單：管理層去系統管理／公司設定睇計劃、月結單同付款狀態，可列印 PDF 或匯出 Excel。付款方式有信用卡、轉數快、銀行轉賬、PayMe、支付寶、微信。'},
+{k:['語言','language','英文','泰文','english'],a:'轉語言：頁首 🌐 選擇器揀語言，10 種語言即時切換，記喺你部手機。'},
+{k:['安裝','install','主畫面','app'],a:'安裝到主畫面：Android Chrome 選單「安裝應用程式／加入主畫面」；iPhone Safari 分享→「加入主畫面」；鴻蒙瀏覽器選單「加入主畫面」。之後撳圖示全屏開。'},
+{k:['更新','新版本','update','舊版'],a:'系統會自動檢查新版本，有更新會彈「有新版本，撳此更新」提示，撳一下就更新，唔會喺填表途中強制刷新。'},
+{k:['你好','hello','hi'],a:function(){var r='';try{r=(typeof state!=='undefined'&&state&&state.profile&&state.profile.role)?'你而家係「'+state.profile.role+'」角色，':'';}catch(e){}return '你好 👋 '+r+'我係 AI 客服，可以問我點打卡、請假、派工、計糧、加員工、忘記密碼等問題。';}}
+];
+var QUICK=['點打卡？','點請假？','點派工？','點計糧？','點加員工？','忘記密碼點算？'];
+var btn=document.createElement('button');btn.id='aiChatBtn';btn.textContent='💬 AI 客服';
+var box=document.createElement('div');box.id='aiChatBox';
+box.innerHTML='<div id="aiChatHead"><span>💬 AI 智能客服</span><button id="aiChatClose" aria-label="關閉">✕</button></div><div id="aiChatMsgs"></div><div id="aiChatQuick"></div><form id="aiChatForm"><input id="aiChatInput" placeholder="輸入問題，例如：收費幾多？" autocomplete="off"><button id="aiChatSend" type="submit">傳送</button></form>';
+document.body.appendChild(btn);document.body.appendChild(box);
+var msgs=box.querySelector('#aiChatMsgs');
+function add(text,who){var d=document.createElement('div');d.className='aiMsg '+who;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;
+ try{var h=JSON.parse(localStorage.getItem('xinfa-ai-chat-app')||'[]');h.push({who:who,text:text,t:Date.now()});localStorage.setItem('xinfa-ai-chat-app',JSON.stringify(h.slice(-50)));}catch(e){}}
+function answer(q){var s=q.toLowerCase();var best=null,bestScore=0;
+ KB.forEach(function(item){var score=0;item.k.forEach(function(w){if(s.indexOf(w.toLowerCase())>=0)score+=w.length;});if(score>bestScore){bestScore=score;best=item;}});
+ if(best)return typeof best.a==='function'?best.a():best.a;
+ return '唔好意思，我暫時未識答呢條問題 🙏\n你可以撳上面常見問題，或者登記免費試用 30 天，專人會聯絡你詳細解答；亦可留低聯絡資料喺登記表。';}
+function ask(q){if(!q.trim())return;add(q,'me');setTimeout(function(){add(answer(q),'bot');},350);}
+var quickBox=box.querySelector('#aiChatQuick');
+QUICK.forEach(function(q){var b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=function(){ask(q);};quickBox.appendChild(b);});
+var welcomed=false;
+btn.onclick=function(){box.classList.toggle('open');if(box.classList.contains('open')&&!welcomed){welcomed=true;add('你好 👋 我係 AI 客服，可以教你用系統：打卡、請假、派工、計糧、加員工、忘記密碼。撳下面問題或直接打字問我。','bot');}};
+box.querySelector('#aiChatClose').onclick=function(){box.classList.remove('open');};
+box.querySelector('#aiChatForm').onsubmit=function(e){e.preventDefault();var i=box.querySelector('#aiChatInput');ask(i.value);i.value='';};
+})();
 </script>
 </body>
 </html>

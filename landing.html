@@ -348,6 +348,16 @@ footer .bottom{border-top:1px solid rgba(255,255,255,.15);padding-top:20px;text-
   </div>
 </section>
 
+
+<section id="install" style="padding:56px 20px;background:#f4f7f7">
+<div style="max-width:1000px;margin:0 auto">
+<h2 style="text-align:center;color:#0b3b39">📱 手機安裝教學</h2>
+<p style="text-align:center;color:#456">唔使上架 App Store，瀏覽器開系統加入主畫面，就有 App 圖示全屏使用。</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:24px">
+<div style="background:#fff;border-radius:14px;padding:20px;box-shadow:0 4px 16px rgba(0,0,0,.06)"><h3>🤖 Android（Chrome）</h3><ol style="line-height:1.9;color:#345"><li>Chrome 開 <b>2519culture.com</b></li><li>撳右上角「⋮」選單</li><li>揀「安裝應用程式」或「加入主畫面」</li><li>確認安裝，主畫面出現「新發」圖示</li></ol></div>
+<div style="background:#fff;border-radius:14px;padding:20px;box-shadow:0 4px 16px rgba(0,0,0,.06)"><h3>🍎 iPhone（Safari）</h3><ol style="line-height:1.9;color:#345"><li>Safari 開 <b>2519culture.com</b></li><li>撳底部分享按鈕「⬆️」</li><li>揀「加入主畫面」</li><li>撳「加入」，主畫面出現圖示</li></ol></div>
+<div style="background:#fff;border-radius:14px;padding:20px;box-shadow:0 4px 16px rgba(0,0,0,.06)"><h3>🌐 鴻蒙 HarmonyOS</h3><ol style="line-height:1.9;color:#345"><li>鴻蒙瀏覽器開 <b>2519culture.com</b></li><li>撳選單按鈕</li><li>揀「加入主畫面」</li><li>確認，主畫面出現圖示</li></ol></div>
+</div></div></section>
 <footer>
   <div class="wrap">
     <div class="cols">
@@ -496,6 +506,68 @@ function toggleLang(){
 }
 
 renderTrial();
+</script>
+
+<style>
+#aiChatBtn{position:fixed;right:16px;bottom:18px;z-index:9998;background:#0f766e;color:#fff;border:none;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
+#aiChatBox{position:fixed;right:12px;bottom:76px;z-index:9999;width:min(360px,calc(100vw - 24px));max-height:70vh;display:none;flex-direction:column;background:#fff;color:#123;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden;font-size:14px}
+#aiChatBox.open{display:flex}
+#aiChatHead{background:#0f766e;color:#fff;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+#aiChatHead button{background:none;border:none;color:#fff;font-size:18px;cursor:pointer}
+#aiChatMsgs{padding:12px;overflow-y:auto;flex:1;background:#f4f7f7}
+.aiMsg{margin:6px 0;padding:9px 12px;border-radius:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.aiMsg.bot{background:#e6f2f0;margin-right:32px}
+.aiMsg.me{background:#0f766e;color:#fff;margin-left:32px}
+#aiChatQuick{padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;background:#fff;border-top:1px solid #e3eaea}
+#aiChatQuick button{border:1px solid #0f766e;color:#0f766e;background:#fff;border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer}
+#aiChatForm{display:flex;border-top:1px solid #e3eaea}
+#aiChatInput{flex:1;border:none;padding:12px;font-size:14px;outline:none}
+#aiChatSend{background:#0f766e;color:#fff;border:none;padding:0 18px;font-weight:700;cursor:pointer}
+</style>
+
+<script>
+/* AI 智能客服（純前端規則式，唔使外部 API、無費用；將來可接真 AI 模型。聊天記錄只存本機） */
+(function(){
+var KB=[
+{k:['收費','價錢','幾錢','price','pricing','月費','計劃','plan'],a:'收費好簡單，按員工數計月費：\n• 免費試用 30 天（唔使信用卡）\n• 基本版 HK$30／員工／月\n• 專業版 HK$50／員工／月（最受歡迎，包 HR 計糧、物資、成本分析）\n• 企業版 HK$80／員工／月\n年付 8 折，隨時取消。'},
+{k:['試用','demo','trial','登記','register','免費'],a:'免費試用 30 天，唔使信用卡 👇\n碌去本頁「登記試用」表，填公司名同聯絡資料，我哋會開通你公司嘅 Demo 帳戶。30 天後想繼續就揀計劃付費，唔付費數據會喺寬限期後清除；亦可重新登記。'},
+{k:['登入','login','sign in','帳戶','賬號'],a:'登入好簡單：去 https://2519culture.com/ ，用手機號碼或電郵加密碼登入。員工第一次用，先喺登入頁註冊，再由管理員分配角色同地盤。'},
+{k:['付款','payment','fps','轉數快','payme','支付寶','微信','信用卡','stripe','銀行'],a:'付款方式：信用卡 Visa/Mastercard（經 Stripe 安全付款）、轉數快 FPS、銀行轉賬、PayMe、支付寶香港、微信支付。月付或年付（年付 8 折），試用期唔使信用卡，到期前電郵提醒，附發票收據。'},
+{k:['語言','language','英文','泰文','english','國際'],a:'系統支援 10 種語言：繁體中文、简体中文、English、ไทย、Español、Français、Bahasa Indonesia、Tiếng Việt、हिन्दी、العربية。員工喺自己手機揀語言即時切換，啱晒唔同國籍員工。'},
+{k:['打卡','gps','考勤','attendance','clock'],a:'GPS 打卡：員工手機一撳上班／下班，自動記錄時間同位置，顯示喺唔喺電子圍欄內；一日可多段打卡（唔同地盤時段），冇網絡都可離線打卡，返網絡自動上傳。董事／管理層唔使打卡。'},
+{k:['計糧','人工','payroll','強積金','mpf','散工','日薪','支票','糧單'],a:'HR 計糧專為清潔行業設計：月薪／日薪／散工、支票出糧、唔使強積金嘅散工都計到；一個員工一個月多種工種、唔同時段唔同薪酬都分開計，合併一張糧單。香港 MPF 按法例自動計（5%、上下限），亦有泰國／新加坡／馬來西亞法規包。'},
+{k:['物資','設備','庫存','inventory','equipment'],a:'物資管理：地盤存貨出入、每月向公司申請物資、低存量警告、過期提示、供應商批次、成本分析。設備管理：編號、相片、維修記錄、保養提醒、調撥。'},
+{k:['安全','巡查','safety','inspection'],a:'安全巡查：主管用手機逐項檢查（濕地牌、化學品存放、保護裝備、消防出口等 10 項），影相記錄、跟進事項派人跟、逾期紅字提醒，可匯出 Excel。'},
+{k:['投標','tender','報價','bid'],a:'投標系統：成本計算（人工、設備、消耗品、保險）、中標率評分、競爭對手比較、三個報價情境、畀客人嘅建議書 PDF，中標一撳轉做客戶同地盤。'},
+{k:['取消','cancel','退款','refund','停用'],a:'隨時取消，唔綁約。年付未用月份按比例處理（以合約為準）。取消後數據保留寬限期，之後清除，你亦可先匯出備份。'},
+{k:['容量','儲存','storage','相片','上限','limit'],a:'每個計劃有員工數同相片儲存上限（試用 1GB、基本 5GB、專業 20GB、企業 100GB），後台會顯示用量，接近上限會提示升級，唔會突然停用。'},
+{k:['安全','私隱','privacy','security','數據','資料'],a:'數據安全：每間公司數據完全隔離，角色權限分級，身份證／銀行／人工等敏感資料只限管理層同 HR；操作有審計記錄，可備份還原，HTTPS 加密傳輸。'},
+{k:['聯絡','contact','電話','whatsapp','email','電郵','客服'],a:'想專人聯絡你？填本頁登記試用表留低電話／電郵，我哋會盡快聯絡你示範同解答。'},
+{k:['安裝','install','app','主畫面','pwa','手機'],a:'唔使上架 App Store：用手機瀏覽器開 https://2519culture.com/ ，Android Chrome 撳「安裝應用程式／加入主畫面」，iPhone Safari 撳分享→「加入主畫面」，就有 App 圖示全屏使用。'},
+{k:['工單','派工','work order','任務'],a:'工單派工：主管派工畀員工（可附相片），員工接受→開工→影施工前後相完成報告，主管審批；客人亦可自己落單同評分。'},
+{k:['請假','假期','leave','大假'],a:'請假：員工喺人事頁睇大假／例假／事假餘額，線上申請，上司批核即時通知，自動扣減餘額。'},
+{k:['你好','hello','hi','早晨'],a:'你好 👋 我係 AI 客服，可以答收費、試用、登入、付款、功能等問題。你想知邊方面？'}
+];
+var QUICK=['收費幾多？','點試用？','點登入？','付款方式','支援咩語言？','數據安全嗎？','員工點打卡？','計糧功能'];
+var btn=document.createElement('button');btn.id='aiChatBtn';btn.textContent='💬 AI 客服';
+var box=document.createElement('div');box.id='aiChatBox';
+box.innerHTML='<div id="aiChatHead"><span>💬 AI 智能客服</span><button id="aiChatClose" aria-label="關閉">✕</button></div><div id="aiChatMsgs"></div><div id="aiChatQuick"></div><form id="aiChatForm"><input id="aiChatInput" placeholder="輸入問題，例如：收費幾多？" autocomplete="off"><button id="aiChatSend" type="submit">傳送</button></form>';
+document.body.appendChild(btn);document.body.appendChild(box);
+var msgs=box.querySelector('#aiChatMsgs');
+function add(text,who){var d=document.createElement('div');d.className='aiMsg '+who;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;
+ try{var h=JSON.parse(localStorage.getItem('xinfa-ai-chat-landing')||'[]');h.push({who:who,text:text,t:Date.now()});localStorage.setItem('xinfa-ai-chat-landing',JSON.stringify(h.slice(-50)));}catch(e){}}
+function answer(q){var s=q.toLowerCase();var best=null,bestScore=0;
+ KB.forEach(function(item){var score=0;item.k.forEach(function(w){if(s.indexOf(w.toLowerCase())>=0)score+=w.length;});if(score>bestScore){bestScore=score;best=item;}});
+ if(best)return typeof best.a==='function'?best.a():best.a;
+ return '唔好意思，我暫時未識答呢條問題 🙏\n你可以撳上面常見問題，或者登記免費試用 30 天，專人會聯絡你詳細解答；亦可留低聯絡資料喺登記表。';}
+function ask(q){if(!q.trim())return;add(q,'me');setTimeout(function(){add(answer(q),'bot');},350);}
+var quickBox=box.querySelector('#aiChatQuick');
+QUICK.forEach(function(q){var b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=function(){ask(q);};quickBox.appendChild(b);});
+var welcomed=false;
+btn.onclick=function(){box.classList.toggle('open');if(box.classList.contains('open')&&!welcomed){welcomed=true;add('你好 👋 我係新發清潔 AI 客服，可以答收費、30 天免費試用、登入、付款同功能問題。撳下面常見問題，或者直接打字問我。','bot');}};
+box.querySelector('#aiChatClose').onclick=function(){box.classList.remove('open');};
+box.querySelector('#aiChatForm').onsubmit=function(e){e.preventDefault();var i=box.querySelector('#aiChatInput');ask(i.value);i.value='';};
+})();
 </script>
 </body>
 </html>
