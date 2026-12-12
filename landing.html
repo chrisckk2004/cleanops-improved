@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新發清潔 | 清潔公司管理系統 — 免費試用 30 天</title>
+<meta name="description" content="新發清潔係專為清潔公司而設嘅雲端管理系統：工單派工、GPS打卡、HR計糧、物資設備、安全巡查、投標同成本分析，支援10種語言，手機即用。免費試用30天。">
+<meta property="og:title" content="新發清潔 — 清潔公司管理系統">
+<meta property="og:description" content="工單、打卡、計糧、物資、安全、投標，一個系統搞掂。免費試用30天。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://2519culture.com/landing.html">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0b2a3c;--teal:#0e7c86;--teal2:#14b8a6;--ink:#12303f;--muted:#5b7280;--bg:#f4f8f9;--card:#fff;--line:#dce8ec;--gold:#f59e0b}
+body{font-family:-apple-system,"PingFang HK","Microsoft JhengHei","Noto Sans TC",sans-serif;color:var(--ink);background:var(--bg);line-height:1.65}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:50;background:rgba(11,42,60,.96);color:#fff;backdrop-filter:blur(6px)}
+.nav{display:flex;align-items:center;gap:14px;padding:12px 0;flex-wrap:wrap}
+.logo{font-size:22px;font-weight:800;letter-spacing:1px}
+.logo span{color:var(--teal2)}
+.nav nav{display:flex;gap:18px;margin-left:auto;font-size:15px;flex-wrap:wrap}
+.nav nav a{opacity:.9}.nav nav a:hover{opacity:1;color:var(--teal2)}
+.btn{display:inline-block;padding:11px 22px;border-radius:10px;font-weight:700;border:0;cursor:pointer;font-size:16px;text-align:center}
+.btn-main{background:linear-gradient(135deg,var(--teal),var(--teal2));color:#fff;box-shadow:0 6px 18px rgba(14,124,134,.35)}
+.btn-main:hover{filter:brightness(1.08)}
+.btn-ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.6)}
+.btn-dark{background:var(--navy);color:#fff}
+.langbtn{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+.hero{background:linear-gradient(150deg,#0b2a3c 0%,#0e4a5a 55%,#0e7c86 100%);color:#fff;padding:72px 0 64px;text-align:center}
+.hero .badge{display:inline-block;background:rgba(20,184,166,.2);border:1px solid rgba(20,184,166,.6);color:#99f6e4;padding:5px 16px;border-radius:999px;font-size:14px;margin-bottom:20px}
+.hero h1{font-size:clamp(30px,6vw,52px);line-height:1.25;font-weight:800}
+.hero p.sub{font-size:clamp(16px,2.6vw,20px);opacity:.92;max-width:760px;margin:20px auto 32px}
+.hero .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.hero .cta .btn{padding:15px 32px;font-size:18px;border-radius:12px}
+.hero .note{margin-top:16px;font-size:14px;opacity:.8}
+.stats{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:44px}
+.stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:16px 24px;min-width:140px}
+.stat b{display:block;font-size:26px;color:#5eead4}
+.stat span{font-size:13px;opacity:.85}
+section{padding:64px 0}
+section.alt{background:#fff}
+h2.title{font-size:clamp(24px,4vw,34px);text-align:center;font-weight:800;color:var(--navy)}
+p.lead{text-align:center;color:var(--muted);max-width:720px;margin:12px auto 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 22px;box-shadow:0 2px 10px rgba(11,42,60,.05)}
+.card .icon{font-size:36px;margin-bottom:12px}
+.card h3{font-size:18px;margin-bottom:8px;color:var(--navy)}
+.card p{color:var(--muted);font-size:15px}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.why .card{border-top:4px solid var(--teal2)}
+.langs{text-align:center;font-size:17px;line-height:2.1}
+.langs b{color:var(--teal)}
+.pricing{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;align-items:stretch}
+.plan{background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:30px 24px;display:flex;flex-direction:column}
+.plan.hot{border-color:var(--teal);box-shadow:0 12px 32px rgba(14,124,134,.18);position:relative}
+.plan .tag{position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:var(--gold);color:#fff;font-size:13px;font-weight:700;padding:4px 16px;border-radius:999px;white-space:nowrap}
+.plan h3{font-size:20px;color:var(--navy)}
+.plan .price{font-size:36px;font-weight:800;color:var(--teal);margin:12px 0 2px}
+.plan .price small{font-size:14px;color:var(--muted);font-weight:400}
+.plan ul{list-style:none;margin:18px 0 24px;flex:1}
+.plan li{padding:6px 0 6px 26px;position:relative;font-size:15px}
+.plan li::before{content:"✓";position:absolute;left:2px;color:var(--teal2);font-weight:800}
+.plan li.off{color:#b6c4cb}.plan li.off::before{content:"—";color:#cbd8de}
+.trial-banner{background:linear-gradient(135deg,#fef3c7,#fde68a);border:1.5px solid var(--gold);border-radius:16px;padding:22px;text-align:center;margin-bottom:34px;font-size:17px}
+.trial-banner b{color:#92400e}
+form.reg{background:#fff;border:1px solid var(--line);border-radius:18px;padding:32px 26px;max-width:640px;margin:0 auto;box-shadow:0 8px 28px rgba(11,42,60,.08)}
+form.reg label{display:block;font-weight:700;margin:16px 0 6px;font-size:15px}
+form.reg input,form.reg select{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;background:#fbfdfe}
+form.reg input:focus,form.reg select:focus{outline:2px solid var(--teal2);border-color:var(--teal)}
+.checks{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.checks label{font-weight:400;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:7px 14px;margin:0;cursor:pointer;font-size:14px}
+.checks input{width:auto;margin-right:6px}
+form.reg .btn{width:100%;padding:16px;font-size:18px;margin-top:24px;border-radius:12px}
+.msg{display:none;border-radius:14px;padding:22px;max-width:640px;margin:0 auto 20px;text-align:center}
+.msg.ok{display:block;background:#ecfdf5;border:1.5px solid #10b981}
+.msg.expired{display:block;background:#fef2f2;border:1.5px solid #ef4444}
+.msg h3{font-size:20px;margin-bottom:8px}
+.msg .code{font-size:22px;font-weight:800;color:var(--teal);letter-spacing:1px}
+.msg .btn{margin-top:14px}
+.testi .card p{font-style:normal}
+.testi .who{margin-top:14px;font-weight:700;color:var(--navy);font-size:14px}
+.testi .stars{color:var(--gold);letter-spacing:2px}
+.faq{max-width:800px;margin:0 auto}
+.faq details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-bottom:12px}
+.faq summary{font-weight:700;cursor:pointer;font-size:16px;color:var(--navy)}
+.faq p{color:var(--muted);margin-top:10px;font-size:15px}
+footer{background:var(--navy);color:#c7d8e0;padding:48px 0 32px;font-size:14px}
+footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px;margin-bottom:32px}
+footer h4{color:#fff;margin-bottom:12px;font-size:16px}
+footer a{display:block;padding:3px 0;opacity:.9}footer a:hover{color:var(--teal2)}
+footer .bottom{border-top:1px solid rgba(255,255,255,.15);padding-top:20px;text-align:center;opacity:.75}
+@media(max-width:640px){.nav nav{display:none}.hero{padding:52px 0 44px}section{padding:48px 0}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="#">🧹 新發<span>清潔</span></a>
+    <nav>
+      <a href="#features" data-i18n="nav_features">功能</a>
+      <a href="#pricing" data-i18n="nav_pricing">收費</a>
+      <a href="#faq" data-i18n="nav_faq">常見問題</a>
+      <a href="#register" data-i18n="nav_trial">免費試用</a>
+    </nav>
+    <button class="langbtn" id="langBtn" onclick="toggleLang()">English</button>
+    <a class="btn btn-main" style="padding:9px 20px" href="https://2519culture.com/" data-i18n="nav_login">登入</a>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <div class="badge" data-i18n="hero_badge">🌍 支援 10 種語言 · 國際版</div>
+    <h1 data-i18n="hero_title">清潔公司管理，<br>一個系統全部搞掂</h1>
+    <p class="sub" data-i18n="hero_sub">工單派工、GPS 打卡、HR 計糧、物資設備、安全巡查、投標報價——專為清潔行業設計，員工用手機、管理層用電腦，數據即時同步。</p>
+    <div class="cta">
+      <a class="btn btn-main" href="#register" data-i18n="hero_cta1">免費試用 30 天</a>
+      <a class="btn btn-ghost" href="https://2519culture.com/" data-i18n="hero_cta2">登入系統</a>
+    </div>
+    <div class="note" data-i18n="hero_note">免信用卡 · 5 分鐘開通 · 手機即用，唔使安裝</div>
+    <div class="stats">
+      <div class="stat"><b>11</b><span data-i18n="stat1">種員工角色權限</span></div>
+      <div class="stat"><b>10</b><span data-i18n="stat2">種介面語言</span></div>
+      <div class="stat"><b>20+</b><span data-i18n="stat3">個管理模組</span></div>
+      <div class="stat"><b>24/7</b><span data-i18n="stat4">雲端即時同步</span></div>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2 class="title" data-i18n="feat_title">全方位功能模組</h2>
+    <p class="lead" data-i18n="feat_lead">由派工到計糧，由地盤到寫字樓，每個環節都有專門工具。</p>
+    <div class="grid">
+      <div class="card"><div class="icon">🧹</div><h3>工單派工</h3><p>客人落單、主管派工、員工接單施工、影相匯報、審批完成，全流程追蹤，唔再靠 WhatsApp 傳話。</p></div>
+      <div class="card"><div class="icon">🕘</div><h3>GPS 打卡</h3><p>員工手機打卡自動記錄時間、地點同電子圍欄狀態；一日多段、多地盤工作都支援，離線打卡自動補傳。</p></div>
+      <div class="card"><div class="icon">👥</div><h3>HR 人事計糧</h3><p>假期申請審批、月薪／日薪／散工、支票出糧、強積金自動計算、一鍵出糧單，符合香港法例要求。</p></div>
+      <div class="card"><div class="icon">🧴</div><h3>物資管理</h3><p>每個地盤存貨出入、每月申請、低存量同過期警告、補貨建議同採購訂單，成本一目了然。</p></div>
+      <div class="card"><div class="icon">🔧</div><h3>設備管理</h3><p>洗地機、吸塵機等設備編號、狀態、維修保養提醒、維修記錄同費用追蹤。</p></div>
+      <div class="card"><div class="icon">🦺</div><h3>安全巡查</h3><p>10 項安全檢查表、影相存證、跟進事項指派負責人同期限，逾期自動提醒。</p></div>
+      <div class="card"><div class="icon">📑</div><h3>投標系統</h3><p>成本估算、勝率評分、競爭對手比較、三個報價方案、一鍵生成客戶提案書，中標自動轉客戶地盤。</p></div>
+      <div class="card"><div class="icon">💰</div><h3>成本分析</h3><p>每個客戶、每個地盤嘅人工加物資成本、合約收入同毛利，邊個地盤蝕錢即刻知。</p></div>
+      <div class="card"><div class="icon">🧑‍💼</div><h3>客人專區</h3><p>客人自己落工單、睇進度同人手、評分同每月服務報告，服務透明，續約更容易。</p></div>
+      <div class="card"><div class="icon">📚</div><h3>工作記錄＋知識庫</h3><p>員工每日記錄工作同相片；培訓教材影片、PDF、圖片集中管理，新人上手快。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2 class="title">點解揀新發清潔？</h2>
+    <p class="lead">唔係通用軟件改名，係由清潔行業實戰經驗打造。</p>
+    <div class="why">
+      <div class="card"><div class="icon">📱</div><h3>手機優先，員工識用</h3><p>大按鈕、影相打卡一撳搞掂，年長員工都上手；可加入主畫面當 App 用。</p></div>
+      <div class="card"><div class="icon">🏢</div><h3>多公司、多地盤</h3><p>客戶下面多個地盤、員工支援多個地盤、固定主管指派，架構跟足行業實況。</p></div>
+      <div class="card"><div class="icon">🌐</div><h3>國際化設計</h3><p>10 種語言即時切換，唔同國家法規包（香港 MPF、泰國社保、新加坡 CPF、馬來西亞 EPF）。</p></div>
+    </div>
+    <h2 class="title" style="margin-top:56px">適用對象</h2>
+    <p class="lead">無論公司大小，都啱用。</p>
+    <div class="grid">
+      <div class="card"><div class="icon">🧽</div><h3>清潔公司</h3><p>由幾個人到幾百人，派工、打卡、計糧一條龍。</p></div>
+      <div class="card"><div class="icon">🏙️</div><h3>物業管理</h3><p>多座大廈、多個承辦商，巡查同工單集中管理。</p></div>
+      <div class="card"><div class="icon">🚐</div><h3>外圍隊／流動隊</h3><p>一日走多個地盤，多段打卡同工作記錄專為你哋設計。</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2 class="title">🌍 10 種語言，全世界員工都識用</h2>
+    <p class="lead">員工自己揀語言，介面即時切換，唔使再靠翻譯傳話。</p>
+    <div class="langs">
+      <b>繁體中文</b> · 简体中文 · <b>English</b> · ไทย · Español<br>
+      Français · Bahasa Indonesia · Tiếng Việt · हिन्दी · العربية
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2 class="title">🔐 數據安全，企業級保護</h2>
+    <p class="lead">你公司嘅數據只屬於你公司。</p>
+    <div class="grid">
+      <div class="card"><div class="icon">🏢</div><h3>公司數據隔離</h3><p>每間公司數據喺資料庫層面完全隔離，其他公司絕對睇唔到。</p></div>
+      <div class="card"><div class="icon">🎭</div><h3>11 種角色權限</h3><p>董事、管理層、主管、清潔員、客人……邊個睇到咩，精確控制；人工同身份證資料只限授權人員。</p></div>
+      <div class="card"><div class="icon">📜</div><h3>審計記錄＋備份</h3><p>關鍵操作有記錄可追溯；一鍵備份還原，數據唔怕唔見。</p></div>
+      <div class="card"><div class="icon">📍</div><h3>GPS 私隱保護</h3><p>打卡位置有記錄但遮掩顯示，平衡管理需要同員工私隱。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <h2 class="title" data-i18n="price_title">簡單透明收費</h2>
+    <p class="lead" data-i18n="price_lead">按員工數計月費，年付 8 折。先免費試用 30 天，啱先俾錢。</p>
+    <div class="trial-banner">🎁 <b>免費試用 30 天</b>——全部模組任試，唔使信用卡。試用完覺得啱，先揀計劃繼續。</div>
+    <div class="pricing">
+      <div class="plan">
+        <h3>🎁 免費試用</h3>
+        <div class="price">$0<small> / 30 天</small></div>
+        <ul>
+          <li>全部模組任試</li>
+          <li>員工、地盤不限</li>
+          <li>10 種語言</li>
+          <li>專人開通 Demo 帳戶</li>
+          <li class="off">試用完需揀計劃</li>
+        </ul>
+        <a class="btn btn-dark" href="#register">立即登記試用</a>
+      </div>
+      <div class="plan">
+        <h3>基本版</h3>
+        <div class="price">HK$30<small> / 員工 / 月</small></div>
+        <ul>
+          <li>工單派工＋客人專區</li>
+          <li>GPS 打卡＋排程</li>
+          <li>工作記錄＋知識庫</li>
+          <li>通知＋報表匯出</li>
+          <li class="off">HR 計糧</li>
+          <li class="off">物資／設備／投標</li>
+        </ul>
+        <a class="btn btn-dark" href="#register">免費試用</a>
+      </div>
+      <div class="plan hot">
+        <div class="tag">⭐ 最受歡迎</div>
+        <h3>專業版</h3>
+        <div class="price">HK$50<small> / 員工 / 月</small></div>
+        <ul>
+          <li>基本版全部功能</li>
+          <li>HR 人事＋計糧糧單</li>
+          <li>物資＋設備管理</li>
+          <li>安全巡查</li>
+          <li>成本分析＋毛利</li>
+          <li class="off">投標系統</li>
+        </ul>
+        <a class="btn btn-main" href="#register">免費試用</a>
+      </div>
+      <div class="plan">
+        <h3>企業版</h3>
+        <div class="price">HK$80<small> / 員工 / 月</small></div>
+        <ul>
+          <li>專業版全部功能</li>
+          <li>投標系統＋提案書</li>
+          <li>自訂公司品牌</li>
+          <li>審計記錄＋優先支援</li>
+          <li>多國家法規包</li>
+        </ul>
+        <a class="btn btn-dark" href="#register">免費試用</a>
+      </div>
+    </div>
+    <p style="text-align:center;color:var(--muted);margin-top:24px">年付 8 折 · 隨時升級／降級 · 數據隨時匯出，唔綁死</p>
+
+    <h2 class="title" style="margin-top:56px">💳 付款方式</h2>
+    <p class="lead">試用期完全免費、唔使信用卡。決定繼續後，揀啱你公司嘅付款方法就得。</p>
+    <div class="grid">
+      <div class="card"><div class="icon">💳</div><h3>信用卡</h3><p>Visa／Mastercard，經 Stripe 安全付款平台處理，支援自動續費，唔使每月人手過數。</p></div>
+      <div class="card"><div class="icon">⚡</div><h3>轉數快 FPS</h3><p>香港銀行即時轉賬，免手續費，過數後截圖確認即開通。</p></div>
+      <div class="card"><div class="icon">🏦</div><h3>銀行轉賬</h3><p>適合公司戶口月結／年結，可配合你公司財務流程同審批。</p></div>
+      <div class="card"><div class="icon">📱</div><h3>PayMe</h3><p>手機即時付款，方便中小企老闆快速處理。</p></div>
+      <div class="card"><div class="icon">🅰️</div><h3>支付寶香港</h3><p>AlipayHK 掃碼付款，簡單快捷。</p></div>
+      <div class="card"><div class="icon">💬</div><h3>微信支付</h3><p>WeChat Pay HK 掃碼付款，內地／香港都方便。</p></div>
+    </div>
+    <div class="card" style="margin-top:18px;text-align:center">
+      <p style="font-size:16px;color:var(--ink)">
+        <b>月付或年付</b>（年付 8 折）· <b>試用期唔使信用卡</b> · 到期前電郵提醒，唔會靜靜雞扣錢<br>
+        <b>隨時取消</b>，唔綁約 · 每期提供<b>發票同收據</b>，方便入賬報稅
+      </p>
+      <p style="color:var(--muted);margin-top:10px;font-size:14px">付款詳情（FPS／銀行戶口等）會喺登記後由專人提供，確保安全。</p>
+    </div>
+  </div>
+</section>
+
+<section class="alt testi">
+  <div class="wrap">
+    <h2 class="title">客戶點講</h2>
+    <p class="lead">（以下為示範見證，正式客戶評價陸續更新）</p>
+    <div class="grid">
+      <div class="card"><div class="stars">★★★★★</div><p>「以前派工靠 WhatsApp，而家客人自己落單、員工影相匯報，我喺手機就睇晒全部地盤進度。」</p><div class="who">— 清潔公司董事（示範）</div></div>
+      <div class="card"><div class="stars">★★★★★</div><p>「散工日薪、支票出糧、強積金，計糧由兩日變兩個鐘，糧單一撳就出。」</p><div class="who">— HR 主管（示範）</div></div>
+      <div class="card"><div class="stars">★★★★★</div><p>「泰國員工自己揀泰文介面，打卡請假都唔使我翻譯，溝通順暢好多。」</p><div class="who">— 物業管理經理（示範）</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="register">
+  <div class="wrap">
+    <h2 class="title" data-i18n="reg_title">登記免費試用 30 天</h2>
+    <p class="lead" data-i18n="reg_lead">填妥以下資料，我哋會開通你公司嘅 Demo 帳戶。試用期 30 天，過期可重新登記。</p>
+
+    <div class="msg" id="trialMsg"></div>
+
+    <form class="reg" id="regForm" onsubmit="return submitTrial(event)">
+      <label>公司名稱 *</label>
+      <input id="fCompany" required placeholder="例如：新發清潔有限公司">
+      <label>聯絡人姓名 *</label>
+      <input id="fContact" required placeholder="你嘅姓名">
+      <label>電話或電郵 *</label>
+      <input id="fContactWay" required placeholder="手機號碼或電郵（用作開通帳戶）">
+      <label>員工數目</label>
+      <select id="fStaff">
+        <option>1–10 人</option><option>11–30 人</option><option>31–100 人</option>
+        <option>101–300 人</option><option>300 人以上</option>
+      </select>
+      <label>公司所在國家／地區</label>
+      <select id="fCountry">
+        <option>香港</option><option>中國內地</option><option>台灣</option><option>泰國</option>
+        <option>新加坡</option><option>馬來西亞</option><option>其他</option>
+      </select>
+      <label>想試用嘅模組（可多選）</label>
+      <div class="checks" id="fModules">
+        <label><input type="checkbox" value="工單派工" checked>工單派工</label>
+        <label><input type="checkbox" value="GPS打卡" checked>GPS 打卡</label>
+        <label><input type="checkbox" value="HR計糧">HR 計糧</label>
+        <label><input type="checkbox" value="物資設備">物資設備</label>
+        <label><input type="checkbox" value="安全巡查">安全巡查</label>
+        <label><input type="checkbox" value="投標">投標</label>
+        <label><input type="checkbox" value="成本分析">成本分析</label>
+        <label><input type="checkbox" value="客人專區">客人專區</label>
+      </div>
+      <button class="btn btn-main" type="submit" data-i18n="reg_btn">提交登記，開始 30 天試用</button>
+      <p style="text-align:center;color:var(--muted);font-size:13px;margin-top:14px">提交即代表同意我哋聯絡你開通帳戶。資料只用作試用安排，唔會外洩。</p>
+    </form>
+  </div>
+</section>
+
+<section class="alt" id="faq">
+  <div class="wrap">
+    <h2 class="title">常見問題</h2>
+    <p class="lead">仲有疑問？睇下以下解答。</p>
+    <div class="faq">
+      <details><summary>免費試用 30 天包括啲咩？</summary><p>全部模組任試，員工同地盤數目不限，唔使信用卡。登記後我哋專人開通你公司嘅 Demo 帳戶，你亦可以即時用示範帳戶入系統體驗。30 天後試用結束，可以揀計劃繼續，或者重新登記再試。</p></details>
+      <details><summary>員工唔識電腦，用唔用到？</summary><p>系統專為手機設計：大按鈕、影相打卡、自己語言介面。員工用自己手機瀏覽器開網址就用到，可加入主畫面當 App，唔使安裝、唔使買新機。</p></details>
+      <details><summary>點樣登入系統？</summary><p>撳本頁右上角「登入」，或者直接去 <a href="https://2519culture.com/" style="color:var(--teal);font-weight:700">2519culture.com</a>，用手機號碼或電郵加密碼登入。管理層可以喺後台新增員工帳戶同分配角色地盤。</p></details>
+      <details><summary>收費點計？有冇隱藏收費？</summary><p>按員工數計月費：基本版每員工 HK$30、專業版 HK$50、企業版 HK$80，年付 8 折。冇安裝費、冇最低消費陷阱，隨時升級降級。</p></details>
+      <details><summary>我公司數據安唔安全？</summary><p>每間公司數據完全隔離，11 種角色權限精確控制，人工同身份證等敏感資料只限授權人員，仲有審計記錄同備份還原。數據隨時可以匯出，唔會被綁死。</p></details>
+      <details><summary>支援邊啲國家同語言？</summary><p>介面 10 種語言：繁體、简体、English、ไทย、Español、Français、Bahasa Indonesia、Tiếng Việt、हिन्दी、العربية。HR 法規包支援香港、泰國、新加坡、馬來西亞，其他國家陸續加入。</p></details>
+      <details><summary>有咩付款方式？會唔會自動扣錢？</summary><p>支援信用卡（Visa／Mastercard，經 Stripe 安全付款）、轉數快 FPS、銀行轉賬、PayMe、支付寶香港同微信支付。可以月付或年付（年付 8 折）。試用期唔使信用卡；正式訂閱到期前會電郵提醒，隨時可以取消，唔綁約，每期都有發票收據。付款詳情登記後由專人提供。</p></details>
+      <details><summary>試用完唔想繼續，數據點處理？</summary><p>試用結束後帳戶會停用，數據保留一段時間畀你匯出；確認唔繼續可以要求完全刪除。想再試亦可以重新登記。</p></details>
+    </div>
+  </div>
+</section>
+
+<section style="text-align:center;background:linear-gradient(150deg,#0b2a3c,#0e7c86);color:#fff">
+  <div class="wrap">
+    <h2 class="title" style="color:#fff" data-i18n="cta_title">準備好升級你公司管理？</h2>
+    <p class="lead" style="color:rgba(255,255,255,.85)" data-i18n="cta_lead">免費試用 30 天，親身體驗先決定。</p>
+    <a class="btn btn-main" style="padding:16px 40px;font-size:18px" href="#register" data-i18n="cta_btn">立即免費試用</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <h4>🧹 新發清潔</h4>
+        <p>專為清潔行業而設嘅雲端管理系統，服務香港以至全世界清潔公司。</p>
+      </div>
+      <div>
+        <h4>產品</h4>
+        <a href="#features">功能模組</a>
+        <a href="#pricing">收費計劃</a>
+        <a href="#register">免費試用 30 天</a>
+        <a href="https://2519culture.com/">登入系統</a>
+      </div>
+      <div>
+        <h4>支援</h4>
+        <a href="#faq">常見問題</a>
+        <a href="#register">登記試用／聯絡我哋</a>
+      </div>
+      <div>
+        <h4>公司</h4>
+        <p>2519culture.com<br>香港</p>
+      </div>
+    </div>
+    <div class="bottom">© 2026 新發清潔 Xin Fa Cleaning · 2519culture.com · 私隱政策 · 使用條款</div>
+  </div>
+</footer>
+
+<script>
+var TRIAL_KEY='xinfa-trial-registration';
+var TRIAL_DAYS=30;
+
+function trialState(){
+  try{
+    var raw=localStorage.getItem(TRIAL_KEY);
+    if(!raw)return null;
+    var d=JSON.parse(raw);
+    var start=new Date(d.registeredAt).getTime();
+    var elapsed=Math.floor((Date.now()-start)/86400000);
+    d.daysLeft=TRIAL_DAYS-elapsed;
+    d.expired=d.daysLeft<=0;
+    return d;
+  }catch(e){return null;}
+}
+
+function renderTrial(){
+  var box=document.getElementById('trialMsg');
+  var form=document.getElementById('regForm');
+  var t=trialState();
+  if(!t){box.className='msg';box.innerHTML='';form.style.display='';return;}
+  if(t.expired){
+    box.className='msg expired';
+    box.innerHTML='<h3>⏰ 試用已結束</h3><p>'+escapeHtml(t.company)+' 嘅 30 天試用已經完結。</p>'
+      +'<p>想繼續用？揀個計劃，或者重新登記再試。</p>'
+      +'<button class="btn btn-main" onclick="resetTrial()">重新登記試用</button> '
+      +'<a class="btn btn-dark" href="#pricing">睇收費計劃</a>';
+    form.style.display='none';
+  }else{
+    box.className='msg ok';
+    box.innerHTML='<h3>✅ 試用進行中</h3>'
+      +'<p>'+escapeHtml(t.company)+' · 試用編號</p>'
+      +'<div class="code">'+escapeHtml(t.code)+'</div>'
+      +'<p>試用剩餘 <b>'+t.daysLeft+' 天</b>（登記日期：'+escapeHtml(t.registeredAt.slice(0,10))+'）</p>'
+      +'<p style="color:#5b7280;font-size:14px">我哋會聯絡你開通專屬 Demo 帳戶；亦可即時進入系統，用示範帳戶體驗全部功能。</p>'
+      +'<a class="btn btn-main" href="https://2519culture.com/">即時進入 Demo</a>';
+    form.style.display='none';
+  }
+}
+
+function escapeHtml(s){
+  return String(s||'').replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+function submitTrial(ev){
+  ev.preventDefault();
+  var company=document.getElementById('fCompany').value.trim();
+  var contact=document.getElementById('fContact').value.trim();
+  var way=document.getElementById('fContactWay').value.trim();
+  if(!company||!contact||!way){alert('請填妥公司名稱、聯絡人同電話／電郵');return false;}
+  var modules=[];
+  var boxes=document.querySelectorAll('#fModules input:checked');
+  for(var i=0;i<boxes.length;i++)modules.push(boxes[i].value);
+  var code='XF-'+new Date().getFullYear()+'-'+Math.random().toString(36).slice(2,7).toUpperCase();
+  var data={
+    code:code,company:company,contact:contact,contactWay:way,
+    staff:document.getElementById('fStaff').value,
+    country:document.getElementById('fCountry').value,
+    modules:modules,registeredAt:new Date().toISOString()
+  };
+  try{localStorage.setItem(TRIAL_KEY,JSON.stringify(data));}catch(e){}
+  renderTrial();
+  document.getElementById('register').scrollIntoView({behavior:'smooth'});
+  return false;
+}
+
+function resetTrial(){
+  try{localStorage.removeItem(TRIAL_KEY);}catch(e){}
+  renderTrial();
+  document.getElementById('regForm').reset();
+}
+
+/* 繁 / English 切換（核心文案） */
+var I18N={
+  'zh-Hant':{
+    nav_features:'功能',nav_pricing:'收費',nav_faq:'常見問題',nav_trial:'免費試用',nav_login:'登入',
+    hero_badge:'🌍 支援 10 種語言 · 國際版',
+    hero_title:'清潔公司管理，<br>一個系統全部搞掂',
+    hero_sub:'工單派工、GPS 打卡、HR 計糧、物資設備、安全巡查、投標報價——專為清潔行業設計，員工用手機、管理層用電腦，數據即時同步。',
+    hero_cta1:'免費試用 30 天',hero_cta2:'登入系統',
+    hero_note:'免信用卡 · 5 分鐘開通 · 手機即用，唔使安裝',
+    stat1:'種員工角色權限',stat2:'種介面語言',stat3:'個管理模組',stat4:'雲端即時同步',
+    feat_title:'全方位功能模組',feat_lead:'由派工到計糧，由地盤到寫字樓，每個環節都有專門工具。',
+    price_title:'簡單透明收費',price_lead:'按員工數計月費，年付 8 折。先免費試用 30 天，啱先俾錢。',
+    reg_title:'登記免費試用 30 天',reg_lead:'填妥以下資料，我哋會開通你公司嘅 Demo 帳戶。試用期 30 天，過期可重新登記。',
+    reg_btn:'提交登記，開始 30 天試用',
+    cta_title:'準備好升級你公司管理？',cta_lead:'免費試用 30 天，親身體驗先決定。',cta_btn:'立即免費試用'
+  },
+  'en':{
+    nav_features:'Features',nav_pricing:'Pricing',nav_faq:'FAQ',nav_trial:'Free Trial',nav_login:'Login',
+    hero_badge:'🌍 10 languages · International',
+    hero_title:'Cleaning company management,<br>all in one system',
+    hero_sub:'Work orders, GPS clock-in, HR payroll, materials & equipment, safety inspections and tendering — built for the cleaning industry. Staff on mobile, management on desktop, synced in real time.',
+    hero_cta1:'Start 30-day free trial',hero_cta2:'Login',
+    hero_note:'No credit card · Set up in 5 minutes · Works on any phone',
+    stat1:'staff role permissions',stat2:'interface languages',stat3:'management modules',stat4:'cloud real-time sync',
+    feat_title:'Complete feature modules',feat_lead:'From dispatch to payroll, from site to office — a dedicated tool for every step.',
+    price_title:'Simple, transparent pricing',price_lead:'Monthly fee per employee, 20% off annual plans. Try free for 30 days first.',
+    reg_title:'Register for a 30-day free trial',reg_lead:'Fill in your details and we will set up your company demo account. 30-day trial, re-register anytime after expiry.',
+    reg_btn:'Submit & start 30-day trial',
+    cta_title:'Ready to upgrade your operations?',cta_lead:'Try it free for 30 days and decide with experience.',cta_btn:'Start free trial'
+  }
+};
+var curLang='zh-Hant';
+function toggleLang(){
+  curLang=(curLang==='zh-Hant')?'en':'zh-Hant';
+  document.documentElement.lang=curLang;
+  document.getElementById('langBtn').textContent=(curLang==='zh-Hant')?'English':'繁體中文';
+  var dict=I18N[curLang];
+  var els=document.querySelectorAll('[data-i18n]');
+  for(var i=0;i<els.length;i++){
+    var k=els[i].getAttribute('data-i18n');
+    if(dict[k])els[i].innerHTML=dict[k];
+  }
+}
+
+renderTrial();
+</script>
+</body>
+</html>
