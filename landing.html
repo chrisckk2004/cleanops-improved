@@ -105,7 +105,7 @@ footer .bottom{border-top:1px solid rgba(255,255,255,.15);padding-top:20px;text-
       <a href="#register" data-i18n="nav_trial">免費試用</a>
     </nav>
     <button class="langbtn" id="langBtn" onclick="toggleLang()">English</button>
-    <a class="btn btn-main" style="padding:9px 20px" href="https://2519culture.com/" data-i18n="nav_login">登入</a>
+    <a class="btn btn-main" style="padding:9px 20px" href="https://2519culture.com/app.html" data-i18n="nav_login">登入</a>
   </div>
 </header>
 
@@ -116,7 +116,7 @@ footer .bottom{border-top:1px solid rgba(255,255,255,.15);padding-top:20px;text-
     <p class="sub" data-i18n="hero_sub">工單派工、GPS 打卡、HR 計糧、物資設備、安全巡查、投標報價——專為清潔行業設計，員工用手機、管理層用電腦，數據即時同步。</p>
     <div class="cta">
       <a class="btn btn-main" href="#register" data-i18n="hero_cta1">免費試用 30 天</a>
-      <a class="btn btn-ghost" href="https://2519culture.com/" data-i18n="hero_cta2">登入系統</a>
+      <a class="btn btn-ghost" href="https://2519culture.com/app.html" data-i18n="hero_cta2">登入系統</a>
     </div>
     <div class="note" data-i18n="hero_note">免信用卡 · 5 分鐘開通 · 手機即用，唔使安裝</div>
     <div class="stats">
@@ -332,7 +332,7 @@ footer .bottom{border-top:1px solid rgba(255,255,255,.15);padding-top:20px;text-
     <div class="faq">
       <details><summary>免費試用 30 天包括啲咩？</summary><p>全部模組任試，全模組任試、最多 100 位員工，唔使信用卡。登記後我哋專人開通你公司嘅 Demo 帳戶，你亦可以即時用示範帳戶入系統體驗。30 天後試用結束，可以揀計劃繼續，或者重新登記再試。</p></details>
       <details><summary>員工唔識電腦，用唔用到？</summary><p>系統專為手機設計：大按鈕、影相打卡、自己語言介面。員工用自己手機瀏覽器開網址就用到，可加入主畫面當 App，唔使安裝、唔使買新機。</p></details>
-      <details><summary>點樣登入系統？</summary><p>撳本頁右上角「登入」，或者直接去 <a href="https://2519culture.com/" style="color:var(--teal);font-weight:700">2519culture.com</a>，用手機號碼或電郵加密碼登入。管理層可以喺後台新增員工帳戶同分配角色地盤。</p></details>
+      <details><summary>點樣登入系統？</summary><p>撳本頁右上角「登入」，或者直接去 <a href="https://2519culture.com/app.html" style="color:var(--teal);font-weight:700">2519culture.com</a>，用手機號碼或電郵加密碼登入。管理層可以喺後台新增員工帳戶同分配角色地盤。</p></details>
       <details><summary>收費點計？有冇隱藏收費？</summary><p>按員工數計月費：基本版每員工 HK$30、專業版 HK$50、企業版 HK$80，年付 8 折。冇安裝費、冇最低消費陷阱，隨時升級降級。</p></details>
       <details><summary>我公司數據安唔安全？</summary><p>每間公司數據完全隔離，11 種角色權限精確控制，人工同身份證等敏感資料只限授權人員，仲有審計記錄同備份還原。數據隨時可以匯出，唔會被綁死。</p></details>
       <details><summary>支援邊啲國家同語言？</summary><p>介面 11 種語言：繁體、简体、English、ไทย、Español、Français、Bahasa Indonesia、Tiếng Việt、हिन्दी、العربية。HR 法規包支援香港、泰國、新加坡、馬來西亞，其他國家陸續加入。</p></details>
@@ -372,7 +372,7 @@ footer .bottom{border-top:1px solid rgba(255,255,255,.15);padding-top:20px;text-
         <a href="#features">功能模組</a>
         <a href="#pricing">收費計劃</a>
         <a href="#register">免費試用 30 天</a>
-        <a href="https://2519culture.com/">登入系統</a>
+        <a href="https://2519culture.com/app.html">登入系統</a>
       </div>
       <div>
         <h4>支援</h4>
@@ -424,7 +424,7 @@ function renderTrial(){
       +'<div class="code">'+escapeHtml(t.code)+'</div>'
       +'<p>試用剩餘 <b>'+t.daysLeft+' 天</b>（登記日期：'+escapeHtml(t.registeredAt.slice(0,10))+'）</p>'
       +'<p style="color:#5b7280;font-size:14px">我哋會聯絡你開通專屬 Demo 帳戶；亦可即時進入系統，用示範帳戶體驗全部功能。</p>'
-      +'<a class="btn btn-main" href="https://2519culture.com/">即時進入 Demo</a>';
+      +'<a class="btn btn-main" href="https://2519culture.com/app.html">即時進入 Demo</a>';
     form.style.display='none';
   }
 }
