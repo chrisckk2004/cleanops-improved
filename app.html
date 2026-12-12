@@ -224,6 +224,38 @@ footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);fo
 
 <script>
 "use strict";
+/* 版本標記 + 全域錯誤防護：任何未捕捉錯誤都唔好令成版死，
+   顯示提示畀用戶重新整理/截圖；forceRefreshApp 清快取+註銷 SW 強制攞最新版 */
+const APP_VERSION = "2026-12-12.3";
+window.__xinfaAppVersion = APP_VERSION;
+let __globalErrorShown = false;
+function showGlobalError(msg){
+  if(__globalErrorShown) return; __globalErrorShown = true;
+  try{
+    const el = document.getElementById("toast");
+    if(el){ el.textContent = "系統遇到問題：" + msg + "（請重新整理；如持續出現請截圖通知管理層）";
+      el.className = "show error";
+      setTimeout(()=>{ el.className = ""; __globalErrorShown = false; }, 6000); }
+    else __globalErrorShown = false;
+  }catch(e){ __globalErrorShown = false; }
+}
+window.addEventListener("error", e=>{
+  if(e.target && e.target !== window) return; /* 圖片等資源載入失敗唔彈 */
+  console.error(e.error || e.message);
+  showGlobalError((e.error && e.error.message) || e.message || "未知錯誤");
+});
+window.addEventListener("unhandledrejection", e=>{
+  console.error(e.reason);
+  showGlobalError((e.reason && e.reason.message) || String(e.reason || "未知錯誤"));
+});
+async function forceRefreshApp(){
+  try{
+    if("caches" in window){ const ks = await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }
+    if("serviceWorker" in navigator){ const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r=>r.unregister())); }
+  }catch(e){ console.error(e); }
+  location.replace(location.pathname + "?v=" + Date.now());
+}
 /* ============================================================
    2519 — 單檔應用
    正式模式：Supabase Auth + Postgres + Storage + Realtime（RLS 把關）
@@ -277,12 +309,6 @@ const PAGES = {
   platform:     {label:"平台管理", ico:"🏢"},
   security:     {label:"安全中心", ico:"🔐"},
   client:       {label:"客人專區", ico:"🧑‍💼"},
-  tenders:{label:"投標項目", date:t=>t.deadline||null, cols:["投標項目","客戶","地點","截止","狀態","人數","每月投標價","合約總價"],
-    row:t=>{const c=tenderCalc(t);return [t.title,t.client,t.location,t.deadline||"",TENDER_STATUS[t.status]||t.status,t.headcount,Math.round(c.monthly),Math.round(c.contract)];},
-    list:()=>state.tenders||[]},
-  movements:{label:"出入庫轉移盤點記錄", date:m=>String(m.createdAt||"").slice(0,10), cols:["日期","類型","項目","數量","備註"],
-    row:m=>[String(m.createdAt||"").slice(0,10),MOVE_LABEL[m.kind]||m.kind,m.resourceName,m.qty,m.note],
-    list:()=>state.movements||[]},
   notifications:{label:"通知",     ico:"🔔"}
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
@@ -765,7 +791,7 @@ Object.assign(I18N.th,{"數據總覽":"ภาพรวมข้อมูล","�
 Object.assign(I18N.en,{"數據總覽":"Data Overview","數據":"Data","總覽":"Overview","權限":"Permissions","維護":"Maintenance","後台管理":"Admin","工作地點":"Work Location","工作報告":"Work Report","數據輸出":"Data Export","輸出中心":"Export Centre","權限矩陣":"Permission Matrix","客戶管理":"Client Management","地盤管理":"Site Management","系統狀態":"System Status"});
 /* ============================================================
    第二階段：語言 key 化架構（漸進遷移）
-   核心介面字用 t('nav.overview') 形式；長尾繼續用 I18N 字典替換，
+   核心介面字用 tr('nav.overview') 形式；長尾繼續用 I18N 字典替換，
    之後逐頁遷移到 key，唔使一次過改晒。新增語言 = 加一份 pack。
    ============================================================ */
 const LANG_PACKS = {
@@ -878,9 +904,15 @@ Object.assign(LANG_PACKS.vi,{'nav.security':'Bảo mật'});
 Object.assign(LANG_PACKS.hi,{'nav.security':'सुरक्षा'});
 Object.assign(LANG_PACKS.ar,{'nav.security':'الأمان'});
 Object.assign(LANG_PACKS.ms,{'nav.security':'Keselamatan'});
-function t(key){
-  const pack = LANG_PACKS[LANG] || LANG_PACKS['zh-Hant'];
-  return pack[key] || (LANG_PACKS.en&&LANG_PACKS.en[key]) || LANG_PACKS['zh-Hant'][key] || key;
+/* 翻譯函數叫 tr，唔好改返做 t：全檔有大量局部變量/參數/箭頭參數叫 t
+   （工單、投標、表格名等），用 t() 做翻譯會被遮蔽爆「t is not a function」，
+   2026-12-12 worker 首頁就係咁死。翻譯一律 tr()，亦唔好用 tr 做局部變量名。 */
+function tr(key){
+  try{
+    const pack = LANG_PACKS[LANG] || LANG_PACKS['zh-Hant'] || {};
+    return pack[key] || (LANG_PACKS.en && LANG_PACKS.en[key]) ||
+      (LANG_PACKS['zh-Hant'] && LANG_PACKS['zh-Hant'][key]) || key;
+  }catch(e){ return key; }
 }
 const LANG_LOCALE = {'zh-Hant':'zh-HK','zh-Hans':'zh-CN',en:'en-GB',th:'th-TH',es:'es-ES',fr:'fr-FR',id:'id-ID',vi:'vi-VN',hi:'hi-IN',ar:'ar-EG',ms:'ms-MY'};
 
@@ -983,7 +1015,7 @@ function applyI18n(){
     return;
   }
   document.documentElement.dir = LANG==="ar"?"rtl":"ltr";
-  const dict = I18N[LANG]||I18N.en; if(!dict) return; /* 新語言長尾 fallback 英文，核心用 t() */
+  const dict = I18N[LANG]||I18N.en; if(!dict) return; /* 新語言長尾 fallback 英文，核心用 tr() */
   const keys = Object.keys(dict).sort((a,b)=>b.length-a.length);
   const walker = document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
   const nodes = [];
@@ -1031,7 +1063,7 @@ function render(){
     const p = state.people.find(x=>x.role===r);
     return '<option value="'+r+'"'+(r===state.currentRole?" selected":"")+'>'+ROLES[r].label+"（"+(p?p.name:"")+"）</option>";
   }).join("");
-  $("identityLine").innerHTML = t('auth.current_user')+"：<strong>"+esc(m.name)+"</strong> · "+t('role.'+m.role)+
+  $("identityLine").innerHTML = tr('auth.current_user')+"：<strong>"+esc(m.name)+"</strong> · "+tr('role.'+m.role)+
     " · "+esc(m.siteId?site(m.siteId).name:"未指派站點")+" · "+fmtDate(todayStr())+"（星期"+WEEKDAYS[new Date().getDay()]+"）";
   const unread = myNotifications().filter(n=>!n.read).length;
   const bc = $("bellCount");
@@ -1041,18 +1073,28 @@ function render(){
   $("bellBtn").style.display = can("notifications") ? "flex" : "none";
   $("bottomNav").innerHTML = visiblePages().map(p=>{
     const badge = (p==="notifications" && unread) ? "（"+unread+"）" : "";
-    return '<button class="'+(p===currentPage?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+t('nav.'+p)+'">'+
-      '<span class="ico" aria-hidden="true">'+(PAGES[p].ico||'•')+'</span>'+t('nav.'+p)+badge+'</button>';
+    return '<button class="'+(p===currentPage?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+tr('nav.'+p)+'">'+
+      '<span class="ico" aria-hidden="true">'+(PAGES[p].ico||'•')+'</span>'+tr('nav.'+p)+badge+'</button>';
   }).join("")+
-    '<button onclick="openNavOrder()" aria-label="自訂排序"><span class="ico" aria-hidden="true">⚙️</span>'+t('nav.sort')+'</button>';
+    '<button onclick="openNavOrder()" aria-label="自訂排序"><span class="ico" aria-hidden="true">⚙️</span>'+tr('nav.sort')+'</button>';
   const app = $("app");
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
     admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, cost:viewCostAnalysis, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, safety:viewSafety, sysadmin:viewSysAdmin, platform:viewPlatform, security:viewSecurity, client:viewClient, notifications:viewNotifications };
   if(!can(currentPage)) currentPage = firstPage();
-  app.innerHTML = (views[currentPage] || viewHR)();
-  applyI18n();
+  try{
+    app.innerHTML = (views[currentPage] || viewHR)();
+  }catch(viewErr){
+    /* 單一頁面 render 爆唔好拖死成個系統（尤其唔好誤報雲端載入失敗） */
+    console.error(viewErr);
+    app.innerHTML = '<div class="card"><h1>⚠️ 呢一頁顯示出問題</h1>'+
+      '<div class="alert warn">' + esc((viewErr && viewErr.message) || String(viewErr)) + '</div>'+
+      '<p class="small">數據已經載入，只係畫面顯示出錯。請先撳「清除快取並更新」攞最新版；如持續出現請截圖通知管理層。</p>'+
+      '<div class="btn-row"><button class="btn" onclick="forceRefreshApp()">🔄 清除快取並更新</button>'+
+      '<button class="btn secondary" onclick="go(\'overview\')">返概覽</button></div></div>';
+  }
+  try{ applyI18n(); }catch(e){ console.error(e); }
 }
 function kpiCard(num,label,sub){
   return '<div class="card kpi-card"><div class="num">'+num+'</div><div class="label">'+label+'</div>'+
@@ -1061,13 +1103,13 @@ function kpiCard(num,label,sub){
 function statusBadge(task){
   let extra = "";
   if(isOverdue(task)) extra = ' <span class="badge pri-urgent">⏰ 已逾期</span>';
-  return '<span class="badge st-'+task.status+'">'+t('status.'+task.status)+'</span>'+extra;
+  return '<span class="badge st-'+task.status+'">'+tr('status.'+task.status)+'</span>'+extra;
 }
 function taskCard(task){
   const a = task.assigneeId ? person(task.assigneeId) : null;
   return '<article class="card task-card" onclick="openTask(\''+task.id+'\')" tabindex="0" role="button" aria-label="開啟工單 '+esc(task.title)+'">'+
     '<div class="task-head"><span class="tag">'+esc(task.type)+'</span>'+
-    '<span class="badge pri-'+task.priority+'">'+t('priority.'+task.priority)+'</span>'+statusBadge(task)+'</div>'+
+    '<span class="badge pri-'+task.priority+'">'+tr('priority.'+task.priority)+'</span>'+statusBadge(task)+'</div>'+
     '<div class="task-title">'+esc(task.title)+'</div>'+
     '<div class="meta"><span>📍 '+esc(site(task.siteId).name)+'</span><span>🕘 '+task.date+" "+task.time+'</span>'+
     '<span>👤 '+(a?esc(a.name):"未分派")+'</span></div>'+
@@ -3608,6 +3650,12 @@ const EXPORT_SETS = {
   company:{label:"公司通告及條例", date:p=>String(p.createdAt||"").slice(0,10), cols:["日期","類別","標題","內容","置頂","狀態"],
     row:p=>[String(p.createdAt||"").slice(0,10),p.kind==="notice"?"通告":"條例",p.title,p.body,p.isPinned?"是":"否",p.isActive===false?"停用":"發佈中"],
     list:()=>state.companyPosts||[]},
+  tenders:{label:"投標項目", date:t=>t.deadline||null, cols:["投標項目","客戶","地點","截止","狀態","人數","每月投標價","合約總價"],
+    row:t=>{const c=tenderCalc(t);return [t.title,t.client,t.location,t.deadline||"",TENDER_STATUS[t.status]||t.status,t.headcount,Math.round(c.monthly),Math.round(c.contract)];},
+    list:()=>state.tenders||[]},
+  movements:{label:"出入庫轉移盤點記錄", date:m=>String(m.createdAt||"").slice(0,10), cols:["日期","類型","項目","數量","備註"],
+    row:m=>[String(m.createdAt||"").slice(0,10),MOVE_LABEL[m.kind]||m.kind,m.resourceName,m.qty,m.note],
+    list:()=>state.movements||[]},
   notifications:{label:"通知", date:n=>String(n.at||"").slice(0,10), cols:["時間","收件人","標題","內容","已讀"],
     row:n=>[n.at,(person(n.toPersonId)||{}).name||"",n.title,n.body,n.read?"是":"否"],
     list:()=>state.notifications}
@@ -5517,7 +5565,7 @@ function clearLogo(prefix){ ui[prefix+"LogoData"]="";
 function companySettingsHtml(){
   const c=currentCompany()||{name:"2519 Culture",brandName:"2519 Culture",primaryColor:"#22c55e",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial"};
   const pack=COUNTRY_PACKS[c.country||"HK"]||COUNTRY_PACKS.HK;
-  return '<div class="card"><h3>🏢 '+t('company.settings')+'</h3>'+
+  return '<div class="card"><h3>🏢 '+tr('company.settings')+'</h3>'+
     '<p class="small">計劃：'+(PLAN_LABEL[c.plan]||esc(c.plan||"trial"))+
     ' · 員工用量：'+state.people.length+(c.maxEmployees?" / 上限 "+c.maxEmployees:"")+
     ' · '+expiryInfo({plan:c.plan,trial_ends_at:c.trialEndsAt,subscription_ends_at:c.subscriptionEndsAt}).text+
@@ -5532,18 +5580,18 @@ function companySettingsHtml(){
     '<br>國家包：'+esc(pack.name)+' · '+esc(pack.social.name)+
     ' 僱員 '+Math.round(pack.social.employeeRate*100)+'% / 僱主 '+Math.round(pack.social.employerRate*100)+
     '%（參考值，公司可按當地法例核實）</p>'+
-    '<label class="field">'+t('company.country')+'<select id="coCountry" onchange="companyCountryChanged()">'+
+    '<label class="field">'+tr('company.country')+'<select id="coCountry" onchange="companyCountryChanged()">'+
     Object.keys(COUNTRY_PACKS).map(k=>'<option value="'+k+'"'+((c.country||"HK")===k?" selected":"")+'>'+esc(COUNTRY_PACKS[k].name)+'</option>').join("")+'</select></label>'+
-    '<label class="field">'+t('company.name')+'<input id="coName" value="'+esc(c.name||"")+'"></label>'+
-    '<label class="field">'+t('company.brand')+'<input id="coBrand" value="'+esc(c.brandName||"")+'"></label>'+
+    '<label class="field">'+tr('company.name')+'<input id="coName" value="'+esc(c.name||"")+'"></label>'+
+    '<label class="field">'+tr('company.brand')+'<input id="coBrand" value="'+esc(c.brandName||"")+'"></label>'+
     logoPickerHtml("co",ui.coLogoData!==undefined?ui.coLogoData:(c.logoData||""))+
-    '<label class="field">'+t('company.color')+'<input type="color" id="coColor" value="'+esc(c.primaryColor||"#22c55e")+'"></label>'+
-    '<label class="field">'+t('company.currency')+'<select id="coCurrency">'+
+    '<label class="field">'+tr('company.color')+'<input type="color" id="coColor" value="'+esc(c.primaryColor||"#22c55e")+'"></label>'+
+    '<label class="field">'+tr('company.currency')+'<select id="coCurrency">'+
     ["HKD","THB","SGD","MYR","USD","CNY"].map(x=>'<option'+(c.currency===x?" selected":"")+'>'+x+'</option>').join("")+'</select></label>'+
-    '<label class="field">'+t('company.timezone')+'<input id="coTimezone" value="'+esc(c.timezone||"Asia/Hong_Kong")+'"></label>'+
-    '<label class="field">'+t('company.default_lang')+'<select id="coLang">'+
+    '<label class="field">'+tr('company.timezone')+'<input id="coTimezone" value="'+esc(c.timezone||"Asia/Hong_Kong")+'"></label>'+
+    '<label class="field">'+tr('company.default_lang')+'<select id="coLang">'+
     [["zh-Hant","繁體中文"],["zh-Hans","简体中文"],["en","English"],["th","ไทย"],["es","Español"],["fr","Français"],["id","Bahasa Indonesia"],["ms","Bahasa Melayu"],["vi","Tiếng Việt"],["hi","हिन्दी"],["ar","العربية"]].map(x=>'<option value="'+x[0]+'"'+(c.defaultLang===x[0]?" selected":"")+'>'+x[1]+'</option>').join("")+'</select></label>'+
-    '<div class="btn-row"><button class="btn" onclick="saveCompanySettings()">'+t('common.save')+'</button></div>'+(c.plan==="trial"?trialDemoHtml(c.id):"")+inviteHtml(c)+'</div>'+billingHtml(c);
+    '<div class="btn-row"><button class="btn" onclick="saveCompanySettings()">'+tr('common.save')+'</button></div>'+(c.plan==="trial"?trialDemoHtml(c.id):"")+inviteHtml(c)+'</div>'+billingHtml(c);
 }
 
 /* ---------- 邀請員工連結 ---------- */
@@ -7760,7 +7808,18 @@ async function enterCloud(user){
       $("bottomNav").style.display="none"; return;
     }
     recordLastLogin(); startIdleWatch();
-    currentPage = firstPage(); render(); subscribeRealtime();
+    currentPage = firstPage();
+    try{ render(); }catch(renderErr){
+      /* 數據載入成功但畫面爆：唔好誤報「雲端數據載入失敗」 */
+      console.error(renderErr);
+      $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card"><h1>⚠️ 畫面顯示出問題</h1>'+
+        '<div class="alert warn">' + esc((renderErr && renderErr.message) || String(renderErr)) + '</div>'+
+        '<p class="small">雲端數據已經載入成功，可能係手機仲用緊舊版快取。請撳下面按鈕清除快取攞最新版。</p>'+
+        '<div class="btn-row"><button class="btn" onclick="forceRefreshApp()">🔄 清除快取並更新</button>'+
+        '<button class="btn warn" onclick="logoutCloud()">登出</button></div></div></div>';
+      return;
+    }
+    subscribeRealtime();
     toast("歡迎返嚟，"+me().name+"（"+ROLES[me().role].label+"）");
     if(!cloudProfile.siteId && ROLES[cloudProfile.role].scope!=="company")
       toast("你帳戶未指派站點，請通知管理層指派角色同站點。","error");
@@ -7771,6 +7830,7 @@ async function enterCloud(user){
       '<p class="small">如果你係管理員：請確認已喺 Supabase SQL Editor 運行 supabase/schema.sql，'+
       '同埋 Authentication 已啟用 Email 登入。</p>'+
       '<div class="btn-row"><button class="btn" onclick="enterCloud(cloudUser)">重新載入</button>'+
+      '<button class="btn secondary" onclick="forceRefreshApp()">🔄 清除快取並更新</button>'+
       '<button class="btn secondary" onclick="enterDemo()">先用示範模式</button>'+
       '<button class="btn warn" onclick="logoutCloud()">登出</button></div></div></div>';
   }
@@ -7853,7 +7913,8 @@ initApp();
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").then(reg => {
+    navigator.serviceWorker.register("sw.js?v=20261212-3", {updateViaCache:"none"}).then(reg => {
+      reg.update().catch(()=>{}); /* 每次開都即刻查新版，唔好等 30 分鐘 */
       const promptUpdate = () => {
         if (document.getElementById("swUpdateBar")) return;
         const bar = document.createElement("div");
@@ -7881,6 +7942,14 @@ if ("serviceWorker" in navigator) {
       let firstController = !navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (firstController) { firstController = false; return; }
+        /* 新版 SW 接管 = 強制更新：自動 reload 一次攞最新版（session 內只一次，防 loop）；
+           之前只彈提示，用戶手機舊快取會一直用舊版爆舊 bug */
+        try{
+          if(!sessionStorage.getItem("xinfa-sw-reloaded-20261212-3")){
+            sessionStorage.setItem("xinfa-sw-reloaded-20261212-3","1");
+            location.reload(); return;
+          }
+        }catch(e){}
         promptUpdate();
       });
       setInterval(() => reg.update().catch(()=>{}), 30 * 60 * 1000);
