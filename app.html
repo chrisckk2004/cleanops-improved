@@ -6241,13 +6241,13 @@ function viewGuard(){
     (expiring.length?'<div class="alert warn">⚠️ '+tr('guard.licenseAlert')+expiring.map(x=>esc(person(x.profileId)?person(x.profileId).name:"—")+" "+esc(x.licenseType)+"（"+(licenseDaysLeft(x.expiryDate)<0?tr('guard.expired'):tr('guard.daysLeft').replace('{n}',licenseDaysLeft(x.expiryDate)))+"）").join("、")+"</div>":"")+
     (abnormalToday.length?'<div class="alert warn">⚠️ '+tr('guard.patrolAbnormal').replace('{n}',abnormalToday.length)+abnormalToday.map(x=>esc(x.checkpointName)).join("、")+"</div>":"")+
     (overstay.length?'<div class="alert warn">⚠️ '+tr('guard.overstayAlert')+overstay.map(v=>esc(v.visitorName)).join("、")+"</div>":"")+
-    '<div class="grid kpi guard-kpis">'+
+    (guardUI.tab==="all"?'<div class="grid kpi guard-kpis">'+
     '<article class="card kpi"><div class="small">'+tr('guard.patrolCompletion')+'</div><div class="kpi-num">'+patrolPct+'%</div><div class="small">'+tr('guard.todayCheckins').replace('{a}',_cpDone).replace('{b}',_cpTotal).replace('{c}',routes.length)+'</div></article>'+
     '<article class="card kpi"><div class="small">'+tr('guard.visitorsOnSite')+'</div><div class="kpi-num">'+visitors.filter(v=>v.status==="in").length+'</div><div class="small">'+tr('guard.visitorTotal').replace('{n}',visitors.length)+'</div></article>'+
     '<article class="card kpi"><div class="small">'+tr('guard.openIncidents')+'</div><div class="kpi-num">'+incidents.filter(i=>i.status!=="closed").length+'</div><div class="small">'+tr('guard.incidentTotal').replace('{n}',incidents.length)+'</div></article>'+
     '<article class="card kpi"><div class="small">'+tr('guard.todayShifts')+'</div><div class="kpi-num">'+todayShifts.length+'</div><div class="small">'+tr('guard.tomorrowShifts').replace('{n}',tomorrowShifts.length)+'</div></article>'+
     '<article class="card kpi"><div class="small">'+tr('guard.uniformOutstanding')+'</div><div class="kpi-num">'+uniforms.filter(x=>x.status==="issued").length+'</div><div class="small">'+tr('guard.emergencyCount').replace('{n}',emergencies.length)+'</div></article>'+
-    '<article class="card kpi"><div class="small">'+tr('guard.licenseExpiring')+'</div><div class="kpi-num">'+expiring.length+'</div><div class="small">'+tr('guard.licenseTotal').replace('{n}',licenses.length)+'</div></article></div>';
+    '<article class="card kpi"><div class="small">'+tr('guard.licenseExpiring')+'</div><div class="kpi-num">'+expiring.length+'</div><div class="small">'+tr('guard.licenseTotal').replace('{n}',licenses.length)+'</div></article></div>':"");
   /* 派更 */
   const shiftRow=x=>{const _lic=(state.guardLicenses||[]).find(l=>l.profileId===x.personId);const _ld=_lic?licenseDaysLeft(_lic.expiryDate):null;
     return '<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(person(x.personId)?person(x.personId).name:"—")+'</strong> '+esc(x.start)+"–"+esc(x.end)+
