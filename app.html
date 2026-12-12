@@ -1059,20 +1059,20 @@ function kpiCard(num,label,sub){
   return '<div class="card kpi-card"><div class="num">'+num+'</div><div class="label">'+label+'</div>'+
     (sub?'<div class="small">'+sub+'</div>':"")+'</div>';
 }
-function statusBadge(t){
+function statusBadge(task){
   let extra = "";
-  if(isOverdue(t)) extra = ' <span class="badge pri-urgent">⏰ 已逾期</span>';
-  return '<span class="badge st-'+t.status+'">'+t('status.'+t.status)+'</span>'+extra;
+  if(isOverdue(task)) extra = ' <span class="badge pri-urgent">⏰ 已逾期</span>';
+  return '<span class="badge st-'+task.status+'">'+t('status.'+task.status)+'</span>'+extra;
 }
-function taskCard(t){
-  const a = t.assigneeId ? person(t.assigneeId) : null;
-  return '<article class="card task-card" onclick="openTask(\''+t.id+'\')" tabindex="0" role="button" aria-label="開啟工單 '+esc(t.title)+'">'+
-    '<div class="task-head"><span class="tag">'+esc(t.type)+'</span>'+
-    '<span class="badge pri-'+t.priority+'">'+t('priority.'+t.priority)+'</span>'+statusBadge(t)+'</div>'+
-    '<div class="task-title">'+esc(t.title)+'</div>'+
-    '<div class="meta"><span>📍 '+esc(site(t.siteId).name)+'</span><span>🕘 '+t.date+" "+t.time+'</span>'+
+function taskCard(task){
+  const a = task.assigneeId ? person(task.assigneeId) : null;
+  return '<article class="card task-card" onclick="openTask(\''+task.id+'\')" tabindex="0" role="button" aria-label="開啟工單 '+esc(task.title)+'">'+
+    '<div class="task-head"><span class="tag">'+esc(task.type)+'</span>'+
+    '<span class="badge pri-'+task.priority+'">'+t('priority.'+task.priority)+'</span>'+statusBadge(task)+'</div>'+
+    '<div class="task-title">'+esc(task.title)+'</div>'+
+    '<div class="meta"><span>📍 '+esc(site(task.siteId).name)+'</span><span>🕘 '+task.date+" "+task.time+'</span>'+
     '<span>👤 '+(a?esc(a.name):"未分派")+'</span></div>'+
-    (t.desc?'<p class="small">'+esc(t.desc)+'</p>':"")+'</article>';
+    (task.desc?'<p class="small">'+esc(task.desc)+'</p>':"")+'</article>';
 }
 function emptyState(icon,text,actionHtml){
   return '<div class="empty"><span class="big" aria-hidden="true">'+icon+'</span>'+esc(text)+
