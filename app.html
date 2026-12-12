@@ -537,17 +537,53 @@ function seed(){
     permissions[r] = {};
     MATRIX_PAGES.forEach(p=>{ permissions[r][p] = ROLE_PAGES[r].includes(p); });
   });
+
+  /* 保安版示範數據：每類 10 條，方便模擬完整一日運作 */
+  const _gs=["S1","S1","S2","S2","S3","S3","S4","S4","S5","S5"];
+  const _gp=["P03","P05","P04","P08","P07","P11","P10","P09","P12","P06"];
+  const _routeNames=["大堂及停車場巡邏路線","後樓梯及天台巡邏路線","屋苑外圍巡邏路線","兒童遊樂場及垃圾站巡邏路線","商場中庭及扶手電梯巡邏路線","停車場及上落貨區巡邏路線","屋苑大堂及信箱區巡邏路線","天台及泵房巡邏路線","貨倉通道巡邏路線","充電區及消防通道巡邏路線"];
+  const patrolRoutes=_routeNames.map((n,i)=>({id:"PR"+(i+1),siteId:_gs[i],name:"(模擬)"+n,description:"每更按巡更點逐個打點，異常即時報告。",frequency:i%3===0?"每更兩次":i%3===1?"每兩小時一次":"每更一次",isActive:true,
+    checkpoints:[{name:"起點崗位",code:"CP-"+(i+1)+"1",location:"崗位"},{name:"中段巡更點",code:"CP-"+(i+1)+"2",location:"公共範圍"},{name:"終點巡更點",code:"CP-"+(i+1)+"3",location:"後勤範圍"}]}));
+  patrolRoutes[0].checkpoints=[{name:"大堂入口",code:"CP-01",location:"地下大堂"},{name:"停車場 B2",code:"CP-02",location:"B2 停車場"},{name:"天台門口",code:"CP-03",location:"天台"}];
+  const patrolRecords=patrolRoutes.map((r,i)=>({id:"PREC"+(i+1),routeId:r.id,siteId:r.siteId,profileId:_gp[i],
+    checkpointName:r.checkpoints[i%3].name,checkpointCode:r.checkpoints[i%3].code,status:i===2||i===7?"abnormal":"ok",
+    note:i===2?"(模擬)遊樂場圍欄有鬆脫，已圍封並通知主管。":i===7?"(模擬)天台門鎖損壞，已即時報告。":"(模擬)正常，冇異常。",
+    recordedAt:T+" "+String(7+i).padStart(2,"0")+":10"}));
+  const _visitors=[["陳先生","模擬工程公司","維修冷氣","管理處","in"],["李小姐","模擬送貨公司","送文件","接待處","in"],["張先生","模擬清潔承辦商","現場視察","主管","out"],["何女士","模擬物業管理","開會","管理處","in"],["劉先生","模擬維修公司","檢查升降機","工程部","out"],["吳小姐","模擬訪客","探訪住戶","住戶","in"],["鄭先生","模擬承辦商","更換燈管","管理處","out"],["周女士","模擬顧問公司","安全審查","經理","in"],["梁先生","模擬送貨公司","送物資","倉庫","out"],["黃小姐","模擬訪客","辦理證件","接待處","in"]];
+  const visitorLogs=_visitors.map((v,i)=>({id:"V"+(i+1),siteId:_gs[i],visitorName:"(模擬)訪客"+v[0],visitorCompany:v[1],phone:"",purpose:v[2],hostName:v[3],
+    badgeNo:"V-"+String(i+1).padStart(3,"0"),idChecked:i%4!==3,status:v[4],
+    inAt:(i===5?dstr(addDays(new Date(),-1)):T)+" "+String(8+i).padStart(2,"0")+":00",outAt:v[4]==="out"?T+" "+String(9+i).padStart(2,"0")+":30":""}));
+  const _incidents=[["停車場水管滲水","設施","medium","followup"],["大堂玻璃門感應失靈","設施","low","open"],["遊樂場圍欄鬆脫","設施","high","followup"],["垃圾站異味投訴","投訴","low","closed"],["商場扶手電梯急停","設施","high","followup"],["上落貨區車輛阻塞通道","治安","medium","open"],["屋苑大堂燈光閃爍","設施","low","closed"],["天台門鎖損壞","治安","high","open"],["貨倉地面油漬","設施","medium","followup"],["消防通道堆放雜物","火警/消防","high","followup"]];
+  const incidentReports=_incidents.map((v,i)=>({id:"INC"+(i+1),siteId:_gs[i],title:"(模擬)"+v[0],category:v[1],severity:v[2],
+    description:"(模擬)巡邏發現，現場已初步處理並記錄。",actionTaken:v[3]==="closed"?"已完成處理並覆檢。":"已圍封／通知主管及管理處跟進。",
+    status:v[3],reportedBy:_gp[i],occurredAt:T+" "+String(7+i).padStart(2,"0")+":40"}));
+  const handoverLogs=_gs.map((siteId,i)=>({id:"HO"+(i+1),siteId,shift:i%3===0?"早更":i%3===1?"中更":"夜更",fromProfile:_gp[i],
+    toProfile:i%2?_gp[(i+1)%10]:"",toName:i%2?"":"(模擬)接更同事",summary:"(模擬)本更運作大致正常，重要事項已記錄。",
+    pendingItems:i%3===0?"跟進未結事故及在場訪客。":"留意巡邏異常點覆檢。",keysEquipment:"鎖匙一串、對講機兩部、電筒一支，已點算。",
+    acknowledgedBy:i%2?_gp[(i+1)%10]:"",acknowledgedAt:i%2?T+" "+String(7+i).padStart(2,"0")+":05":"",handoverAt:T+" "+String(7+i).padStart(2,"0")+":00"}));
+  const _uniforms=[["制服上衣","L",2,"issued"],["制服褲","32",2,"issued"],["對講機","R-08",1,"issued"],["電筒","T-03",1,"returned"],["帽","M",1,"issued"],["鞋","42",1,"damaged"],["制服外套","XL",1,"issued"],["鎖匙","K-12",1,"issued"],["訪客證","V-BADGE",10,"issued"],["制服上衣","M",2,"lost"]];
+  const uniformIssues=_uniforms.map((v,i)=>({id:"GU"+(i+1),siteId:_gs[i],profileId:_gp[i],item:v[0],size:v[1],qty:v[2],status:v[3],
+    issuedAt:T+" 09:00",returnedAt:v[3]==="returned"?T+" 17:00":"",conditionNote:"(模擬)領取時狀況良好，離職須交還。"}));
+  const _emerg=[["控制室","24小時控制室","2000 0000",1],["管理處","物業管理處","2000 0001",2],["工程部","維修工程部","2000 0002",2],["主管","當值主管","9000 1003",1],["警署","就近警署","2000 0003",3],["消防局","就近消防局","2000 0004",3],["升降機公司","升降機維修熱線","2000 0005",2],["清潔承辦商","清潔承辦商聯絡人","2000 0006",3],["停車場管理","停車場管理員","2000 0007",2],["公司辦事處","保安公司辦事處","2000 0008",2]];
+  const emergencyContacts=_emerg.map((v,i)=>({id:"GE"+(i+1),siteId:i<5?_gs[i]:null,name:"(模擬)"+v[0],orgRole:v[1],phone:v[2],priority:v[3],
+    note:"(模擬)緊急事故先打控制室，生命危險即打999。"}));
+  const _licDays=[20,5,45,-5,90,15,180,28,365,60];
+  const guardLicenses=_gp.map((pid,i)=>({id:"GL"+(i+1),profileId:pid,licenseType:i%4===0?"保安人員許可證（甲類）":"保安員許可證",
+    licenseNo:"(模擬)SP-"+String(i+1).padStart(3,"0"),issueDate:dstr(addDays(new Date(),-365)),expiryDate:dstr(addDays(new Date(),_licDays[i])),
+    note:_licDays[i]<0?"(模擬)已逾期，唔應派更，須即時續牌。":"(模擬)示範牌照。"}));
+  for(let i=0;i<10;i++) schedules.push({id:"SC-G"+(i+1),personId:_gp[i],siteId:_gs[i],date:i<6?T:dstr(addDays(new Date(),1)),
+    start:i%3===2?"19:00":"07:00",end:i%3===2?"07:00":"19:00",title:"(模擬)保安"+(i%3===2?"夜更":"早更")+" — 崗位巡邏"});
   return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
     notifications, permissions, clients:[], leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[],
-    patrolRoutes:[{id:"PR1",siteId:"S1",name:"(模擬)大堂及停車場巡邏路線",description:"每更巡兩次，巡更點逐個打點。",frequency:"每更兩次",isActive:true,checkpoints:[{name:"大堂入口",code:"CP-01",location:"地下大堂"},{name:"停車場 B2",code:"CP-02",location:"B2 停車場"},{name:"天台門口",code:"CP-03",location:"天台"}]}],
-    patrolRecords:[{id:"PREC1",routeId:"PR1",siteId:"S1",profileId:"P05",checkpointName:"大堂入口",checkpointCode:"CP-01",status:"ok",note:"(模擬)正常，冇異常。",recordedAt:T+" 08:10"}],
-    visitorLogs:[{id:"V1",siteId:"S1",visitorName:"(模擬)訪客陳先生",visitorCompany:"模擬工程公司",phone:"",purpose:"維修冷氣",hostName:"管理處",badgeNo:"V-001",status:"in",inAt:T+" 09:00",outAt:""}],
-    incidentReports:[{id:"INC1",siteId:"S1",title:"(模擬)停車場水管滲水",category:"設施",severity:"medium",description:"B2 停車場天花滲水，地面濕滑。",actionTaken:"已圍封及放置告示牌，通知維修跟進。",status:"followup",reportedBy:"P03",occurredAt:T+" 08:40"}],
-    handoverLogs:[{id:"HO1",siteId:"S1",shift:"早更",fromProfile:"P03",toProfile:"",toName:"(模擬)夜更同事",summary:"(模擬)早更運作正常，訪客一位未離開。",pendingItems:"跟進停車場滲水維修進度。",keysEquipment:"大門鎖匙一串、對講機兩部，已點算。",handoverAt:T+" 07:00"}],
-    uniformIssues:[{id:"GU1",siteId:"S1",profileId:"P05",item:"制服上衣",size:"L",qty:2,status:"issued",issuedAt:T+" 09:00",returnedAt:"",conditionNote:"(模擬)領取時狀況良好，離職須交還。"}],
-    emergencyContacts:[{id:"GE1",siteId:"S1",name:"(模擬)控制室",orgRole:"24小時控制室",phone:"2000 0000",priority:1,note:"(模擬)緊急事故先打控制室，再打999。"}],
-    guardLicenses:[{id:"GL1",profileId:"P05",licenseType:"保安員許可證",licenseNo:"(模擬)SP-001",issueDate:"",expiryDate:dstr(addDays(new Date(),20)),note:"(模擬)示範牌照，20 日後到期。"}],
+    patrolRoutes,
+    patrolRecords,
+    visitorLogs,
+    incidentReports,
+    handoverLogs,
+    uniformIssues,
+    emergencyContacts,
+    guardLicenses,
     company:{id:'demo',name:'2519 Culture',brandName:'2519 Culture',logoText:'2519 Culture',logoData:'',primaryColor:'#22c55e',currency:'HKD',timezone:'Asia/Hong_Kong',defaultLang:'zh-Hant',country:'HK',plan:'trial',industry:'cleaning'}, counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
@@ -570,6 +606,12 @@ function ensureDemoRolePeople(s){
   if(!s || !Array.isArray(s.people)) return s;
   if(!Array.isArray(s.patrolRoutes)){ const d=seed(); ["patrolRoutes","patrolRecords","visitorLogs","incidentReports","handoverLogs","guardLicenses","uniformIssues","emergencyContacts"].forEach(k=>s[k]=d[k]); }
   if(!Array.isArray(s.uniformIssues)||!Array.isArray(s.emergencyContacts)){ const d2=seed(); s.uniformIssues=d2.uniformIssues; s.emergencyContacts=d2.emergencyContacts; }
+  if(!s.guardDemoV2){ const d3=seed();
+    ["patrolRoutes","patrolRecords","visitorLogs","incidentReports","handoverLogs","guardLicenses","uniformIssues","emergencyContacts"].forEach(k=>{
+      if(!Array.isArray(s[k])) s[k]=[];
+      d3[k].forEach(x=>{ if(!s[k].some(y=>y.id===x.id)) s[k].push(x); }); });
+    if(Array.isArray(s.schedules)) d3.schedules.filter(x=>String(x.id).startsWith("SC-G")).forEach(x=>{ if(!s.schedules.some(y=>y.id===x.id)) s.schedules.push(x); });
+    s.guardDemoV2=true; }
   if(s.company && !s.company.industry) s.company.industry="cleaning";
   Object.keys(DEMO_ROLE_PEOPLE).forEach(r=>{
     if(!s.people.some(x=>x.role===r)) s.people.push(Object.assign({},DEMO_ROLE_PEOPLE[r]));
@@ -1066,6 +1108,10 @@ Object.assign(LANG_PACKS.hi,{'nav.platform':'प्लेटफ़ॉर्म'}
 Object.assign(LANG_PACKS.ar,{'nav.platform':'المنصة'});
 LANG_PACKS.ms={"nav.overview": "Ringkasan", "nav.tasks": "Tugas", "nav.attendance": "Absensi", "nav.workbench": "Meja kerja", "nav.schedule": "Jadwal", "nav.resources": "Sumber daya", "nav.knowledge": "Pangkalan pengetahuan", "nav.documents": "Dokumen", "nav.reports": "Laporan", "nav.admin": "Admin", "nav.records": "Rekod kerja", "nav.hr": "SDM", "nav.company": "Perusahaan", "nav.analytics": "Analitik", "nav.cost": "Analisis kos", "nav.materials": "Bahan", "nav.equipment": "Peralatan", "nav.tenders": "Tender", "nav.safety": "Keselamatan", "nav.sysadmin": "Pentadbir sistem", "nav.client": "Kawasan pelanggan", "nav.notifications": "Pemberitahuan", "nav.sort": "Susun", "role.admin": "Pentadbir sistem", "role.director": "Pengarah", "role.management": "Pengurusan", "role.hr": "Sumber Daya Manusia", "role.supervisor": "Penyelia", "role.leader": "Ketua pasukan", "role.cleaner": "Pekerja pembersihan", "role.worker": "Ahli pasukan", "role.technician": "Juruteknik", "role.client": "Pelanggan tapak", "role.storekeeper": "Penjaga stor", "status.unassigned": "Belum ditugaskan", "status.pending_accept": "Menunggu penerimaan", "status.accepted": "Diterima", "status.in_progress": "Sedang berjalan", "status.pending_review": "Menunggu semakan", "status.completed": "Selesai", "status.abnormal": "Abnormal", "status.cancelled": "Dibatalkan", "priority.urgent": "Segera", "priority.high": "Tinggi", "priority.normal": "Biasa", "common.save": "Simpan", "common.cancel": "Batal", "common.approve": "Luluskan", "common.reject": "Tolak", "common.add": "Tambah", "common.close": "Tutup", "common.submit": "Hantar", "common.search": "Cari", "common.export": "Eksport", "common.delete": "Padam", "common.edit": "Edit", "common.logout": "Log keluar", "common.login": "Log masuk", "common.register": "Daftar", "clock.in": "Log masuk kerja", "clock.out": "Balik kerja", "clock.makeup": "Permintaan kehadiran susulan", "clock.title": "Kehadiran", "auth.id": "Telefon atau email", "auth.password": "Kata laluan", "auth.forgot": "Lupa kata laluan", "auth.current_user": "Pengguna semasa", "company.settings": "Tetapan syarikat", "company.name": "Nama syarikat", "company.brand": "Nama merek", "company.country": "Negara", "company.currency": "Mata wang", "company.timezone": "Zon masa", "company.default_lang": "Bahasa lalai", "company.color": "Warna utama"};
 Object.assign(LANG_PACKS.ms,{'nav.platform':'Platform'});
+Object.assign(I18N.en,{"保安工作台":"Security Workbench","搜尋保安記錄":"Search security records","全部地盤":"All Sites","全部":"All","顯示更多":"Show More","巡邏完成率":"Patrol Completion","未確認交更":"Unacknowledged Handovers","高嚴重未結事故":"Open High-severity Incidents","快速正常打點":"Quick OK Check-in","異常打點":"Report Abnormal","未巡更點":"Missed Checkpoints","訪客證已被使用":"Visitor badge already in use","牌照已逾期，唔應派更":"Licence expired — do not assign shift","匯出保安報告":"Export Security Report","搜尋姓名、訪客、事故、路線":"Search name, visitor, incident, route","冇符合搜尋嘅保安記錄":"No security records match your search"});
+Object.assign(I18N.th,{"保安工作台":"ศูนย์งานรักษาความปลอดภัย","搜尋保安記錄":"ค้นหาบันทึก","全部地盤":"ทุกไซต์","全部":"ทั้งหมด","顯示更多":"แสดงเพิ่ม","巡邏完成率":"อัตราตรวจครบ","未確認交更":"ส่งเวรยังไม่ยืนยัน","高嚴重未結事故":"เหตุร้ายแรงยังไม่ปิด","快速正常打點":"เช็คปกติเร็ว","異常打點":"รายงานผิดปกติ","未巡更點":"จุดตรวจที่ยังไม่ได้ตรวจ","訪客證已被使用":"บัตรผู้เยี่ยมชมถูกใช้แล้ว","牌照已逾期，唔應派更":"ใบอนุญาตหมดอายุ ไม่ควรจัดเวร","匯出保安報告":"ส่งออกรายงาน","搜尋姓名、訪客、事故、路線":"ค้นหาชื่อ ผู้เยี่ยมชม เหตุการณ์ เส้นทาง","冇符合搜尋嘅保安記錄":"ไม่พบบันทึกที่ตรง"});
+Object.assign(DEMO_I18N.en,{"巡邏路線":"Patrol Route","訪客":"Visitor","事故":"Incident","交更":"Handover","牌照":"Licence","制服":"Uniform","控制室":"Control Room","管理處":"Management Office","正常，冇異常":"Normal, no abnormality","本更運作大致正常，重要事項已記錄":"Shift operated normally; key matters recorded"});
+Object.assign(DEMO_I18N.th,{"巡邏路線":"เส้นทางตรวจ","訪客":"ผู้เยี่ยมชม","事故":"เหตุการณ์","交更":"ส่งเวร","牌照":"ใบอนุญาต","制服":"ชุดเครื่องแบบ","控制室":"ห้องควบคุม","管理處":"สำนักงานจัดการ","正常，冇異常":"ปกติ ไม่มีสิ่งผิดปกติ","本更運作大致正常，重要事項已記錄":"เวรดำเนินปกติ บันทึกเรื่องสำคัญแล้ว"});
 /* 保安巡邏 nav key（11 語言） */
 Object.assign(LANG_PACKS['zh-Hant'],{'nav.guard':'保安巡邏'});
 Object.assign(LANG_PACKS['zh-Hans'],{'nav.guard':'保安巡逻'});
@@ -6030,12 +6076,46 @@ function scopedEmergencyContacts(){
   const ids=new Set(visibleSites().map(x=>x.id));
   return (state.emergencyContacts||[]).filter(x=>!x.siteId||ids.has(x.siteId)).sort((a,b)=>(a.priority||2)-(b.priority||2));
 }
+let guardUI={q:"",site:"",tab:"all",limit:10};
+function setGuardUI(k,v){ guardUI[k]=v; if(k!=="limit") guardUI.limit=10; render();
+  if(k==="q"){ const el=document.getElementById("guardSearch"); if(el){ el.focus(); el.setSelectionRange(el.value.length,el.value.length); } } }
+function guardShowMore(){ guardUI.limit+=10; render(); }
+function guardMatch(obj){ const q=guardUI.q.trim().toLowerCase(); if(!q) return true;
+  return JSON.stringify(obj).toLowerCase().includes(q) || (obj.siteId&&site(obj.siteId).name.toLowerCase().includes(q)) ||
+    (obj.profileId&&person(obj.profileId)&&person(obj.profileId).name.toLowerCase().includes(q)); }
+function guardSiteMatch(obj){ return !guardUI.site || obj.siteId===guardUI.site || (!obj.siteId&&obj.profileId&&person(obj.profileId)&&person(obj.profileId).siteId===guardUI.site); }
+function exportGuardReport(sel){
+  const cats=[["patrol","巡邏記錄"],["visitor","訪客登記"],["incident","事故報告"],["handover","交更記錄"],["uniform","制服裝備"],["license","牌照"],["emergency","緊急聯絡"]];
+  if(sel===undefined){ openExportPicker("📤 匯出保安報告",cats,v=>exportGuardReport(v)); return; }
+  const rows=[["類別","地盤","標題/姓名","狀態","時間","備註"]];
+  const add=(cat,siteId,title,status,at,note)=>rows.push([cat,siteId?site(siteId).name:"全公司",title||"",status||"",at||"",note||""]);
+  if(selHas(sel,"patrol")) scopedBySite(state.patrolRecords||[]).forEach(x=>add("巡邏記錄",x.siteId,x.checkpointName,x.status,x.recordedAt,x.note));
+  if(selHas(sel,"visitor")) scopedBySite(state.visitorLogs||[]).forEach(x=>add("訪客登記",x.siteId,x.visitorName,x.status,x.inAt,x.purpose));
+  if(selHas(sel,"incident")) scopedBySite(state.incidentReports||[]).forEach(x=>add("事故報告",x.siteId,x.title,x.severity+"/"+x.status,x.occurredAt,x.actionTaken));
+  if(selHas(sel,"handover")) scopedBySite(state.handoverLogs||[]).forEach(x=>add("交更記錄",x.siteId,x.shift,x.acknowledgedAt?"已確認":"未確認",x.handoverAt,x.pendingItems));
+  if(selHas(sel,"uniform")) scopedUniformIssues().forEach(x=>add("制服裝備",x.siteId,(person(x.profileId)?person(x.profileId).name:"")+" "+x.item,x.status,x.issuedAt,x.conditionNote));
+  if(selHas(sel,"license")) scopedGuardLicenses().forEach(x=>add("牌照","",(person(x.profileId)?person(x.profileId).name:"")+" "+x.licenseType,x.expiryDate,x.issueDate,x.note));
+  if(selHas(sel,"emergency")) scopedEmergencyContacts().forEach(x=>add("緊急聯絡",x.siteId,x.name,"優先"+x.priority,"",x.phone+" "+x.note));
+  downloadBlob(rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n"),"text/csv;charset=utf-8","保安報告-"+todayStr()+".csv");
+  toast("保安報告已輸出（Excel 可開啟）。");
+}
 function viewGuard(){
   if(["client","storekeeper"].includes(state.currentRole)) return emptyState("🔒","保安模組唔開放畀呢個角色。");
-  const routes=scopedBySite(state.patrolRoutes||[]), records=scopedBySite(state.patrolRecords||[]);
-  const visitors=scopedBySite(state.visitorLogs||[]), incidents=scopedBySite(state.incidentReports||[]);
-  const handovers=scopedBySite(state.handoverLogs||[]), licenses=scopedGuardLicenses();
-  const uniforms=scopedUniformIssues(), emergencies=scopedEmergencyContacts();
+  const _f=list=>list.filter(x=>guardSiteMatch(x)&&guardMatch(x));
+  const _desc=(a,b,k)=>String(b[k]||"").localeCompare(String(a[k]||""));
+  const routes=_f(scopedBySite(state.patrolRoutes||[])), records=scopedBySite(state.patrolRecords||[]);
+  const visitors=_f(scopedBySite(state.visitorLogs||[])).sort((a,b)=>_desc(a,b,"inAt"));
+  const incidents=_f(scopedBySite(state.incidentReports||[])).sort((a,b)=>_desc(a,b,"occurredAt"));
+  const handovers=_f(scopedBySite(state.handoverLogs||[])).sort((a,b)=>_desc(a,b,"handoverAt"));
+  const licenses=_f(scopedGuardLicenses()).sort((a,b)=>String(a.expiryDate||"9999").localeCompare(String(b.expiryDate||"9999")));
+  const uniforms=_f(scopedUniformIssues()).sort((a,b)=>_desc(a,b,"issuedAt"));
+  const emergencies=_f(scopedEmergencyContacts());
+  const _allRoutes=scopedBySite(state.patrolRoutes||[]);
+  const _cpTotal=_allRoutes.reduce((n,r)=>n+(r.checkpoints||[]).length,0);
+  const _cpDone=new Set(records.filter(x=>String(x.recordedAt).startsWith(todayStr())).map(x=>x.routeId+"|"+x.checkpointCode+"|"+x.checkpointName)).size;
+  const patrolPct=_cpTotal?Math.min(100,Math.round(_cpDone/_cpTotal*100)):0;
+  const pendingAck=handovers.filter(x=>!x.acknowledgedAt).length;
+  const highOpen=incidents.filter(x=>x.severity==="high"&&x.status!=="closed").length;
   const todayShifts=scopedSchedules().filter(x=>x.date===todayStr()).sort((a,b)=>a.start.localeCompare(b.start));
   const tomorrowShifts=scopedSchedules().filter(x=>x.date===dstr(addDays(new Date(),1))).sort((a,b)=>a.start.localeCompare(b.start));
   const abnormalToday=records.filter(x=>x.status==="abnormal"&&String(x.recordedAt).startsWith(todayStr()));
@@ -6046,99 +6126,115 @@ function viewGuard(){
   let h="<h1>🛡️ 保安巡邏</h1>"+
     '<p class="small">派更、巡邏路線同巡更點打點、訪客登記、事故報告、交更記錄、制服裝備領還、緊急聯絡、保安員牌照到期提醒。'+
     (MODE==="demo"?'示範模式預覽（正式模式要公司行業設為保安公司先顯示）。':'')+'</p>'+
+    (pendingAck?'<div class="alert warn">🔄 未確認交更 '+pendingAck+' 條，請接更同事確認。</div>':"")+
+    (highOpen?'<div class="alert warn">🚨 高嚴重未結事故 '+highOpen+' 宗，請主管跟進。</div>':"")+
+    '<div class="card"><h3>🧭 保安工作台</h3><div class="btn-row">'+
+    [["all","全部"],["shift","🗓️ 派更"],["emergency","☎️ 緊急聯絡"],["patrol","🚶 巡邏"],["visitor","🧑‍🤝‍🧑 訪客"],["incident","🚨 事故"],["handover","🔄 交更"],["uniform","👔 制服"],["license","🪪 牌照"]]
+      .map(t=>'<button class="btn '+(guardUI.tab===t[0]?"":"secondary")+' small-btn" onclick="setGuardUI(\'tab\',\''+t[0]+'\')">'+t[1]+'</button>').join("")+'</div>'+
+    '<label class="field">搜尋保安記錄<input id="guardSearch" value="'+esc(guardUI.q)+'" placeholder="搜尋姓名、訪客、事故、路線" oninput="setGuardUI(\'q\',this.value)"></label>'+
+    '<label class="field">地盤<select onchange="setGuardUI(\'site\',this.value)"><option value="">全部地盤</option>'+
+    visibleSites().map(x=>'<option value="'+x.id+'"'+(guardUI.site===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
+    '<div class="btn-row"><button class="btn secondary" onclick="exportGuardReport()">📤 匯出保安報告</button></div>'+
+    ((guardUI.q||guardUI.site)&&!routes.length&&!visitors.length&&!incidents.length&&!handovers.length?emptyState("🔍","冇符合搜尋嘅保安記錄"):"")+'</div>'+
     (expiring.length?'<div class="alert warn">⚠️ 牌照到期提醒：'+expiring.map(x=>esc(person(x.profileId)?person(x.profileId).name:"—")+" "+esc(x.licenseType)+"（"+(licenseDaysLeft(x.expiryDate)<0?"已逾期":licenseDaysLeft(x.expiryDate)+" 日後到期")+"）").join("、")+"</div>":"")+
     (abnormalToday.length?'<div class="alert warn">⚠️ 今日巡邏異常 '+abnormalToday.length+' 宗：'+abnormalToday.map(x=>esc(x.checkpointName)).join("、")+"</div>":"")+
     (overstay.length?'<div class="alert warn">⚠️ 訪客在場超過 8 小時：'+overstay.map(v=>esc(v.visitorName)).join("、")+"，請核實是否已離場。</div>":"")+
     '<div class="grid cards">'+
-    '<article class="card kpi"><div class="small">巡邏路線</div><div class="kpi-num">'+routes.length+'</div><div class="small">巡更記錄 '+records.length+'</div></article>'+
+    '<article class="card kpi"><div class="small">巡邏完成率</div><div class="kpi-num">'+patrolPct+'%</div><div class="small">今日打點 '+_cpDone+'／巡更點 '+_cpTotal+' · 路線 '+routes.length+'</div></article>'+
     '<article class="card kpi"><div class="small">在場訪客</div><div class="kpi-num">'+visitors.filter(v=>v.status==="in").length+'</div><div class="small">登記總數 '+visitors.length+'</div></article>'+
     '<article class="card kpi"><div class="small">未結事故</div><div class="kpi-num">'+incidents.filter(i=>i.status!=="closed").length+'</div><div class="small">事故總數 '+incidents.length+'</div></article>'+
     '<article class="card kpi"><div class="small">今日派更</div><div class="kpi-num">'+todayShifts.length+'</div><div class="small">明日派更 '+tomorrowShifts.length+'</div></article>'+
     '<article class="card kpi"><div class="small">未還制服裝備</div><div class="kpi-num">'+uniforms.filter(x=>x.status==="issued").length+'</div><div class="small">緊急聯絡 '+emergencies.length+'</div></article>'+
     '<article class="card kpi"><div class="small">牌照 30 日內到期</div><div class="kpi-num">'+expiring.length+'</div><div class="small">牌照總數 '+licenses.length+'</div></article></div>';
   /* 派更 */
-  const shiftRow=x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(person(x.personId)?person(x.personId).name:"—")+'</strong> '+esc(x.start)+"–"+esc(x.end)+
-    ' <span class="badge">'+esc(site(x.siteId).name)+'</span><p class="small">'+esc(x.date)+" · "+esc(x.title)+'</p></article>';
-  h+='<div class="card"><h3>🗓️ 派更（今日／明日）</h3><div class="btn-row">'+
+  const shiftRow=x=>{const _lic=(state.guardLicenses||[]).find(l=>l.profileId===x.personId);const _ld=_lic?licenseDaysLeft(_lic.expiryDate):null;
+    return '<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(person(x.personId)?person(x.personId).name:"—")+'</strong> '+esc(x.start)+"–"+esc(x.end)+
+    (_ld!==null&&_ld<0?' <span class="badge pri-urgent">牌照已逾期，唔應派更</span>':_ld!==null&&_ld<=30?' <span class="badge pri-high">牌照 '+_ld+' 日後到期</span>':"")+
+    ' <span class="badge">'+esc(site(x.siteId).name)+'</span><p class="small">'+esc(x.date)+" · "+esc(x.title)+'</p></article>';};
+  h+=(guardUI.tab==="all"||guardUI.tab==="shift"?'<div id="guard-shift" class="card"><h3>🗓️ 派更（今日／明日）</h3><div class="btn-row">'+
     ((isCompanyRole()||isSiteManagerRole())?'<button class="btn" onclick="openScheduleForm()">➕ 新增派更</button>':"")+
     '<button class="btn secondary" onclick="go(\'schedule\')">查看本週排程</button></div>'+
     (todayShifts.length||tomorrowShifts.length?todayShifts.map(shiftRow).join("")+tomorrowShifts.map(shiftRow).join("")
       :emptyState("🗓️","今日同明日暫時冇派更記錄。"))+
-    '<p class="small">派更要核對保安員牌照有效期；夜更跨日請喺排程分開兩段或備註。</p></div>';
+    '<p class="small">派更要核對保安員牌照有效期；夜更可直接填跨日時間（例如 19:00–07:00）。</p></div>':"");
   /* 緊急聯絡 */
-  h+='<div class="card"><h3>☎️ 緊急聯絡</h3>'+
+  h+=(guardUI.tab==="all"||guardUI.tab==="emergency"?'<div id="guard-emergency" class="card"><h3>☎️ 緊急聯絡</h3>'+
     '<div class="btn-row"><a class="btn warn" href="tel:999">🚨 打 999</a>'+
     ((isCompanyRole()||isSiteManagerRole())?'<button class="btn" onclick="openEmergencyContact()">➕ 新增聯絡</button>':"")+'</div>'+
-    (emergencies.length?emergencies.map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(x.name)+'</strong>'+
+    (emergencies.length?emergencies.slice(0,guardUI.limit).map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(x.name)+'</strong>'+
       (x.priority===1?' <span class="badge pri-urgent">第一優先</span>':"")+
       '<p class="small">'+(x.siteId?"📍 "+esc(site(x.siteId).name)+" · ":"全公司 · ")+esc(x.orgRole)+(x.note?" · "+esc(x.note):"")+'</p>'+
       '<a class="btn secondary small-btn" href="tel:'+esc(String(x.phone).replace(/[^0-9+]/g,""))+'">📞 '+esc(x.phone)+'</a>'+
       (isCompanyRole()?' <button class="btn warn small-btn" onclick="deleteGuardRow(\'guard_emergency_contacts\',\''+x.id+'\')">刪除</button>':"")+'</article>').join("")
-      :emptyState("☎️","暫時冇緊急聯絡，請管理層新增控制室／管理處電話。"))+'</div>';
+      :emptyState("☎️","暫時冇緊急聯絡，請管理層新增控制室／管理處電話。"))+'</div>':"");
   /* 巡邏路線 */
-  h+='<div class="card"><h3>🚶 巡邏路線／巡更點</h3>'+
+  h+=(guardUI.tab==="all"||guardUI.tab==="patrol"?'<div id="guard-patrol" class="card"><h3>🚶 巡邏路線／巡更點</h3>'+
     (canEditRoute?'<div class="btn-row"><button class="btn" onclick="openPatrolRoute()">➕ 新增路線</button></div>':"")+
-    (routes.length?routes.map(r=>{
+    (routes.length?routes.slice(0,guardUI.limit).map(r=>{
       const recs=records.filter(x=>x.routeId===r.id);
       return '<article style="border-bottom:1px solid #e5e7eb;padding:.6rem 0"><strong>'+esc(r.name)+'</strong> <span class="badge">'+esc(site(r.siteId).name)+'</span>'+
       '<p class="small">'+esc(r.frequency||"")+(r.description?" · "+esc(r.description):"")+'</p>'+
       ((r.checkpoints||[]).map((c,ci)=>'<div class="btn-row" style="align-items:center;justify-content:space-between"><span>📍 '+esc(c.name)+(c.code?"（"+esc(c.code)+"）":"")+(c.location?" · "+esc(c.location):"")+'</span>'+
-        '<button class="btn secondary small-btn" onclick="openPatrolCheck(\''+r.id+'\','+ci+')">✅ 打點</button></div>').join("")||'<p class="small">未設巡更點</p>')+
-      '<p class="small">今日打點 '+recs.filter(x=>String(x.recordedAt).startsWith(todayStr())).length+' 次／巡更點 '+(r.checkpoints||[]).length+' 個</p>'+
+        '<span><button class="btn secondary small-btn" onclick="quickPatrolCheck(\''+r.id+'\','+ci+')">✅ 快速正常打點</button> '+
+        '<button class="btn warn small-btn" onclick="openPatrolCheck(\''+r.id+'\','+ci+',\'abnormal\')">⚠️ 異常打點</button></span></div>').join("")||'<p class="small">未設巡更點</p>')+
+      '<p class="small">今日打點 '+recs.filter(x=>String(x.recordedAt).startsWith(todayStr())).length+' 次／巡更點 '+(r.checkpoints||[]).length+' 個'+
+      ((r.checkpoints||[]).filter(c=>!recs.some(x=>String(x.recordedAt).startsWith(todayStr())&&(x.checkpointCode===c.code||x.checkpointName===c.name))).length?
+        ' · ⚠️ 未巡更點：'+(r.checkpoints||[]).filter(c=>!recs.some(x=>String(x.recordedAt).startsWith(todayStr())&&(x.checkpointCode===c.code||x.checkpointName===c.name))).map(c=>esc(c.name)).join("、"):" · ✅ 今日巡更點已齊")+'</p>'+
       (recs.length?'<p class="small">最近打點：'+recs.slice(0,5).map(x=>esc(x.checkpointName)+" "+esc(x.recordedAt)+(x.status==="abnormal"?" ⚠️異常":" ✅")).join("；")+'</p>':"")+
       (canEditRoute?'<div class="btn-row"><button class="btn secondary small-btn" onclick="openPatrolRoute(\''+r.id+'\')">✏️ 修改路線</button>'+
         (isCompanyRole()?'<button class="btn warn small-btn" onclick="deleteGuardRow(\'patrol_routes\',\''+r.id+'\')">刪除</button>':"")+'</div>':"")+'</article>';
-    }).join(""):emptyState("🚶","暫時冇巡邏路線。"))+'</div>';
+    }).join(""):emptyState("🚶","暫時冇巡邏路線。"))+'</div>':"");
   /* 訪客 */
-  h+='<div class="card"><h3>🧑‍🤝‍🧑 訪客登記</h3><div class="btn-row"><button class="btn" onclick="openVisitor()">➕ 登記訪客</button></div>'+
-    (visitors.length?visitors.slice(0,30).map(v=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(v.visitorName)+'</strong> '+
+  h+=(guardUI.tab==="all"||guardUI.tab==="visitor"?'<div id="guard-visitor" class="card"><h3>🧑‍🤝‍🧑 訪客登記</h3><div class="btn-row"><button class="btn" onclick="openVisitor()">➕ 登記訪客</button></div>'+
+    (visitors.length?visitors.slice(0,guardUI.limit).map(v=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(v.visitorName)+'</strong> '+
       '<span class="badge '+(v.status==="in"?"pri-high":"st-completed")+'">'+(v.status==="in"?"在場":"已離場")+'</span>'+
       (v.idChecked?' <span class="badge st-completed">已核證件</span>':"")+
       (overstay.some(o=>o.id===v.id)?' <span class="badge pri-urgent">逾時未離場</span>':"")+
       '<p class="small">📍 '+esc(site(v.siteId).name)+(v.visitorCompany?" · "+esc(v.visitorCompany):"")+(v.purpose?" · "+esc(v.purpose):"")+(v.hostName?" · 探訪 "+esc(v.hostName):"")+(v.badgeNo?" · 訪客證 "+esc(v.badgeNo):"")+'<br>入場 '+esc(v.inAt)+(v.outAt?" · 離場 "+esc(v.outAt):"")+'</p>'+
       (v.status==="in"?'<button class="btn secondary small-btn" onclick="visitorOut(\''+v.id+'\')">🚪 訪客離場</button>':"")+'</article>').join("")
-      :emptyState("🧑‍🤝‍🧑","暫時冇訪客登記。"))+'</div>';
+      :emptyState("🧑‍🤝‍🧑","暫時冇訪客登記。"))+'</div>':"");
   /* 事故 */
-  h+='<div class="card"><h3>🚨 事故報告</h3><div class="btn-row"><button class="btn" onclick="openIncident()">➕ 新增事故</button></div>'+
-    (incidents.length?incidents.slice(0,30).map(i=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(i.title)+'</strong> '+
+  h+=(guardUI.tab==="all"||guardUI.tab==="incident"?'<div id="guard-incident" class="card"><h3>🚨 事故報告</h3><div class="btn-row"><button class="btn" onclick="openIncident()">➕ 新增事故</button></div>'+
+    (incidents.length?incidents.slice(0,guardUI.limit).map(i=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(i.title)+'</strong> '+
       '<span class="badge '+(i.severity==="high"?"pri-urgent":i.severity==="medium"?"pri-high":"st-unassigned")+'">'+({low:"低",medium:"中",high:"高"}[i.severity]||i.severity)+'</span> '+
       '<span class="badge">'+({open:"待處理",followup:"跟進中",closed:"已結案"}[i.status]||i.status)+'</span>'+
       '<p class="small">📍 '+esc(site(i.siteId).name)+' · '+esc(i.category)+' · '+esc(i.occurredAt)+(i.reportedBy&&person(i.reportedBy)?" · 報告 "+esc(person(i.reportedBy).name):"")+'</p>'+
       (i.description?'<p>'+esc(i.description)+'</p>':"")+(i.actionTaken?'<p class="small">處理：'+esc(i.actionTaken)+'</p>':"")+
       (i.status!=="closed"?'<div class="btn-row"><button class="btn secondary small-btn" onclick="incidentStatus(\''+i.id+'\',\'followup\')">跟進中</button>'+
       '<button class="btn secondary small-btn" onclick="incidentStatus(\''+i.id+'\',\'closed\')">結案</button></div>':"")+'</article>').join("")
-      :emptyState("🚨","暫時冇事故報告。"))+'</div>';
+      :emptyState("🚨","暫時冇事故報告。"))+'</div>':"");
   /* 交更 */
-  h+='<div class="card"><h3>🔄 交更記錄</h3><div class="btn-row"><button class="btn" onclick="openHandover()">➕ 新增交更</button></div>'+
-    (handovers.length?handovers.slice(0,30).map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(x.shift)+'</strong> <span class="badge">'+esc(site(x.siteId).name)+'</span>'+
+  h+=(guardUI.tab==="all"||guardUI.tab==="handover"?'<div id="guard-handover" class="card"><h3>🔄 交更記錄</h3><div class="btn-row"><button class="btn" onclick="openHandover()">➕ 新增交更</button></div>'+
+    (handovers.length?handovers.slice(0,guardUI.limit).map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(x.shift)+'</strong> <span class="badge">'+esc(site(x.siteId).name)+'</span>'+
       '<p class="small">'+esc(x.handoverAt)+(x.fromProfile&&person(x.fromProfile)?" · 交更 "+esc(person(x.fromProfile).name):"")+
       ((x.toProfile&&person(x.toProfile))?" → 接更 "+esc(person(x.toProfile).name):x.toName?" → 接更 "+esc(x.toName):"")+'</p>'+
       (x.summary?'<p>'+esc(x.summary)+'</p>':"")+(x.pendingItems?'<p class="small">📌 待跟進：'+esc(x.pendingItems)+'</p>':"")+
       (x.keysEquipment?'<p class="small">🔑 鎖匙／裝備：'+esc(x.keysEquipment)+'</p>':"")+
       (x.acknowledgedAt?'<p class="small">✅ 接更已確認 '+esc(x.acknowledgedAt)+(x.acknowledgedBy&&person(x.acknowledgedBy)?" · "+esc(person(x.acknowledgedBy).name):"")+'</p>'
         :'<button class="btn secondary small-btn" onclick="ackHandover(\''+x.id+'\')">✅ 接更確認</button>')+'</article>').join("")
-      :emptyState("🔄","暫時冇交更記錄。"))+'</div>';
+      :emptyState("🔄","暫時冇交更記錄。"))+'</div>':"");
   /* 制服裝備 */
   const canUniform=isCompanyRole()||isHrRole()||isSiteManagerRole();
-  h+='<div class="card"><h3>👔 制服裝備領還</h3>'+
+  h+=(guardUI.tab==="all"||guardUI.tab==="uniform"?'<div id="guard-uniform" class="card"><h3>👔 制服裝備領還</h3>'+
     (canUniform?'<div class="btn-row"><button class="btn" onclick="openUniformIssue()">➕ 登記領取</button></div>':"")+
-    (uniforms.length?uniforms.slice(0,30).map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(person(x.profileId)?person(x.profileId).name:"—")+'</strong> · '+esc(x.item)+
+    (uniforms.length?uniforms.slice(0,guardUI.limit).map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(person(x.profileId)?person(x.profileId).name:"—")+'</strong> · '+esc(x.item)+
       (x.size?"（"+esc(x.size)+"）":"")+" × "+x.qty+' <span class="badge '+(x.status==="issued"?"pri-high":"st-completed")+'">'+({issued:"已領未還",returned:"已交還",lost:"遺失",damaged:"損壞"}[x.status]||x.status)+'</span>'+
       '<p class="small">📍 '+esc(site(x.siteId).name)+" · 領取 "+esc(x.issuedAt)+(x.returnedAt?" · 交還 "+esc(x.returnedAt):"")+(x.conditionNote?" · "+esc(x.conditionNote):"")+'</p>'+
       (canUniform&&x.status==="issued"?'<div class="btn-row"><button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'returned\')">交還</button>'+
       '<button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'lost\')">遺失</button>'+
       '<button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'damaged\')">損壞</button></div>':"")+'</article>').join("")
-      :emptyState("👔","暫時冇制服裝備領還記錄。"))+'</div>';
+      :emptyState("👔","暫時冇制服裝備領還記錄。"))+'</div>':"");
   /* 牌照 */
-  h+='<div class="card"><h3>🪪 牌照到期提醒</h3>'+
+  h+=(guardUI.tab==="all"||guardUI.tab==="license"?'<div id="guard-license" class="card"><h3>🪪 牌照到期提醒</h3>'+
     (canLicense?'<div class="btn-row"><button class="btn" onclick="openGuardLicense()">➕ 新增牌照</button></div>':"")+
-    (licenses.length?licenses.map(x=>{const d=licenseDaysLeft(x.expiryDate);
+    (licenses.length?licenses.slice(0,guardUI.limit).map(x=>{const d=licenseDaysLeft(x.expiryDate);
       return '<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(person(x.profileId)?person(x.profileId).name:"—")+'</strong> · '+esc(x.licenseType)+
       (x.licenseNo?"（"+esc(x.licenseNo)+"）":"")+' '+(d!==null&&d<0?'<span class="badge pri-urgent">已逾期</span>':d!==null&&d<=30?'<span class="badge pri-high">'+d+' 日後到期</span>':'<span class="badge st-completed">有效</span>')+
       '<p class="small">到期日 '+(x.expiryDate||"—")+(x.note?" · "+esc(x.note):"")+'</p>'+
       (canLicense?'<div class="btn-row"><button class="btn secondary small-btn" onclick="openGuardLicense(\''+x.id+'\')">✏️ 修改</button>'+
       '<button class="btn warn small-btn" onclick="deleteGuardRow(\'guard_licenses\',\''+x.id+'\')">刪除</button></div>':"")+'</article>';}).join("")
-      :emptyState("🪪","暫時冇牌照記錄。"))+'</div>';
+      :emptyState("🪪","暫時冇牌照記錄。"))+'</div>':"");
+  if(Math.max(routes.length,visitors.length,incidents.length,handovers.length,uniforms.length,licenses.length,emergencies.length)>guardUI.limit) h+='<div class="btn-row"><button class="btn secondary" onclick="guardShowMore()">顯示更多</button></div>';
   return h;
 }
 function guardDemoSave(){ save(); render(); }
@@ -6174,19 +6270,27 @@ async function savePatrolRoute(id){
   const {error}=await q; if(error){ cloudFail(error); return; }
   closeModal(); await refreshCloud(); toast("路線已儲存。");
 }
-function openPatrolCheck(routeId,cpIdx){
+function openPatrolCheck(routeId,cpIdx,preset){
   const r=(state.patrolRoutes||[]).find(x=>x.id===routeId); if(!r) return;
   const cp=(r.checkpoints||[])[cpIdx]||{}; const cpName=cp.name||"", cpCode=cp.code||"";
   openModal(modalHead("巡更點打點")+'<div class="form-error" id="formError"></div>'+
     '<p><strong>📍 '+esc(cpName)+'</strong>'+(cpCode?"（"+esc(cpCode)+"）":"")+' · '+esc(site(r.siteId).name)+'</p>'+
-    '<label class="field">狀態<select id="pcStatus"><option value="ok">✅ 正常</option><option value="abnormal">⚠️ 異常</option></select></label>'+
+    '<label class="field">狀態<select id="pcStatus"><option value="ok"'+(preset==="abnormal"?"":" selected")+'>✅ 正常</option><option value="abnormal"'+(preset==="abnormal"?" selected":"")+'>⚠️ 異常</option></select></label>'+
     '<label class="field">備註<textarea id="pcNote" placeholder="異常請寫明情況"></textarea></label>'+
     '<div class="btn-row"><button class="btn" onclick="savePatrolCheck(\''+routeId+'\','+cpIdx+')">✅ 確認打點</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
+async function quickPatrolCheck(routeId,cpIdx){
+  const r=(state.patrolRoutes||[]).find(x=>x.id===routeId); if(!r) return;
+  const cp=(r.checkpoints||[])[cpIdx]||{};
+  if(MODE==="demo"){ state.patrolRecords.unshift({id:"PREC"+Date.now(),routeId,siteId:r.siteId,profileId:me().id,checkpointName:cp.name||"",checkpointCode:cp.code||"",status:"ok",note:"正常，冇異常。",recordedAt:todayStr()+" "+nowTime()}); guardDemoSave(); toast("已快速打點（示範模式）。"); return; }
+  const {error}=await sb.from("patrol_records").insert({route_id:routeId,site_id:r.siteId,profile_id:me().id,checkpoint_name:cp.name||"",checkpoint_code:cp.code||"",status:"ok",note:"正常，冇異常。"});
+  if(error){ cloudFail(error); return; } await refreshCloud(); toast("已快速打點。");
+}
 async function savePatrolCheck(routeId,cpIdx){
   const r=(state.patrolRoutes||[]).find(x=>x.id===routeId);
   const cp=(r.checkpoints||[])[cpIdx]||{}; const cpName=cp.name||"", cpCode=cp.code||"";
+  if($("pcStatus").value==="abnormal"&&!$("pcNote").value.trim()){ formError("異常打點請寫明情況，方便主管跟進。"); return; }
   await guardInsert("patrol_records",
     {route_id:routeId,site_id:r.siteId,profile_id:me().id,checkpoint_name:cpName,checkpoint_code:cpCode,status:$("pcStatus").value,note:$("pcNote").value.trim()},
     "patrolRecords",{id:"PREC"+Date.now(),routeId,siteId:r.siteId,profileId:me().id,checkpointName:cpName,checkpointCode:cpCode,status:$("pcStatus").value,note:$("pcNote").value.trim(),recordedAt:todayStr()+" "+nowTime()});
@@ -6206,6 +6310,8 @@ function openVisitor(){
 }
 async function saveVisitor(){
   const name=$("vsName").value.trim(); if(!name){ formError("請填訪客姓名。"); return; }
+  const _badge=$("vsBadge").value.trim();
+  if(_badge&&(state.visitorLogs||[]).some(v=>v.siteId===$("vsSite").value&&v.badgeNo===_badge&&v.status==="in")){ formError("訪客證已被使用："+_badge+" 仲未離場，請先核實或用另一張證。"); return; }
   await guardInsert("visitor_logs",
     {site_id:$("vsSite").value,visitor_name:name,visitor_company:$("vsCompany").value.trim(),phone:$("vsPhone").value.trim(),purpose:$("vsPurpose").value.trim(),host_name:$("vsHost").value.trim(),badge_no:$("vsBadge").value.trim(),id_checked:$("vsIdChecked").checked,status:"in",recorded_by:me().id},
     "visitorLogs",{id:"V"+Date.now(),siteId:$("vsSite").value,visitorName:name,visitorCompany:$("vsCompany").value.trim(),phone:$("vsPhone").value.trim(),purpose:$("vsPurpose").value.trim(),hostName:$("vsHost").value.trim(),badgeNo:$("vsBadge").value.trim(),idChecked:$("vsIdChecked").checked,status:"in",inAt:todayStr()+" "+nowTime(),outAt:""});
@@ -6239,6 +6345,8 @@ async function saveIncident(){
   }
 }
 async function incidentStatus(id,status){
+  const _inc=(state.incidentReports||[]).find(x=>x.id===id);
+  if(status==="closed"&&_inc&&!_inc.actionTaken&&!confirm("呢宗事故未填已採取行動，確定結案？")) return;
   if(MODE==="demo"){ const i=state.incidentReports.find(x=>x.id===id); if(i)i.status=status; guardDemoSave(); toast("事故狀態已更新（示範模式）。"); return; }
   const {error}=await sb.from("incident_reports").update({status}).eq("id",id);
   if(error){ cloudFail(error); return; } await refreshCloud(); toast("事故狀態已更新。");
@@ -6289,6 +6397,8 @@ async function saveGuardLicense(id){
   closeModal(); await refreshCloud(); toast("牌照已儲存。");
 }
 async function ackHandover(id){
+  const _ho=(state.handoverLogs||[]).find(x=>x.id===id);
+  if(_ho&&_ho.toProfile&&_ho.toProfile!==me().id&&!isCompanyRole()&&!isSiteManagerRole()){ toast("只限接更同事或主管確認交更。","error"); return; }
   if(MODE==="demo"){ const x=state.handoverLogs.find(v=>v.id===id); if(x){x.acknowledgedBy=me().id;x.acknowledgedAt=todayStr()+" "+nowTime();} guardDemoSave(); toast("接更已確認（示範模式）。"); return; }
   const {error}=await sb.from("handover_logs").update({acknowledged_by:me().id,acknowledged_at:new Date().toISOString()}).eq("id",id);
   if(error){ cloudFail(error); return; } await refreshCloud(); toast("接更已確認。");
@@ -8209,7 +8319,7 @@ function openScheduleForm(){
       '<option value="'+s.id+'">'+esc(s.name)+"</option>").join("")+"</select></label>"+
     '<label class="field">日期 <span class="req">*</span><input type="date" id="scDate" value="'+todayStr()+'"></label>'+
     '<label class="field">開始時間 <span class="req">*</span><input type="time" id="scStart" value="08:00"></label>'+
-    '<label class="field">結束時間 <span class="req">*</span><input type="time" id="scEnd" value="17:00"></label>'+
+    '<label class="field">結束時間 <span class="req">*</span><input type="time" id="scEnd" value="17:00"><span class="small">夜更跨日可填翌日時間，例如 19:00–07:00</span></label>'+
     '<label class="field">班次／工作名稱 <span class="req">*</span><input type="text" id="scTitle" placeholder="例如：早班 — 大堂及洗手間"></label>'+
     '<div class="btn-row"><button class="btn" onclick="submitSchedule()">儲存排程</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
@@ -8220,9 +8330,12 @@ async function submitSchedule(){
     formError("🚫 你只可為自己地盤人員排自己地盤嘅班。"); return; } date = $("scDate").value,
         start = $("scStart").value, end = $("scEnd").value, title = $("scTitle").value.trim();
   if(!date || !start || !end || !title){ formError("請填妥日期、時間及班次名稱。"); return; }
-  if(end <= start){ formError("結束時間必須遲於開始時間。"); return; }
+  if(end === start){ formError("開始同結束時間唔可以相同；夜更跨日請填翌日結束時間。"); return; }
+  const _mins=t=>{const a=String(t).slice(0,5).split(":");return (+a[0])*60+(+a[1]||0);};
+  const _range=(st,en)=>[_mins(st),_mins(en)<=_mins(st)?_mins(en)+1440:_mins(en)];
+  const _new=_range(start,end);
   const conflict = state.schedules.find(s=>s.personId===personId && s.date===date &&
-    start < s.end && end > s.start);
+    _new[0] < _range(s.start,s.end)[1] && _new[1] > _range(s.start,s.end)[0]);
   if(conflict){
     formError("時間衝突："+person(personId).name+" 當日 "+conflict.start+"–"+conflict.end+
       " 已有排程「"+conflict.title+"」，請調整時間。");
