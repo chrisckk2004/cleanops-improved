@@ -307,7 +307,17 @@ function dstr(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"
 function todayStr(){ return dstr(new Date()); }
 function addDays(base,n){ const d=new Date(base); d.setDate(d.getDate()+n); return d; }
 function nowTime(){ const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
-function fmtDate(s){ if(!s) return "—"; const p=s.split("-"); return p[0]+"年"+Number(p[1])+"月"+Number(p[2])+"日"; }
+function fmtDate(s){
+  if(!s) return "—";
+  const p=s.split("-"); if(p.length!==3) return s;
+  const lang=(typeof LANG!=="undefined")?LANG:"zh-Hant";
+  if(lang==="zh-Hant"||lang==="zh-Hans") return p[0]+"年"+Number(p[1])+"月"+Number(p[2])+"日";
+  try{
+    return new Intl.DateTimeFormat(LANG_LOCALE[lang]||"en-GB",
+      {year:"numeric",month:"short",day:"numeric",timeZone:"UTC"})
+      .format(new Date(Date.UTC(+p[0],+p[1]-1,+p[2])));
+  }catch(e){ return s; }
+}
 const WEEKDAYS = ["日","一","二","三","四","五","六"];
 
 /* ---------- 示範資料種子 ---------- */
@@ -471,7 +481,7 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, clients:[], leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[], counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, clients:[], leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[], company:{id:'demo',name:'新發清潔',brandName:'新發清潔',logoText:'新發',primaryColor:'#0f3b4c',currency:'HKD',timezone:'Asia/Hong_Kong',defaultLang:'zh-Hant',country:'HK',plan:'trial'}, counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -736,6 +746,141 @@ Object.assign(I18N.th,{"類別": "ประเภท", "選擇": "เลือ�
 Object.assign(ZH_HANS,{"繁": "繁", "語": "语", "言": "言", "贏": "赢", "寫": "写", "聽": "听", "詞": "词", "彙": "汇", "顧": "顾", "載": "载", "輸": "输", "轉": "转", "運": "运", "動": "动", "邊": "边", "達": "达", "選": "选", "適": "适", "邏": "逻", "輯": "辑", "總": "总", "論": "论", "議": "议", "劃": "划", "預": "预", "測": "测", "價": "价", "錢": "钱", "幣": "币", "費": "费", "稅": "税", "務": "务", "財": "财", "濟": "济", "貿": "贸", "銷": "销", "產": "产", "業": "业", "農": "农", "礦": "矿", "廠": "厂", "倉": "仓", "郵": "邮", "訊": "讯", "絡": "络", "軟": "软", "硬": "硬", "據": "据", "雲": "云", "瀏": "浏", "覽": "览", "搜": "搜", "索": "索", "引": "引", "擎": "擎", "社": "社", "交": "交", "媒": "媒", "視": "视", "頻": "频", "樂": "乐", "戲": "戏", "購": "购", "物": "物", "支": "支", "付": "付", "銀": "银", "險": "险", "證": "证", "券": "券", "基": "基", "金": "金", "股": "股", "票": "票", "債": "债", "匯": "汇", "脹": "胀", "增": "增", "長": "长", "衰": "衰", "退": "退", "失": "失", "就": "就", "資": "资", "福": "福", "利": "利", "會": "会", "障": "障", "醫": "医", "療": "疗", "養": "养", "老": "老", "教": "教", "育": "育", "學": "学", "校": "校", "研": "研", "究": "究", "科": "科", "技": "技", "術": "术", "創": "创", "新": "新", "發": "发", "專": "专", "識": "识", "權": "权", "版": "版", "標": "标", "品": "品", "牌": "牌", "場": "场", "營": "营", "廣": "广", "告": "告", "關": "关", "客": "客", "戶": "户", "服": "服", "售": "售", "後": "后", "維": "维", "修": "修", "保": "保", "質": "质", "量": "量", "檢": "检", "認": "认", "準": "准", "規": "规", "範": "范", "流": "流", "程": "程", "管": "管", "理": "理", "領": "领", "導": "导", "團": "团", "隊": "队", "協": "协", "作": "作", "溝": "沟", "通": "通", "培": "培", "訓": "训", "考": "考", "核": "核", "績": "绩", "效": "效", "獎": "奖", "勵": "励", "懲": "惩", "罰": "罚", "晉": "晋", "升": "升", "降": "降", "職": "职", "離": "离", "招": "招", "聘": "聘", "面": "面", "試": "试", "入": "入", "合": "合", "同": "同", "勞": "劳", "法": "法", "政": "政", "策": "策", "監": "监", "審": "审", "計": "计", "風": "风", "控": "控", "制": "制", "內": "内", "部": "部", "外": "外", "獨": "独", "立": "立", "透": "透", "明": "明", "公": "公", "開": "开", "平": "平", "正": "正", "廉": "廉", "潔": "洁", "誠": "诚", "信": "信", "責": "责", "任": "任", "擔": "担", "當": "当", "承": "承", "諾": "诺", "履": "履", "行": "行", "義": "义", "護": "护", "隱": "隐", "私": "私", "安": "安", "全": "全", "密": "密", "洩": "泄", "漏": "漏", "侵": "侵", "犯": "犯", "違": "违", "罪": "罪", "刑": "刑", "訴": "诉", "訟": "讼", "院": "院", "律": "律", "師": "师", "調": "调", "查": "查", "判": "判", "決": "决", "執": "执", "強": "强"});
 Object.assign(I18N.th,{"數據總覽":"ภาพรวมข้อมูล","數據":"ข้อมูล","總覽":"ภาพรวม","權限":"สิทธิ์","維護":"บำรุงรักษา","通知":"การแจ้งเตือน","後台管理":"จัดการหลังบ้าน","工作地點":"สถานที่ทำงาน","工作報告":"รายงานงาน","數據分析":"วิเคราะห์ข้อมูล","數據輸出":"ส่งออกข้อมูล","輸出中心":"ศูนย์ส่งออก","權限矩陣":"ตารางสิทธิ์","客戶管理":"จัดการลูกค้า","地盤管理":"จัดการสถานที่","系統狀態":"สถานะระบบ","備份數據":"สำรองข้อมูล"});
 Object.assign(I18N.en,{"數據總覽":"Data Overview","數據":"Data","總覽":"Overview","權限":"Permissions","維護":"Maintenance","後台管理":"Admin","工作地點":"Work Location","工作報告":"Work Report","數據輸出":"Data Export","輸出中心":"Export Centre","權限矩陣":"Permission Matrix","客戶管理":"Client Management","地盤管理":"Site Management","系統狀態":"System Status"});
+/* ============================================================
+   第二階段：語言 key 化架構（漸進遷移）
+   核心介面字用 t('nav.overview') 形式；長尾繼續用 I18N 字典替換，
+   之後逐頁遷移到 key，唔使一次過改晒。新增語言 = 加一份 pack。
+   ============================================================ */
+const LANG_PACKS = {
+'zh-Hant':{
+ 'nav.overview':'概覽','nav.tasks':'工單','nav.attendance':'打卡','nav.workbench':'工作台','nav.schedule':'排程',
+ 'nav.resources':'資源','nav.knowledge':'知識庫','nav.documents':'文件','nav.reports':'報表','nav.admin':'後台',
+ 'nav.records':'工作記錄','nav.hr':'人事','nav.company':'公司','nav.analytics':'數據分析','nav.cost':'成本分析',
+ 'nav.materials':'物資管理','nav.equipment':'設備管理','nav.tenders':'投標系統','nav.safety':'安全巡查',
+ 'nav.sysadmin':'系統管理','nav.client':'客人專區','nav.notifications':'通知','nav.sort':'排序',
+ 'role.admin':'系統管理員','role.director':'董事','role.management':'管理層','role.hr':'人力資源',
+ 'role.supervisor':'主管','role.leader':'外圍隊隊長','role.cleaner':'清潔員','role.worker':'外圍隊隊員',
+ 'role.technician':'維修員','role.client':'地盤客人','role.storekeeper':'物資管理員',
+ 'status.unassigned':'待分派','status.pending_accept':'待接單','status.accepted':'已接單','status.in_progress':'進行中',
+ 'status.pending_review':'待審核','status.completed':'已完成','status.abnormal':'異常','status.cancelled':'已取消',
+ 'priority.urgent':'緊急','priority.high':'優先','priority.normal':'一般',
+ 'common.save':'儲存','common.cancel':'取消','common.approve':'批准','common.reject':'駁回','common.add':'新增',
+ 'common.close':'關閉','common.submit':'提交','common.search':'搜尋','common.export':'輸出','common.delete':'刪除',
+ 'common.edit':'修改','common.logout':'登出','common.login':'登入','common.register':'註冊',
+ 'clock.in':'上班打卡','clock.out':'下班打卡','clock.makeup':'補卡申請','clock.title':'出勤打卡',
+ 'auth.id':'手機號碼或電郵','auth.password':'密碼','auth.forgot':'忘記密碼','auth.current_user':'目前身份',
+ 'company.settings':'公司設定','company.name':'公司名稱','company.brand':'品牌名','company.country':'國家',
+ 'company.currency':'貨幣','company.timezone':'時區','company.default_lang':'預設語言','company.color':'主色'},
+'zh-Hans':{
+ 'nav.overview':'概览','nav.tasks':'工单','nav.attendance':'打卡','nav.workbench':'工作台','nav.schedule':'排程',
+ 'nav.resources':'资源','nav.knowledge':'知识库','nav.documents':'文件','nav.reports':'报表','nav.admin':'后台',
+ 'nav.records':'工作记录','nav.hr':'人事','nav.company':'公司','nav.analytics':'数据分析','nav.cost':'成本分析',
+ 'nav.materials':'物资管理','nav.equipment':'设备管理','nav.tenders':'投标系统','nav.safety':'安全巡查',
+ 'nav.sysadmin':'系统管理','nav.client':'客人专区','nav.notifications':'通知','nav.sort':'排序',
+ 'role.admin':'系统管理员','role.director':'董事','role.management':'管理层','role.hr':'人力资源',
+ 'role.supervisor':'主管','role.leader':'外围队队长','role.cleaner':'清洁员','role.worker':'外围队队员',
+ 'role.technician':'维修员','role.client':'地盘客人','role.storekeeper':'物资管理员',
+ 'status.unassigned':'待分派','status.pending_accept':'待接单','status.accepted':'已接单','status.in_progress':'进行中',
+ 'status.pending_review':'待审核','status.completed':'已完成','status.abnormal':'异常','status.cancelled':'已取消',
+ 'priority.urgent':'紧急','priority.high':'优先','priority.normal':'一般',
+ 'common.save':'储存','common.cancel':'取消','common.approve':'批准','common.reject':'驳回','common.add':'新增',
+ 'common.close':'关闭','common.submit':'提交','common.search':'搜寻','common.export':'输出','common.delete':'删除',
+ 'common.edit':'修改','common.logout':'登出','common.login':'登入','common.register':'注册',
+ 'clock.in':'上班打卡','clock.out':'下班打卡','clock.makeup':'补卡申请','clock.title':'出勤打卡',
+ 'auth.id':'手机号码或电邮','auth.password':'密码','auth.forgot':'忘记密码','auth.current_user':'目前身份',
+ 'company.settings':'公司设定','company.name':'公司名称','company.brand':'品牌名','company.country':'国家',
+ 'company.currency':'货币','company.timezone':'时区','company.default_lang':'预设语言','company.color':'主色'},
+en:{
+ 'nav.overview':'Overview','nav.tasks':'Tasks','nav.attendance':'Clock In/Out','nav.workbench':'Workbench','nav.schedule':'Schedule',
+ 'nav.resources':'Resources','nav.knowledge':'Knowledge','nav.documents':'Documents','nav.reports':'Reports','nav.admin':'Admin',
+ 'nav.records':'Work Records','nav.hr':'HR','nav.company':'Company','nav.analytics':'Analytics','nav.cost':'Cost Analysis',
+ 'nav.materials':'Materials','nav.equipment':'Equipment','nav.tenders':'Tenders','nav.safety':'Safety',
+ 'nav.sysadmin':'System Admin','nav.client':'Client Area','nav.notifications':'Notifications','nav.sort':'Sort',
+ 'role.admin':'System Admin','role.director':'Director','role.management':'Management','role.hr':'Human Resources',
+ 'role.supervisor':'Supervisor','role.leader':'Team Leader','role.cleaner':'Cleaner','role.worker':'Team Member',
+ 'role.technician':'Technician','role.client':'Site Client','role.storekeeper':'Storekeeper',
+ 'status.unassigned':'Unassigned','status.pending_accept':'Pending Accept','status.accepted':'Accepted','status.in_progress':'In Progress',
+ 'status.pending_review':'Pending Review','status.completed':'Completed','status.abnormal':'Abnormal','status.cancelled':'Cancelled',
+ 'priority.urgent':'Urgent','priority.high':'High','priority.normal':'Normal',
+ 'common.save':'Save','common.cancel':'Cancel','common.approve':'Approve','common.reject':'Reject','common.add':'Add',
+ 'common.close':'Close','common.submit':'Submit','common.search':'Search','common.export':'Export','common.delete':'Delete',
+ 'common.edit':'Edit','common.logout':'Log out','common.login':'Login','common.register':'Register',
+ 'clock.in':'Clock In','clock.out':'Clock Out','clock.makeup':'Make-up Request','clock.title':'Attendance',
+ 'auth.id':'Phone or Email','auth.password':'Password','auth.forgot':'Forgot password','auth.current_user':'Current user',
+ 'company.settings':'Company Settings','company.name':'Company Name','company.brand':'Brand Name','company.country':'Country',
+ 'company.currency':'Currency','company.timezone':'Timezone','company.default_lang':'Default Language','company.color':'Primary Colour'},
+th:{
+ 'nav.overview':'ภาพรวม','nav.tasks':'งาน','nav.attendance':'ลงเวลา','nav.workbench':'โต๊ะงาน','nav.schedule':'ตารางเวร',
+ 'nav.resources':'ทรัพยากร','nav.knowledge':'คลังความรู้','nav.documents':'เอกสาร','nav.reports':'รายงาน','nav.admin':'หลังบ้าน',
+ 'nav.records':'บันทึกงาน','nav.hr':'บุคคล','nav.company':'บริษัท','nav.analytics':'วิเคราะห์ข้อมูล','nav.cost':'วิเคราะห์ต้นทุน',
+ 'nav.materials':'วัสดุ','nav.equipment':'อุปกรณ์','nav.tenders':'ประมูลงาน','nav.safety':'ตรวจความปลอดภัย',
+ 'nav.sysadmin':'ผู้ดูแลระบบ','nav.client':'พื้นที่ลูกค้า','nav.notifications':'การแจ้งเตือน','nav.sort':'จัดเรียง',
+ 'role.admin':'ผู้ดูแลระบบ','role.director':'กรรมการ','role.management':'ผู้บริหาร','role.hr':'ทรัพยากรบุคคล',
+ 'role.supervisor':'หัวหน้างาน','role.leader':'หัวหน้าทีม','role.cleaner':'พนักงานทำความสะอาด','role.worker':'สมาชิกทีม',
+ 'role.technician':'ช่างซ่อมบำรุง','role.client':'ลูกค้าไซต์งาน','role.storekeeper':'ผู้ดูแลวัสดุ',
+ 'status.unassigned':'รอแจกงาน','status.pending_accept':'รอรับงาน','status.accepted':'รับงานแล้ว','status.in_progress':'กำลังทำ',
+ 'status.pending_review':'รอตรวจ','status.completed':'เสร็จแล้ว','status.abnormal':'ผิดปกติ','status.cancelled':'ยกเลิก',
+ 'priority.urgent':'ด่วน','priority.high':'สำคัญ','priority.normal':'ปกติ',
+ 'common.save':'บันทึก','common.cancel':'ยกเลิก','common.approve':'อนุมัติ','common.reject':'ปฏิเสธ','common.add':'เพิ่ม',
+ 'common.close':'ปิด','common.submit':'ส่ง','common.search':'ค้นหา','common.export':'ส่งออก','common.delete':'ลบ',
+ 'common.edit':'แก้ไข','common.logout':'ออกจากระบบ','common.login':'เข้าสู่ระบบ','common.register':'สมัคร',
+ 'clock.in':'เข้างาน','clock.out':'ออกงาน','clock.makeup':'ขอลงเวลาย้อนหลัง','clock.title':'ลงเวลาเข้า-ออกงาน',
+ 'auth.id':'เบอร์โทรหรืออีเมล','auth.password':'รหัสผ่าน','auth.forgot':'ลืมรหัสผ่าน','auth.current_user':'ผู้ใช้ปัจจุบัน',
+ 'company.settings':'ตั้งค่าบริษัท','company.name':'ชื่อบริษัท','company.brand':'ชื่อแบรนด์','company.country':'ประเทศ',
+ 'company.currency':'สกุลเงิน','company.timezone':'เขตเวลา','company.default_lang':'ภาษาเริ่มต้น','company.color':'สีหลัก'}
+};
+function t(key){
+  const pack = LANG_PACKS[LANG] || LANG_PACKS['zh-Hant'];
+  return pack[key] || LANG_PACKS['zh-Hant'][key] || key;
+}
+const LANG_LOCALE = {'zh-Hant':'zh-HK','zh-Hans':'zh-CN',en:'en-GB',th:'th-TH'};
+
+/* ============================================================
+   第二階段：HR 國際化國家包（參考值，公司可改，唔係法律意見）
+   social: 社保/公積金名稱、僱員/僱主比率、入息下限（僱員豁免）、
+           供款工資上限；minWage 最低工資；annualLeave 年假起點；
+           maternity 產假；overtime 加班倍率；leaveSuggest 假期建議值
+   ============================================================ */
+const COUNTRY_PACKS = {
+ HK:{name:'香港 Hong Kong',currency:'HKD',symbol:'$',timezone:'Asia/Hong_Kong',defaultLang:'zh-Hant',
+   social:{name:'強積金 MPF',employeeRate:0.05,employerRate:0.05,employeeFloor:7100,wageCap:30000},
+   minWage:{amount:42.10,unit:'小時',note:'2025-05-01 起'},
+   annualLeave:'按年資 7–14 日',maternity:'產假 14 星期（五分之四工資）· 侍產假 5 日',
+   overtime:1.5,payslipLang:'繁體中文 / English',
+   leaveSuggest:{annual:14,rest:52,personal:3},
+   note:'散工/日薪可出支票、預設無強積金；受僱滿 60 日強積金一般仍須參加，連續性合約（4-1-8）有法定權益，請公司自行確認。'},
+ TH:{name:'泰國 Thailand',currency:'THB',symbol:'฿',timezone:'Asia/Bangkok',defaultLang:'th',
+   social:{name:'社保 Social Security',employeeRate:0.05,employerRate:0.05,employeeFloor:0,wageCap:15000},
+   minWage:{amount:363,unit:'日',note:'約數，按府（จังหวัด）不同'},
+   annualLeave:'年假起點 6 日（滿 1 年）',maternity:'產假 98 日',
+   overtime:1.5,payslipLang:'ไทย / English',
+   leaveSuggest:{annual:6,rest:52,personal:3},
+   note:'社保供款工資上限 15,000 泰銖（僱員/僱主各最多 750 泰銖）。數字為參考值，請按泰國法例核實。'},
+ SG:{name:'新加坡 Singapore',currency:'SGD',symbol:'S$',timezone:'Asia/Singapore',defaultLang:'en',
+   social:{name:'公積金 CPF',employeeRate:0.20,employerRate:0.17,employeeFloor:0,wageCap:6800},
+   minWage:{amount:0,unit:'',note:'無全國最低工資（清潔業有漸進式薪金 PWM）'},
+   annualLeave:'年假起點 7 日',maternity:'產假 16 星期',
+   overtime:1.5,payslipLang:'English',
+   leaveSuggest:{annual:7,rest:52,personal:3},
+   note:'CPF 比率為 55 歲以下簡化值（僱員 20% / 僱主 17%），實際按年齡/工資分級，請核實。'},
+ MY:{name:'馬來西亞 Malaysia',currency:'MYR',symbol:'RM',timezone:'Asia/Kuala_Lumpur',defaultLang:'en',
+   social:{name:'公積金 EPF',employeeRate:0.11,employerRate:0.13,employeeFloor:0,wageCap:0},
+   minWage:{amount:1700,unit:'月',note:'全國最低工資參考值'},
+   annualLeave:'年假起點 8 日',maternity:'產假 98 日',
+   overtime:1.5,payslipLang:'English / Bahasa Melayu',
+   leaveSuggest:{annual:8,rest:52,personal:3},
+   note:'EPF 僱員 11% / 僱主 13%（工資 RM5,000 以下參考值），實際按工資級距，請核實。'}
+};
+function currentCompany(){ return (state && state.company) || null; }
+function countryPack(){
+  const c = currentCompany();
+  return COUNTRY_PACKS[(c && c.country) || 'HK'] || COUNTRY_PACKS.HK;
+}
+function currencySymbol(){
+  const c = currentCompany();
+  const cur = (c && c.currency) || countryPack().currency;
+  return {HKD:'$',THB:'฿',USD:'US$',CNY:'¥',SGD:'S$',MYR:'RM'}[cur] || (cur+' ');
+}
 function applyI18n(){
   const sel = $("langSelect"); if(sel) sel.value = LANG;
   if(LANG==="zh-Hant") return;
@@ -781,6 +926,13 @@ function applyI18n(){
 function render(){
   const m = me();
   /* 模式標示：正式（雲端）同示範清楚分隔，唔會混淆 */
+  const comp = currentCompany();
+  if(comp && comp.brandName){
+    const logoEl = document.querySelector(".logo");
+    if(logoEl) logoEl.textContent = comp.brandName;
+    document.title = comp.brandName;
+    if(comp.primaryColor) document.documentElement.style.setProperty("--navy", comp.primaryColor);
+  }
   const badge = $("modeBadge");
   badge.textContent = MODE==="cloud" ? "☁️ 正式模式 · 雲端數據" : "示範模式 · 示範資料";
   badge.className = MODE==="cloud" ? "cloud-badge" : "demo-badge";
@@ -797,7 +949,7 @@ function render(){
     const p = state.people.find(x=>x.role===r);
     return '<option value="'+r+'"'+(r===state.currentRole?" selected":"")+'>'+ROLES[r].label+"（"+(p?p.name:"")+"）</option>";
   }).join("");
-  $("identityLine").innerHTML = "目前身份：<strong>"+esc(m.name)+"</strong> · "+ROLES[m.role].label+
+  $("identityLine").innerHTML = t('auth.current_user')+"：<strong>"+esc(m.name)+"</strong> · "+t('role.'+m.role)+
     " · "+esc(m.siteId?site(m.siteId).name:"未指派站點")+" · "+fmtDate(todayStr())+"（星期"+WEEKDAYS[new Date().getDay()]+"）";
   const unread = myNotifications().filter(n=>!n.read).length;
   const bc = $("bellCount");
@@ -807,10 +959,10 @@ function render(){
   $("bellBtn").style.display = can("notifications") ? "flex" : "none";
   $("bottomNav").innerHTML = visiblePages().map(p=>{
     const badge = (p==="notifications" && unread) ? "（"+unread+"）" : "";
-    return '<button class="'+(p===currentPage?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+PAGES[p].label+'">'+
-      '<span class="ico" aria-hidden="true">'+PAGES[p].ico+'</span>'+PAGES[p].label+badge+'</button>';
+    return '<button class="'+(p===currentPage?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+t('nav.'+p)+'">'+
+      '<span class="ico" aria-hidden="true">'+(PAGES[p].ico||'•')+'</span>'+t('nav.'+p)+badge+'</button>';
   }).join("")+
-    '<button onclick="openNavOrder()" aria-label="自訂排序"><span class="ico" aria-hidden="true">⚙️</span>排序</button>';
+    '<button onclick="openNavOrder()" aria-label="自訂排序"><span class="ico" aria-hidden="true">⚙️</span>'+t('nav.sort')+'</button>';
   const app = $("app");
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
@@ -827,13 +979,13 @@ function kpiCard(num,label,sub){
 function statusBadge(t){
   let extra = "";
   if(isOverdue(t)) extra = ' <span class="badge pri-urgent">⏰ 已逾期</span>';
-  return '<span class="badge st-'+t.status+'">'+STATUS[t.status]+'</span>'+extra;
+  return '<span class="badge st-'+t.status+'">'+t('status.'+t.status)+'</span>'+extra;
 }
 function taskCard(t){
   const a = t.assigneeId ? person(t.assigneeId) : null;
   return '<article class="card task-card" onclick="openTask(\''+t.id+'\')" tabindex="0" role="button" aria-label="開啟工單 '+esc(t.title)+'">'+
     '<div class="task-head"><span class="tag">'+esc(t.type)+'</span>'+
-    '<span class="badge pri-'+t.priority+'">'+PRIORITY[t.priority]+'</span>'+statusBadge(t)+'</div>'+
+    '<span class="badge pri-'+t.priority+'">'+t('priority.'+t.priority)+'</span>'+statusBadge(t)+'</div>'+
     '<div class="task-title">'+esc(t.title)+'</div>'+
     '<div class="meta"><span>📍 '+esc(site(t.siteId).name)+'</span><span>🕘 '+t.date+" "+t.time+'</span>'+
     '<span>👤 '+(a?esc(a.name):"未分派")+'</span></div>'+
@@ -1594,10 +1746,20 @@ function viewHR(){
   return h;
 }
 /* ---------- HR 專區：計糧 / 糧單 / 福利（香港法例） ---------- */
-const HK_MIN_WAGE=42.10; // 2025-05-01 起
+const HK_MIN_WAGE=42.10; // 2025-05-01 起（HK 國家包參考值）
+function minWageHourly(){
+  const mw=countryPack().minWage;
+  return (mw && mw.unit==="小時") ? mw.amount : HK_MIN_WAGE;
+}
 function mpfCalc(gross){
-  const capped=Math.min(Math.max(gross,0),30000);
-  return {employee: gross<7100?0:Math.round(capped*0.05), employer: Math.round(capped*0.05)};
+  // 社保/公積金計算讀目前公司國家包；HK 參數同舊版完全一致
+  const soc=countryPack().social;
+  const base=Math.max(gross,0);
+  const capped=soc.wageCap>0?Math.min(base,soc.wageCap):base;
+  return {
+    employee: (soc.employeeFloor>0 && gross<soc.employeeFloor)?0:Math.round(capped*soc.employeeRate),
+    employer: Math.round(capped*soc.employerRate)
+  };
 }
 const EMP_TYPE={monthly:"月薪",daily:"日薪",casual:"散工"};
 function empTypeOf(id){ return privOf(id).employmentType||"monthly"; }
@@ -1627,20 +1789,32 @@ function serviceYears(hireDate){
 }
 function privOf(id){ return (state.employeePrivate||[]).find(x=>x.profileId===id)||{}; }
 function maskBank(a){ if(!a) return "—"; return a.length<=4?a:"****"+a.slice(-4); }
-function money(n){ return "$"+Number(n||0).toLocaleString("zh-HK",{maximumFractionDigits:0}); }
+function money(n){ return currencySymbol()+Number(n||0).toLocaleString("zh-HK",{maximumFractionDigits:0}); }
 function payrollFor(period){ return (state.payroll||[]).filter(r=>r.period===period); }
 function viewHRPayroll(){
   const m=me();
   const period=ui.payPeriod||todayStr().slice(0,7);
   let h='<h2>💼 HR 專區 — 計糧、糧單、福利</h2>';
   // benefits for everyone
-  h+='<div class="card"><h3>🎁 人事福利（香港法例）</h3><div class="small">'+
-    '• 年假：按年資 7–14 日（你入職 '+(m.hireDate||"—")+'，年資 '+serviceYears(m.hireDate)+'，法定建議 '+annualLeaveByService(m.hireDate)+' 日；公司現行大假 '+leaveEntitlement(m,"annual")+' 日）<br>'+
-    '• 例假：每 7 日 1 日（公司 '+leaveEntitlement(m,"rest")+' 日/年）· 事假 '+leaveEntitlement(m,"personal")+' 日<br>'+
-    '• 病假津貼：平均工資五分之四 · 產假 14 星期五分之四 · 侍產假 5 日五分之四<br>'+
-    '• 強積金 MPF：僱員/僱主各 5%，入息下限 $7,100、上限 $30,000（封頂 $1,500）<br>'+
-    '• 最低工資：$'+HK_MIN_WAGE.toFixed(2)+'/小時（2025-05-01 起）· 工資記錄保存 7 年<br>'+
-    '• 散工/日薪：可出支票、預設無強積金；但如受僱滿 60 日，強積金一般仍須參加，連續性合約（4-1-8：連續 4 星期、每星期最少 18 小時）亦有法定權益，請公司自行確認，唔好當絕對豁免'+
+  const pack=countryPack(), soc=pack.social;
+  const isHK=((currentCompany()||{}).country||'HK')==='HK';
+  h+='<div class="card"><h3>🎁 人事福利（'+esc(pack.name)+'）</h3><div class="small">'+
+    (isHK
+      ? '• 年假：按年資 7–14 日（你入職 '+(m.hireDate||"—")+'，年資 '+serviceYears(m.hireDate)+'，法定建議 '+annualLeaveByService(m.hireDate)+' 日；公司現行大假 '+leaveEntitlement(m,"annual")+' 日）<br>'+
+        '• 例假：每 7 日 1 日（公司 '+leaveEntitlement(m,"rest")+' 日/年）· 事假 '+leaveEntitlement(m,"personal")+' 日<br>'+
+        '• 病假津貼：平均工資五分之四 · 產假 14 星期五分之四 · 侍產假 5 日五分之四<br>'+
+        '• 強積金 MPF：僱員/僱主各 5%，入息下限 $7,100、上限 $30,000（封頂 $1,500）<br>'+
+        '• 最低工資：$'+HK_MIN_WAGE.toFixed(2)+'/小時（2025-05-01 起）· 工資記錄保存 7 年<br>'
+      : '• 年假：'+esc(pack.annualLeave)+'（公司現行大假 '+leaveEntitlement(m,"annual")+' 日，國家包建議 '+pack.leaveSuggest.annual+' 日）<br>'+
+        '• 例假：公司 '+leaveEntitlement(m,"rest")+' 日/年（建議 '+pack.leaveSuggest.rest+'）· 事假 '+leaveEntitlement(m,"personal")+' 日（建議 '+pack.leaveSuggest.personal+'）<br>'+
+        '• '+esc(pack.maternity)+'<br>'+
+        '• '+esc(soc.name)+'：僱員 '+Math.round(soc.employeeRate*100)+'% / 僱主 '+Math.round(soc.employerRate*100)+'%'+
+          (soc.employeeFloor?'，入息下限 '+currencySymbol()+soc.employeeFloor.toLocaleString():'')+
+          (soc.wageCap?'，供款工資上限 '+currencySymbol()+soc.wageCap.toLocaleString():'')+'<br>'+
+        '• 最低工資：'+(pack.minWage.amount?currencySymbol()+pack.minWage.amount.toLocaleString()+'/'+esc(pack.minWage.unit):'—')+'（'+esc(pack.minWage.note)+'）<br>'+
+        '• 加班倍率參考：×'+pack.overtime+' · 糧單語言：'+esc(pack.payslipLang)+'<br>')+
+    '• '+esc(pack.note)+
+    '<br>• 以上為國家包參考值，公司可按當地法例調整，唔係法律意見。'+
     '</div></div>';
   // my payslips
   const mine=(state.payroll||[]).filter(r=>r.profileId===m.id).sort((a,b)=>b.period.localeCompare(a.period));
@@ -1683,7 +1857,7 @@ function viewHRPayroll(){
       const subtotal=rs.reduce((a,r)=>a+r.netPay,0);
       return rs.map((r,i)=>{
         const hourly=r.basic?(isCasualType(r.employmentType)?(r.dailyRate||0)/8:r.basic/26/8):0;
-        const warn=hourly&&hourly<HK_MIN_WAGE?' <span class="badge pri-urgent">低過最低工資</span>':"";
+        const warn=hourly&&hourly<minWageHourly()?' <span class="badge pri-urgent">低過最低工資</span>':"";
         return (i===0?head:'<tr>')+
         '<td><strong>'+esc(r.jobType||"崗位")+'</strong>'+warn+'<br><span class="small">'+esc(site(r.siteId||p.siteId).name)+'</span></td>'+
         '<td>'+(EMP_TYPE[r.employmentType]||"月薪")+'<br><span class="small">打卡 '+attDays+' 日</span></td>'+
@@ -1766,7 +1940,7 @@ async function savePayroll(id){
     work_days:workDays,daily_rate:dailyRate,employment_type:type,
     net_pay:gross-mpf.employee,pay_method:$("prMethod").value,pay_date:$("prDate").value||null,
     status:$("prStatus").value,note:$("prNote").value.trim(),updated_at:new Date().toISOString()};
-  if(hourly&&hourly<HK_MIN_WAGE) toast("⚠️ 時薪低過最低工資 $"+HK_MIN_WAGE+"，請核對。","error");
+  if(hourly&&hourly<minWageHourly()) toast("⚠️ 時薪低過最低工資 $"+HK_MIN_WAGE+"，請核對。","error");
   const {error}=await sb.from("payroll_records").update(payload).eq("id",id);
   if(error){cloudFail(error);return;}
   closeModal();await refreshCloud();toast("計糧已儲存，實收 "+money(payload.net_pay)+"。");
@@ -1899,7 +2073,7 @@ function shiftTableHtml(list,canEdit){
   if(!list.length) return '<p class="small">暫時未有時段記錄。</p>';
   return '<div class="table-wrap"><table><thead><tr><th>日期</th><th>時段</th><th>工時</th><th>工種</th><th>地盤</th><th>薪酬</th><th>金額</th><th>出糧</th><th>MPF</th><th>狀態</th>'+(canEdit?'<th></th>':'')+'</tr></thead><tbody>'+
     list.map(x=>'<tr><td>'+x.date+'</td><td>'+x.start+'–'+x.end+(x.end<=x.start?'（跨午夜）':'')+'</td><td>'+x.hours+'</td><td><strong>'+esc(x.jobType||"—")+'</strong>'+
-      (x.rateType==="hourly"&&x.rate<HK_MIN_WAGE?' <span class="badge pri-urgent">低過最低工資</span>':'')+'</td><td>'+esc(site(x.siteId).name)+'</td><td>'+shiftRateLabel(x)+'</td><td><strong>'+money(x.amount)+'</strong></td><td>'+(x.payMethod==="bank"?"銀行":"支票")+'</td><td>'+(x.mpf?"有":"冇")+'</td><td>'+({draft:"草稿",confirmed:"已確認",paid:"已出糧"}[x.status]||x.status)+'</td>'+
+      (x.rateType==="hourly"&&x.rate<minWageHourly()?' <span class="badge pri-urgent">低過最低工資</span>':'')+'</td><td>'+esc(site(x.siteId).name)+'</td><td>'+shiftRateLabel(x)+'</td><td><strong>'+money(x.amount)+'</strong></td><td>'+(x.payMethod==="bank"?"銀行":"支票")+'</td><td>'+(x.mpf?"有":"冇")+'</td><td>'+({draft:"草稿",confirmed:"已確認",paid:"已出糧"}[x.status]||x.status)+'</td>'+
       (canEdit?'<td><button class="btn secondary small-btn" onclick="openShiftEdit(\''+x.id+'\')">修改</button>'+(x.status==="draft"?' <button class="btn secondary small-btn" onclick="deleteShift(\''+x.id+'\')">刪除</button>':'')+'</td>':'')+'</tr>').join("")+
     '</tbody></table></div>';
 }
@@ -1930,7 +2104,7 @@ function viewShiftPayroll(period,staff){
 function shiftPreview(){
   const hrs=$("shHours").value!==""?Number($("shHours").value):shiftHoursCalc($("shStart").value,$("shEnd").value);
   const amt=shiftAmountCalc($("shRateType").value,Number($("shRate").value||0),hrs);
-  const warn=$("shRateType").value==="hourly"&&Number($("shRate").value||0)<HK_MIN_WAGE?' ⚠️ 時薪低過最低工資 $'+HK_MIN_WAGE:'';
+  const warn=$("shRateType").value==="hourly"&&Number($("shRate").value||0)<minWageHourly()?' ⚠️ 時薪低過最低工資 $'+HK_MIN_WAGE:'';
   $("shPreview").textContent="工時 "+hrs+" 小時 · 金額 "+money(amt)+warn;
 }
 function openShiftEdit(id){
@@ -1968,7 +2142,7 @@ async function saveShift(id,empId){
     site_id:$("shSite").value||null,rate_type:rateType,rate,
     amount:shiftAmountCalc(rateType,rate,hours),pay_method:$("shMethod").value,
     mpf:$("shMpf").value==="1",period:date.slice(0,7),status:$("shStatus").value,note:$("shNote").value.trim()};
-  if(rateType==="hourly"&&rate<HK_MIN_WAGE) toast("⚠️ 時薪低過最低工資 $"+HK_MIN_WAGE+"，請核對。","error");
+  if(rateType==="hourly"&&rate<minWageHourly()) toast("⚠️ 時薪低過最低工資 $"+HK_MIN_WAGE+"，請核對。","error");
   const res=id?await sb.from("payroll_shifts").update(payload).eq("id",id)
     :await sb.from("payroll_shifts").insert(Object.assign({created_by:me().id},payload));
   if(res.error){cloudFail(res.error);return;}
@@ -4560,7 +4734,7 @@ function tenderCalc(t){
     perSqft: t.areaSqft? (total/months)/t.areaSqft : null,
     headcount: d.staffLines.reduce((s,r)=>s+(r.count||0),0)};
 }
-function money(n){ return "$"+Math.round(n||0).toLocaleString("en-HK"); }
+function money(n){ return currencySymbol()+Math.round(n||0).toLocaleString("en-HK"); }
 /* ---------- 投標升級：儀表板/Bid-NoBid/對手/情景/生產率/合規/建議書 ---------- */
 const BID_SCORE_ITEMS=[["profit","利潤吸引力"],["competition","競爭優勢"],["manpower","人力供應"],["distance","距離便利"],["relationship","客戶關係"],["risk","風險可控"]];
 const COMPLIANCE_ITEMS=[["br","公司註冊證明"],["insurance","保險文件（僱員補償/公眾責任）"],["mpf","強積金記錄"],["cases","參考個案"],["price","報價表"],["sign","簽署及蓋章"],["licence","相關牌照/資歷"],["safety","安全計劃書"]];
@@ -5182,10 +5356,53 @@ function exportSafetyReport(){
 }
 
 /* ---------- 系統管理（系統管理員/董事/管理層） ---------- */
-const BACKUP_TABLES = ["profiles","clients","sites","locations","work_orders","order_events","attendance",
+const BACKUP_TABLES = ["companies","profiles","clients","sites","locations","work_orders","order_events","attendance",
   "schedules","queue_items","resources","inventory_movements","kb_articles","kb_reads","documents",
   "notifications","permissions","leave_requests","work_records","company_posts","tenders",
   "safety_inspections","safety_actions","employee_private","payroll_records","payroll_shifts"];
+/* ---------- 公司設定（多公司品牌/國家包） ---------- */
+function companySettingsHtml(){
+  const c=currentCompany()||{name:"新發清潔",brandName:"新發清潔",primaryColor:"#0f3b4c",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial"};
+  const pack=COUNTRY_PACKS[c.country||"HK"]||COUNTRY_PACKS.HK;
+  return '<div class="card"><h3>🏢 '+t('company.settings')+'</h3>'+
+    '<p class="small">計劃：'+esc(c.plan||"trial")+' · 國家包：'+esc(pack.name)+' · '+esc(pack.social.name)+
+    ' 僱員 '+Math.round(pack.social.employeeRate*100)+'% / 僱主 '+Math.round(pack.social.employerRate*100)+
+    '%（參考值，公司可按當地法例核實）</p>'+
+    '<label class="field">'+t('company.country')+'<select id="coCountry" onchange="companyCountryChanged()">'+
+    Object.keys(COUNTRY_PACKS).map(k=>'<option value="'+k+'"'+((c.country||"HK")===k?" selected":"")+'>'+esc(COUNTRY_PACKS[k].name)+'</option>').join("")+'</select></label>'+
+    '<label class="field">'+t('company.name')+'<input id="coName" value="'+esc(c.name||"")+'"></label>'+
+    '<label class="field">'+t('company.brand')+'<input id="coBrand" value="'+esc(c.brandName||"")+'"></label>'+
+    '<label class="field">'+t('company.color')+'<input type="color" id="coColor" value="'+esc(c.primaryColor||"#0f3b4c")+'"></label>'+
+    '<label class="field">'+t('company.currency')+'<select id="coCurrency">'+
+    ["HKD","THB","SGD","MYR","USD","CNY"].map(x=>'<option'+(c.currency===x?" selected":"")+'>'+x+'</option>').join("")+'</select></label>'+
+    '<label class="field">'+t('company.timezone')+'<input id="coTimezone" value="'+esc(c.timezone||"Asia/Hong_Kong")+'"></label>'+
+    '<label class="field">'+t('company.default_lang')+'<select id="coLang">'+
+    [["zh-Hant","繁體中文"],["zh-Hans","简体中文"],["en","English"],["th","ไทย"]].map(x=>'<option value="'+x[0]+'"'+(c.defaultLang===x[0]?" selected":"")+'>'+x[1]+'</option>').join("")+'</select></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveCompanySettings()">'+t('common.save')+'</button></div></div>';
+}
+function companyCountryChanged(){
+  const pack=COUNTRY_PACKS[$("coCountry").value]; if(!pack) return;
+  $("coCurrency").value=pack.currency;
+  $("coTimezone").value=pack.timezone;
+  $("coLang").value=pack.defaultLang;
+  toast("已按國家包帶入貨幣/時區/預設語言，儲存先生效。");
+}
+async function saveCompanySettings(){
+  const payload={name:$("coName").value.trim(),brand_name:$("coBrand").value.trim(),
+    primary_color:$("coColor").value,currency:$("coCurrency").value,
+    timezone:$("coTimezone").value.trim(),default_lang:$("coLang").value,country:$("coCountry").value};
+  if(!payload.name){ toast("請填公司名稱。","error"); return; }
+  if(MODE==="cloud"){
+    const c=currentCompany();
+    if(!c||!c.id){ toast("搵唔到公司記錄，請重新整理。","error"); return; }
+    const {error}=await sb.from("companies").update(payload).eq("id",c.id);
+    if(error){ cloudFail(error); return; }
+    await refreshCloud(); toast("公司設定已儲存。"); return;
+  }
+  Object.assign(state.company,{name:payload.name,brandName:payload.brand_name,primaryColor:payload.primary_color,
+    currency:payload.currency,timezone:payload.timezone,defaultLang:payload.default_lang,country:payload.country});
+  save(); render(); toast("公司設定已儲存（示範模式）。");
+}
 function viewSysAdmin(){
   if(!isCompanyRole()) return emptyState("🔒","系統管理只限系統管理員、董事及管理層。");
   const counts = [["員工",state.people.length],["地盤",state.sites.length],
@@ -5206,6 +5423,7 @@ function viewSysAdmin(){
     '<div class="btn-row"><button class="btn secondary" onclick="go(\'hr\')">👥 管理員工/角色</button>'+
     '<button class="btn secondary" onclick="go(\'admin\')">⚙️ 後台管理</button>'+
     '<button class="btn secondary" onclick="go(\'analytics\')">📈 數據分析/輸出</button></div></div>'+
+    companySettingsHtml()+
     '<div class="card"><h3>💾 數據備份輸出</h3>'+
     '<p class="small">一鍵備份全部數據表（員工、地盤、工單、打卡、假期、工作記錄、物資設備、投標、安全巡查等 '+BACKUP_TABLES.length+' 張表）做 JSON 檔案，存喺自己手機/電腦。建議每星期備份一次，正式上線前同大改動前必做。</p>'+
     '<div class="btn-row"><button class="btn" onclick="backupAllData()">💾 備份全部數據（JSON）</button>'+
@@ -6417,7 +6635,7 @@ async function loadCloudData(){
   cloudProfile = {id:prof.data.id, name:prof.data.name||cloudUser.email, role:prof.data.role,
     siteId:prof.data.site_id||null, phone:prof.data.phone||"", code:prof.data.code||"", email:prof.data.email||cloudUser.email,
     hireDate:prof.data.hire_date||"", workLocationId:prof.data.work_location_id||null, clientId:prof.data.client_id||null, supportSiteIds:prof.data.support_site_ids||[], annualLeave:prof.data.annual_leave_days,
-    restDays:prof.data.rest_days, personalLeave:prof.data.personal_leave_days};
+    restDays:prof.data.rest_days, personalLeave:prof.data.personal_leave_days, companyId:prof.data.company_id||null};
   const since = dstr(addDays(new Date(),-30));
   const monday = addDays(new Date(), -((new Date().getDay()+6)%7));
   const queries = {
@@ -6458,6 +6676,13 @@ async function loadCloudData(){
     if(ev.error) throw ev.error;
     events = ev.data || [];
   }
+  let myCompanyRow = null;
+  try{
+    const cq = cloudProfile.companyId
+      ? await sb.from("companies").select("*").eq("id",cloudProfile.companyId).maybeSingle()
+      : await sb.from("companies").select("*").limit(1).maybeSingle();
+    if(!cq.error) myCompanyRow = cq.data;
+  }catch(e){ /* 舊資料庫未有 companies 表：用預設品牌 */ }
   const people = rows.people.map(p=>({id:p.id, name:p.name||p.email, role:p.role,
     siteId:p.site_id||null, phone:p.phone||"", code:p.code||"", email:p.email||"",
     hireDate:p.hire_date||"", workLocationId:p.work_location_id||null, clientId:p.client_id||null, supportSiteIds:p.support_site_ids||[], annualLeave:p.annual_leave_days,
@@ -6470,6 +6695,11 @@ async function loadCloudData(){
   rows.permissions.forEach(r=>{ if(permissions[r.role]) permissions[r.role][r.page] = !!r.enabled; });
   state = {
     version:1, currentRole:cloudProfile.role,
+    company: myCompanyRow ? {id:myCompanyRow.id,name:myCompanyRow.name,brandName:myCompanyRow.brand_name||myCompanyRow.name,
+      logoText:myCompanyRow.logo_text||"",primaryColor:myCompanyRow.primary_color||"#0f3b4c",
+      currency:myCompanyRow.currency||"HKD",timezone:myCompanyRow.timezone||"Asia/Hong_Kong",
+      defaultLang:myCompanyRow.default_lang||"zh-Hant",country:myCompanyRow.country||"HK",plan:myCompanyRow.plan||"trial"}
+      : {id:null,name:"新發清潔",brandName:"新發清潔",logoText:"新發",primaryColor:"#0f3b4c",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial"},
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
       latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null, supervisorId:s.supervisor_id||null,contractFee:Number(s.contract_monthly_fee||0)})),
     clients: (rows.clients||[]).map(c=>({id:c.id,name:c.name,contactName:c.contact_name||"",contactPhone:c.contact_phone||"",isActive:c.is_active})),
