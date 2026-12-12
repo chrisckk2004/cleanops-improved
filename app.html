@@ -6023,6 +6023,8 @@ async function saveCompanySettings(){
 /* PLAN_PRICE 已改為可編輯收費計劃表 PRICING */
 const PLAN_LABEL = {trial:"試用", basic:"基本版", pro:"專業版", enterprise:"企業版"};
 const MODULE_LABEL = {hr:"👥 人事/HR",materials:"🧴 物資",equipment:"🔧 設備",tender:"📑 投標",cost:"💰 成本分析",safety:"🦺 安全巡查",analytics:"📈 數據分析"};
+/* 收費暫時只開放信用卡：false 時隱藏 FPS/PayMe/AlipayHK/WeChat Pay/銀行轉賬（月結單徽章、FPS 二維碼、付款方式文字）；日後開返改 true */
+const SHOW_ALT_PAYMENTS=false;
 const DEFAULT_PRICING={stripePk:"pk_live_51Ulhci8UdkHe1OFu73T3IJQtHOqhhBsK25fFOQ4xwGO5bT795jMdFfk75snv7gCo8zarH3iXVi0ZqMzZA3b0qpQa00FIktWYMS",stripeLinks:{basic:"https://buy.stripe.com/6oU8wJfg6d6kg3reqpdAk01",pro:"https://buy.stripe.com/4gM4gt0lc7M018xbeddAk02",enterprise:"https://buy.stripe.com/3cI9ANgkac2g8AZfutdAk03"},stripeLink:"https://buy.stripe.com/4gM4gt0lc7M018xbeddAk02",fpsId:"135153765",annualDiscount:0.8,fx:{HKD:1,THB:4.4,SGD:0.17,MYR:0.57,CNY:0.92,USD:0.13,IDR:2050,VND:3250,EUR:0.12,AED:0.47,SAR:0.48},backend:{plan:"free",photoGB:1,dataMB:500},plans:{
  trial:{price:0,priceUSD:0,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"30天免費試用（全模組）"},
  basic:{price:30,priceUSD:4,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","safety","analytics"],desc:"打卡、工單、人事、物資"},
@@ -6170,7 +6172,7 @@ function stripePk(){ return String((PRICING&&PRICING.stripePk)||DEFAULT_PRICING.
 function stripePkMasked(){ const k=stripePk(); return k?k.slice(0,12)+"••••••••"+k.slice(-4):"未設定"; }
 function stripeIsTest(plan){ return /buy\.stripe\.com\/test_|\/test_/.test(stripeLink(plan)); }
 function stripePaymentHtml(plan,emp){ const u=stripeLink(plan); if(!u) return ""; const planLabel=PLAN_LABEL[plan]||plan||"專業版"; const planPrice={basic:"HK$30",pro:"HK$50",enterprise:"HK$80"}[plan]||"";
-  return '<div class="small" style="margin-top:10px"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span style="background:#1a1f71;color:#fff;font-style:italic;font-weight:800;padding:5px 10px;border-radius:7px">VISA</span><span style="background:#fff;color:#231f20;font-weight:800;padding:5px 10px;border-radius:7px;box-shadow:inset 0 0 0 1px #ddd"><span style="color:#eb001b">●</span><span style="color:#f79e1b;margin-left:-6px">●</span> Mastercard</span><span style="background:#635bff;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">Stripe</span><span style="background:#5b2d90;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">FPS 轉數快</span><span style="background:#db0011;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">PayMe</span><span style="background:#1677ff;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">AlipayHK</span><span style="background:#07c160;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">WeChat Pay</span></div><a class="btn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">💳 信用卡付款（Stripe）</a>'+
+  return '<div class="small" style="margin-top:10px"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span style="background:#1a1f71;color:#fff;font-style:italic;font-weight:800;padding:5px 10px;border-radius:7px">VISA</span><span style="background:#fff;color:#231f20;font-weight:800;padding:5px 10px;border-radius:7px;box-shadow:inset 0 0 0 1px #ddd"><span style="color:#eb001b">●</span><span style="color:#f79e1b;margin-left:-6px">●</span> Mastercard</span><span style="background:#635bff;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">Stripe</span>'+(SHOW_ALT_PAYMENTS?'<span style="background:#5b2d90;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">FPS 轉數快</span><span style="background:#db0011;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">PayMe</span><span style="background:#1677ff;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">AlipayHK</span><span style="background:#07c160;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">WeChat Pay</span>':'')+'</div><a class="btn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">💳 信用卡付款（Stripe）</a>'+
    (stripeIsTest(plan)?' <span class="small" style="color:#b45309">測試模式（唔會真扣款）</span>':'')+
    '<div style="margin-top:6px">撳按鈕去 Stripe 安全付款頁（新分頁），Visa／Mastercard 都得。數量請按員工賬戶數目填寫（本結單員工賬戶："+(emp!=null?emp:"—")+"，客人／管理員唔計）；去到 Stripe 連結頁請核對計劃、數量同總額。⚠️ 付款前請先確認計劃同員工賬戶數目：應付金額＝計劃單價（香港 HK$30／50／80、其他國家 US$4／6.5／10，每位用戶／月；年付 8 折）× 員工賬戶數目。Stripe 連結頁金額如與月結單唔一致，請勿付款，先聯絡我哋核對；未確認方案前唔使付款。最終以 Stripe 結帳頁每期總額、貨幣同週期為準。付款後請截圖通知，註明公司名同月份。</div></div>'; }
 function fpsPaymentHtml(){
@@ -6266,8 +6268,8 @@ function billingStatementHtml(c,emp,period,record){
    '<tr><td><strong>總額</strong></td><td><strong>'+st.symbol+fmtBill(st.amount)+'</strong>'+localMoneyNote(c,st.amount)+'</td></tr>'+
    '<tr><td>到期日</td><td>'+esc(exp.text)+'</td></tr>'+
    '<tr><td>付款狀態</td><td>'+statusLabel(st.status)+(st.paidAt?"（"+String(st.paidAt).slice(0,10)+"）":"")+'</td></tr>'+
-   '<tr><td>付款方式</td><td>'+esc(st.method||(st.currency==="HKD"?"信用卡（Stripe）／轉數快 FPS（識別碼 "+fpsId()+"）／銀行轉賬／PayMe／支付寶香港／微信支付":"信用卡（Stripe）／銀行轉賬（美金 USD）"))+'</td></tr>'+
-   '</tbody></table>'+(st.currency==="HKD"?fpsPaymentHtml():"")+stripePaymentHtml(st.plan,st.emp);
+   '<tr><td>付款方式</td><td>'+esc(SHOW_ALT_PAYMENTS?(st.method||(st.currency==="HKD"?"信用卡（Stripe）／轉數快 FPS（識別碼 "+fpsId()+"）／銀行轉賬／PayMe／支付寶香港／微信支付":"信用卡（Stripe）／銀行轉賬（美金 USD）")):"信用卡（Stripe）")+'</td></tr>'+
+   '</tbody></table>'+(SHOW_ALT_PAYMENTS&&st.currency==="HKD"?fpsPaymentHtml():"")+stripePaymentHtml(st.plan,st.emp);
 }
 function billableCount(people){ return (people||state.people||[]).filter(p=>p.isActive!==false&&p.is_active!==false&&!["client","admin"].includes(p.role)).length; }
 function billingHtml(c){
@@ -8465,7 +8467,7 @@ var KB=[
 {k:['物資','申請物資','庫存','低存量'],a:'物資：去「🧴 物資」頁睇地盤存貨、出入記錄；每月申請用表格一次勾選多種產品，主管／隊長只可申請自己地盤，管理層審批。清潔員同外圍隊員冇物資功能。'},
 {k:['工作記錄','記錄','影相','相片'],a:'工作記錄：去「📚 工作記錄」新增，填項目、地點、內容，撳 📷 直接影相或揀相，可用 🎙️ 語音輸入。隊長可改／刪團隊記錄，可按日／星期／月匯出報告。'},
 {k:['安全巡查','巡查','safety'],a:'安全巡查（主管以上）：去「🦺 安全巡查」揀地盤日期，10 項逐項評級，影相記錄問題，跟進事項派負責人同期限，逾期會紅字提醒。'},
-{k:['月結單','收費','付款','billing','費用','fps','轉數快'],a:function(){var id='135153765';try{if(typeof fpsId==='function')id=fpsId();}catch(e){}return '收費／月結單：管理層去系統管理／公司設定睇計劃、月結單同付款狀態，可列印 PDF 或匯出 Excel。付款方式有信用卡（月結單有 Stripe 付款按鈕，撳入去安全付款頁）、轉數快 FPS（賬戶識別碼 '+id+'，月結單有二維碼掃描）、銀行轉賬、PayMe、支付寶、微信。付款前請先確認計劃同員工賬戶數目，應付金額按計劃單價×人數計算；Stripe 頁金額如與月結單唔一致請勿付款，先聯絡我哋核對，未確認方案前唔使付款。付款後請截圖通知，註明公司名同月份。';}},
+{k:['月結單','收費','付款','billing','費用','fps','轉數快'],a:function(){return '收費／月結單：管理層去系統管理／公司設定睇計劃、月結單同付款狀態，可列印 PDF 或匯出 Excel。付款方式暫時只接受信用卡（月結單有 Stripe 付款按鈕，撳入去安全付款頁）。付款前請先確認計劃同員工賬戶數目，應付金額按計劃單價×人數計算；Stripe 頁金額如與月結單唔一致請勿付款，先聯絡我哋核對，未確認方案前唔使付款。付款後請截圖通知，註明公司名同月份。';}},
 {k:['語言','language','英文','泰文','english'],a:'轉語言：頁首 🌐 選擇器揀語言，10 種語言即時切換，記喺你部手機。'},
 {k:['安裝','install','主畫面','app'],a:'安裝到主畫面：Android Chrome 選單「安裝應用程式／加入主畫面」；iPhone Safari 分享→「加入主畫面」；鴻蒙瀏覽器選單「加入主畫面」。之後撳圖示全屏開。'},
 {k:['更新','新版本','update','舊版'],a:'系統會自動檢查新版本，有更新會彈「有新版本，撳此更新」提示，撳一下就更新，唔會喺填表途中強制刷新。'},
