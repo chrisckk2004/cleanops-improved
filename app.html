@@ -2356,7 +2356,7 @@ function viewHR(){
     '<div class="grid kpi">'+leaveBalanceCard(m,"annual")+leaveBalanceCard(m,"rest")+
     leaveBalanceCard(m,"personal")+"</div>"+hrCalendar(m)+
     '<div class="btn-row"><button class="btn" onclick="openLeaveApply()">📝 申請假期</button>'+
-    (canAddEmployee() ? '<button class="btn warn" onclick="openAddEmployee()">➕ 新增員工"+demoTag()+"</button>' : "")+"</div>";
+    (canAddEmployee() ? '<button class="btn warn" onclick="openAddEmployee()">➕ 新增員工'+demoTag()+'</button>' : "")+"</div>";
   const mine = (state.leaveRequests||[]).filter(r=>r.personId===m.id)
     .sort((a,b)=>b.startDate.localeCompare(a.startDate));
   h += "<h2>我的假期申請</h2>"+(mine.length
@@ -4568,7 +4568,7 @@ function viewMaterials(){
     '<button class="btn secondary small-btn" onclick="scanBarcode()">📷 掃條碼</button>'+
     '<button class="btn secondary small-btn" onclick="exportMaterialsStock()">📊 輸出庫存 Excel</button>'+
     '<button class="btn secondary small-btn" onclick="exportReorder()">🛒 輸出補貨建議</button></div>'+
-    (isMaterialsAdmin()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資"+demoTag()+"</button><button class="btn warn" onclick="openPurchaseOrder()">🛒 採購訂單</button></div>':"")+purchaseOrdersHtml()+
+    (isMaterialsAdmin()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資'+demoTag()+'</button><button class="btn warn" onclick="openPurchaseOrder()">🛒 採購訂單</button></div>':"")+purchaseOrdersHtml()+
     (list.length?'<div class="grid cards">'+list.map(x=>{
       const isLow = x.stock<=x.safety;
       return '<article class="card"><div class="task-head"><span class="tag">'+esc(site(x.siteId).name)+"</span>"+
@@ -5601,7 +5601,7 @@ function viewTenders(){
     (soon.length?'<div class="alert warn">⏰ '+soon.length+" 個投標一星期內截止："+
       soon.map(t=>esc(t.title)+"（"+t.deadline+"）").join("、")+"</div>":"")+
     toolbar+
-    '<div class="btn-row"><button class="btn" onclick="openTenderEdit()">➕ 新增投標"+demoTag()+"</button></div>'+
+    '<div class="btn-row"><button class="btn" onclick="openTenderEdit()">➕ 新增投標'+demoTag()+'</button></div>'+
     (list.length?'<div class="grid cards">'+list.map(t=>{
       const c = calcMap[t.id], a = tenderData(t).assumptions;
       const bs=bidScore(t), cp=complianceRate(t), ex=tenderExtra(t);
