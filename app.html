@@ -53,7 +53,7 @@ header{position:sticky;top:0;z-index:40;background:linear-gradient(120deg,#dcfce
 .identity strong{color:#166534}
 
 /* ---------- layout ---------- */
-main{max-width:1080px;margin:0 auto;padding:1rem .9rem 6.5rem}
+main{max-width:1080px;margin:0 auto;padding:1rem .9rem 10rem}
 .grid{display:grid;gap:.8rem}
 .grid.kpi{grid-template-columns:repeat(2,1fr)}
 .grid.cards{grid-template-columns:1fr}
@@ -70,12 +70,11 @@ main{max-width:1080px;margin:0 auto;padding:1rem .9rem 6.5rem}
 /* ---------- nav ---------- */
 nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--border);
   display:flex;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;
-  padding:0 .4rem env(safe-area-inset-bottom);scroll-padding-inline:.4rem;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);
-  mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
+  padding:0 .4rem env(safe-area-inset-bottom);scroll-padding-inline:.4rem}
+nav.bottom::after{content:'';flex:0 0 .6rem}
 nav.bottom::-webkit-scrollbar{display:none}
-nav.bottom button{flex:1 0 auto;min-width:3.9rem;white-space:nowrap;background:none;border:none;padding:.5rem .3rem .55rem;
-  color:var(--muted);font-size:.78rem;display:flex;flex-direction:column;align-items:center;gap:.12rem}
+nav.bottom button{flex:1 0 auto;min-width:3.55rem;white-space:nowrap;background:none;border:none;padding:.5rem .25rem .55rem;
+  color:var(--muted);font-size:.74rem;display:flex;flex-direction:column;align-items:center;gap:.12rem}
 nav.bottom button .ico{font-size:1.25rem;line-height:1}
 nav.bottom button.active{color:var(--teal-dark);font-weight:700;box-shadow:inset 0 3px 0 var(--primary)}
 @media(min-width:720px){
@@ -1430,6 +1429,7 @@ function render(){
       '<span class="ico" aria-hidden="true">'+(PAGES[p].ico||'•')+'</span>'+tr('nav.'+p)+badge+'</button>';
   }).join("")+
     '<button onclick="openNavOrder()" aria-label="自訂排序"><span class="ico" aria-hidden="true">⚙️</span>'+tr('nav.sort')+'</button>';
+  try{var _act=$("bottomNav").querySelector('button.active');if(_act)_act.scrollIntoView({block:'nearest',inline:'nearest'});}catch(e){}
   const app = $("app");
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
@@ -6172,7 +6172,7 @@ function stripeIsTest(){ return /buy\.stripe\.com\/test_|\/test_/.test(stripeLin
 function stripePaymentHtml(){ const u=stripeLink(); if(!u) return "";
   return '<div class="small" style="margin-top:10px"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span style="background:#1a1f71;color:#fff;font-style:italic;font-weight:800;padding:5px 10px;border-radius:7px">VISA</span><span style="background:#fff;color:#231f20;font-weight:800;padding:5px 10px;border-radius:7px;box-shadow:inset 0 0 0 1px #ddd"><span style="color:#eb001b">●</span><span style="color:#f79e1b;margin-left:-6px">●</span> Mastercard</span><span style="background:#635bff;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">Stripe</span><span style="background:#5b2d90;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">FPS 轉數快</span><span style="background:#db0011;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">PayMe</span><span style="background:#1677ff;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">AlipayHK</span><span style="background:#07c160;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">WeChat Pay</span></div><a class="btn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">💳 信用卡付款（Stripe）</a>'+
    (stripeIsTest()?' <span class="small" style="color:#b45309">測試模式（唔會真扣款）</span>':'')+
-   '<div style="margin-top:6px">撳按鈕去 Stripe 安全付款頁（新分頁），Visa／Mastercard 都得。金額按所選計劃同員工賬戶數目計算，Stripe 結帳頁顯示嘅每期總額、貨幣同週期為最終準則，付款前請核對。付款後請截圖通知，註明公司名同月份。</div></div>'; }
+   '<div style="margin-top:6px">撳按鈕去 Stripe 安全付款頁（新分頁），Visa／Mastercard 都得。⚠️ 付款前請先確認計劃同員工賬戶數目：應付金額＝計劃單價（香港 HK$30／50／80、其他國家 US$4／6.5／10，每位用戶／月；年付 8 折）× 員工賬戶數目。Stripe 連結頁金額如與月結單唔一致，請勿付款，先聯絡我哋核對；未確認方案前唔使付款。最終以 Stripe 結帳頁每期總額、貨幣同週期為準。付款後請截圖通知，註明公司名同月份。</div></div>'; }
 function fpsPaymentHtml(){
   return '<div class="small" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px">'+
    '<img src="fps-qr.png" alt="轉數快 FPS 收款二維碼" style="width:120px;height:120px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:#fff">'+
@@ -8430,7 +8430,10 @@ try{
 </script>
 
 <style>
-#aiChatBtn{position:fixed;right:16px;bottom:84px;z-index:9998;background:linear-gradient(135deg,#bbf7d0,#86efac);color:#166534;border:none;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
+#aiChatBtn{position:fixed;right:16px;bottom:84px;transition:all .25s;max-width:calc(100vw - 32px)}
+#aiChatBtn.mini{width:52px;height:52px;padding:0;border-radius:50%;font-size:22px}
+#aiChatHide{position:fixed;right:10px;bottom:132px;z-index:9998;width:24px;height:24px;border-radius:50%;border:1px solid #86efac;background:#fff;color:#166534;font-size:13px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#aiChatBtn{z-index:9998;background:linear-gradient(135deg,#bbf7d0,#86efac);color:#166534;border:none;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
 #aiChatBox{position:fixed;right:12px;bottom:142px;z-index:9999;width:min(360px,calc(100vw - 24px));max-height:70vh;display:none;flex-direction:column;background:#fff;color:#1a2e22;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden;font-size:14px}
 #aiChatBox.open{display:flex}
 #aiChatHead{background:#bbf7d0;color:#166534;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
@@ -8460,7 +8463,7 @@ var KB=[
 {k:['物資','申請物資','庫存','低存量'],a:'物資：去「🧴 物資」頁睇地盤存貨、出入記錄；每月申請用表格一次勾選多種產品，主管／隊長只可申請自己地盤，管理層審批。清潔員同外圍隊員冇物資功能。'},
 {k:['工作記錄','記錄','影相','相片'],a:'工作記錄：去「📚 工作記錄」新增，填項目、地點、內容，撳 📷 直接影相或揀相，可用 🎙️ 語音輸入。隊長可改／刪團隊記錄，可按日／星期／月匯出報告。'},
 {k:['安全巡查','巡查','safety'],a:'安全巡查（主管以上）：去「🦺 安全巡查」揀地盤日期，10 項逐項評級，影相記錄問題，跟進事項派負責人同期限，逾期會紅字提醒。'},
-{k:['月結單','收費','付款','billing','費用','fps','轉數快'],a:function(){var id='135153765';try{if(typeof fpsId==='function')id=fpsId();}catch(e){}return '收費／月結單：管理層去系統管理／公司設定睇計劃、月結單同付款狀態，可列印 PDF 或匯出 Excel。付款方式有信用卡（月結單有 Stripe 付款按鈕，撳入去安全付款頁）、轉數快 FPS（賬戶識別碼 '+id+'，月結單有二維碼掃描）、銀行轉賬、PayMe、支付寶、微信。付款後請截圖通知，註明公司名同月份。';}},
+{k:['月結單','收費','付款','billing','費用','fps','轉數快'],a:function(){var id='135153765';try{if(typeof fpsId==='function')id=fpsId();}catch(e){}return '收費／月結單：管理層去系統管理／公司設定睇計劃、月結單同付款狀態，可列印 PDF 或匯出 Excel。付款方式有信用卡（月結單有 Stripe 付款按鈕，撳入去安全付款頁）、轉數快 FPS（賬戶識別碼 '+id+'，月結單有二維碼掃描）、銀行轉賬、PayMe、支付寶、微信。付款前請先確認計劃同員工賬戶數目，應付金額按計劃單價×人數計算；Stripe 頁金額如與月結單唔一致請勿付款，先聯絡我哋核對，未確認方案前唔使付款。付款後請截圖通知，註明公司名同月份。';}},
 {k:['語言','language','英文','泰文','english'],a:'轉語言：頁首 🌐 選擇器揀語言，10 種語言即時切換，記喺你部手機。'},
 {k:['安裝','install','主畫面','app'],a:'安裝到主畫面：Android Chrome 選單「安裝應用程式／加入主畫面」；iPhone Safari 分享→「加入主畫面」；鴻蒙瀏覽器選單「加入主畫面」。之後撳圖示全屏開。'},
 {k:['更新','新版本','update','舊版'],a:'系統會自動檢查新版本，有更新會彈「有新版本，撳此更新」提示，撳一下就更新，唔會喺填表途中強制刷新。'},
@@ -8471,6 +8474,10 @@ var btn=document.createElement('button');btn.id='aiChatBtn';btn.textContent='�
 var box=document.createElement('div');box.id='aiChatBox';
 box.innerHTML='<div id="aiChatHead"><span>💬 AI 智能客服</span><button id="aiChatClose" aria-label="關閉">✕</button></div><div id="aiChatMsgs"></div><div id="aiChatQuick"></div><form id="aiChatForm"><input id="aiChatInput" placeholder="輸入問題，例如：收費幾多？" autocomplete="off"><button id="aiChatSend" type="submit">傳送</button></form>';
 document.body.appendChild(btn);document.body.appendChild(box);
+var hideBtn=document.createElement('button');hideBtn.id='aiChatHide';hideBtn.type='button';hideBtn.textContent='×';hideBtn.title='收起客服按鈕';hideBtn.setAttribute('aria-label','收起客服按鈕');document.body.appendChild(hideBtn);
+var aiMini=false;function setAiMini(m){aiMini=m;btn.classList.toggle('mini',m);btn.textContent=m?'💬':'💬 AI 客服';hideBtn.style.display=m?'none':'';}
+hideBtn.onclick=function(){setAiMini(true);};
+window.addEventListener('scroll',function(){var y=window.scrollY||0;if(y>400&&!aiMini&&!box.classList.contains('open'))setAiMini(true);else if(y<=120&&aiMini)setAiMini(false);},{passive:true});
 var msgs=box.querySelector('#aiChatMsgs');
 function add(text,who){var d=document.createElement('div');d.className='aiMsg '+who;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;
  try{var h=JSON.parse(localStorage.getItem('xinfa-ai-chat-app')||'[]');h.push({who:who,text:text,t:Date.now()});localStorage.setItem('xinfa-ai-chat-app',JSON.stringify(h.slice(-50)));}catch(e){}}
@@ -8482,7 +8489,7 @@ function ask(q){if(!q.trim())return;add(q,'me');setTimeout(function(){add(answer
 var quickBox=box.querySelector('#aiChatQuick');
 QUICK.forEach(function(q){var b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=function(){ask(q);};quickBox.appendChild(b);});
 var welcomed=false;
-btn.onclick=function(){box.classList.toggle('open');if(box.classList.contains('open')&&!welcomed){welcomed=true;add('你好 👋 我係 AI 客服，可以教你用系統：打卡、請假、派工、計糧、加員工、忘記密碼。撳下面問題或直接打字問我。','bot');}};
+btn.onclick=function(){if(aiMini)setAiMini(false);box.classList.toggle('open');if(box.classList.contains('open')&&!welcomed){welcomed=true;add('你好 👋 我係 AI 客服，可以教你用系統：打卡、請假、派工、計糧、加員工、忘記密碼。撳下面問題或直接打字問我。','bot');}};
 box.querySelector('#aiChatClose').onclick=function(){box.classList.remove('open');};
 box.querySelector('#aiChatForm').onsubmit=function(e){e.preventDefault();var i=box.querySelector('#aiChatInput');ask(i.value);i.value='';};
 })();
