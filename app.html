@@ -626,6 +626,7 @@ function notifyManagers(siteId,title,body,page,taskId){
 }
 function translateText(msg){
   if(LANG==="zh-Hant"||typeof msg!=="string") return msg;
+  msg = demoTranslateText(msg); /* 模擬數據先譯，避免通用字典誤譯 */
   if(LANG==="zh-Hans") return [...msg].map(c=>ZH_HANS[c]||c).join("");
   const dict=I18N[LANG]||I18N.en; if(!dict) return msg; /* 新語言長尾 fallback 英文 */
   let t=msg;
@@ -994,6 +995,328 @@ Object.assign(ZH_HANS,{"採": "采", "購": "购", "單": "单", "跟": "跟", "
 /* i18n sync 2026-12-12: 安全中心/邀請/模擬數據/平台新功能字 */
 Object.assign(I18N.en,{"安全中心":"Security Centre","兩步驗證":"Two-Factor Authentication","啟用 2FA":"Enable 2FA","停用 2FA":"Disable 2FA","登入記錄":"Login Records","登入異常":"Login Alerts","新裝置登入":"New device login","新裝置":"New device","權限檢視":"Permission Review","離職停用":"Deactivate leaver","停用帳戶":"Deactivate account","敏感操作":"Sensitive action","二次確認":"second confirmation","輸入公司名確認":"type the company name to confirm","邀請員工":"Invite Staff","邀請連結":"Invite Link","生成邀請連結":"Generate invite link","複製連結":"Copy link","重設邀請碼":"Reset invite code","邀請碼":"Invite code","歡迎加入":"Welcome to","註冊後自動成為呢間公司員工":"register to automatically join this company","模擬數據":"Demo Data","載入模擬數據":"Load demo data","清除模擬數據":"Clear demo data","每類10條":"10 per category","平台管理":"Platform Admin","試用登記":"Trial Registrations","試用公司":"Trial company","公司標誌":"Company Logo","品牌顏色":"Brand Colour","白牌":"White-label","帳戶":"Account","聯絡":"Contact","計劃":"Plan","清除":"Clear","載入":"Load","平台":"Platform","指派":"Assign","容量":"Capacity","檢查":"Check","付款":"Payment","更新":"Update","系統":"System","邀請":"Invite","試用":"Trial","登記":"Register","開通":"Activate","專屬":"Dedicated","即時":"Instant","通知管理層":"notify management","審計記錄":"Audit Log","備份狀態":"Backup Status","上次備份":"Last backup","即刻備份":"Back up now","閒置自動登出":"Idle auto-logout","密碼政策":"Password Policy","改密碼":"Change password","高權限":"High privilege","未登入":"not logged in"});
 Object.assign(I18N.th,{"安全中心":"ศูนย์ความปลอดภัย","兩步驗證":"การยืนยันตัวตนสองขั้นตอน","啟用 2FA":"เปิดใช้ 2FA","停用 2FA":"ปิดใช้ 2FA","登入記錄":"ประวัติการเข้าสู่ระบบ","登入異常":"แจ้งเตือนการเข้าสู่ระบบ","新裝置登入":"เข้าสู่ระบบจากอุปกรณ์ใหม่","新裝置":"อุปกรณ์ใหม่","權限檢視":"ตรวจสิทธิ์","離職停用":"ปิดบัญชีผู้ลาออก","停用帳戶":"ปิดบัญชี","敏感操作":"การกระทำสำคัญ","二次確認":"ยืนยันครั้งที่สอง","輸入公司名確認":"พิมพ์ชื่อบริษัทเพื่อยืนยัน","邀請員工":"เชิญพนักงาน","邀請連結":"ลิงก์เชิญ","生成邀請連結":"สร้างลิงก์เชิญ","複製連結":"คัดลอกลิงก์","重設邀請碼":"รีเซ็ตรหัสเชิญ","邀請碼":"รหัสเชิญ","歡迎加入":"ยินดีต้อนรับสู่","註冊後自動成為呢間公司員工":"สมัครแล้วเข้าร่วมบริษัทนี้อัตโนมัติ","模擬數據":"ข้อมูลตัวอย่าง","載入模擬數據":"โหลดข้อมูลตัวอย่าง","清除模擬數據":"ล้างข้อมูลตัวอย่าง","每類10條":"ประเภทละ 10 รายการ","平台管理":"จัดการแพลตฟอร์ม","試用登記":"การลงทะเบียนทดลอง","試用公司":"บริษัททดลอง","公司標誌":"โลโก้บริษัท","品牌顏色":"สีแบรนด์","白牌":"ไวท์เลเบล","帳戶":"บัญชี","聯絡":"ติดต่อ","計劃":"แผน","清除":"ล้าง","載入":"โหลด","平台":"แพลตฟอร์ม","指派":"มอบหมาย","容量":"ความจุ","檢查":"ตรวจ","付款":"ชำระเงิน","更新":"อัปเดต","系統":"ระบบ","邀請":"เชิญ","試用":"ทดลอง","登記":"ลงทะเบียน","開通":"เปิดใช้","專屬":"เฉพาะ","即時":"ทันที","通知管理層":"แจ้งผู้บริหาร","審計記錄":"บันทึกตรวจสอบ","備份狀態":"สถานะการสำรอง","上次備份":"สำรองล่าสุด","即刻備份":"สำรองตอนนี้","閒置自動登出":"ออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน","密碼政策":"นโยบายรหัสผ่าน","改密碼":"เปลี่ยนรหัสผ่าน","高權限":"สิทธิ์สูง","未登入":"ยังไม่เข้าสู่ระบบ"});
+/* demo 數據語言同步 2026-12-12：模擬/示範內容跟使用者顯示語言。
+   只譯已知模擬詞彙：示範模式全部可譯；雲端模式只譯含（模擬）/示範標記、
+   長度>=4 嘅獨特示範短語（地盤名/工單標題等）或全句完全吻合嘅詞，
+   短通用詞（客戶/工單/桶等）唔會喺真實數據入面亂譯。
+   en/th 全譯，zh-Hans 短語+字形，其餘 7 語言用英文 demo 詞 fallback。 */
+Object.assign(ZH_HANS,{"濱":"滨","灣":"湾","島":"岛","儀":"仪","黃":"黄","劉":"刘","鄭":"郑","擬":"拟","掃":"扫","沖":"冲","側":"侧","帶":"带","掛":"挂","氣":"气","舖":"铺","並":"并","記":"记","兒":"儿","樂":"乐","牆":"墙","廁":"厕","梘":"枧","濕":"湿","雲":"云","門":"门","鈕":"钮","補":"补","損":"损","壞":"坏","辦":"办","換":"换","運":"运","車":"车","場":"场","漬":"渍","號":"号","圍":"围","兩":"两","臺":"台","葉":"叶","遊":"游","戲":"戏","設":"设","傳":"传","審":"审","隊":"队","員":"员","報":"报","駁":"驳","進":"进","蠟":"蜡","過":"过","級":"级","開":"开","機":"机","盤":"盘","膠":"胶","條":"条","風":"风","濾":"滤","網":"网","樓":"楼","區":"区","貨":"货","倉":"仓","裝":"装","電":"电","線":"线","滅":"灭","暢":"畅","職":"职","隨":"随","資":"资","實":"实","習":"习","關":"关","維":"维","勻":"匀","劑":"剂","紙":"纸","棄":"弃","壓":"压","槍":"枪","塵":"尘","業":"业","計":"计","時":"时","錨":"锚","點":"点","將":"将","學":"学","儲":"储","標":"标","籤":"签","數":"数","據":"据","訓":"训","課":"课","潔":"洁","簡":"简","靜":"静","乾":"干","淨":"净","鎖":"锁","龍":"龙","頭":"头","滿":"满","鏡":"镜","確":"确","積":"积","項":"项","異":"异","範":"范","釋":"释","層":"层","塗":"涂","澤":"泽","況":"况","閱":"阅","讀":"读","護":"护","藥":"药","產":"产","櫃":"柜","濺":"溅","膚":"肤","遠":"远","污":"污","畢":"毕","洩":"泄","發":"发","現":"现","處":"处","觸":"触","閉":"闭","斷":"断","錄":"录","結":"结","備":"备","養":"养","質":"质","選":"选","擇":"择","墊":"垫","拋":"抛","雙":"双","穩":"稳","擺":"摆","動":"动","燒":"烧","傷":"伤","類":"类","紮":"扎","屬":"属","廚":"厨","餘":"余","樣":"样","為":"为","內":"内","員":"员","查":"查","須":"须","規":"规","執":"执","問":"问","詢":"询","齊":"齐","隱":"隐","責":"责","負":"负","監":"监","約":"约","環":"环","廣":"广","務":"务","彙":"汇","編":"编","冊":"册","訂":"订","紀":"纪","減":"减","請":"请","達":"达","給":"给","啟":"启","灣":"湾","馬":"马","鞍":"鞍","屏":"屏","咀":"咀","鑼":"锣","圍":"围","邨":"村","湧":"涌","將":"将","軍":"军","澳":"澳","廠":"厂","灣":"湾","寫":"写","樓":"楼","樂":"乐","埗":"步","灣":"湾","觀":"观","塘":"塘","鮮":"鲜","啟":"启","德":"德","躍":"跃","動":"动","藝":"艺","頤":"颐","養":"养","維":"维","啟":"启","航":"航","都會":"都会","會":"会","運":"运","營":"营","設":"设","施":"施","顧":"顾","問":"问","連":"连","鎖":"锁","營":"营","運":"运","倉":"仓","儲":"储","鮮":"鲜","躍":"跃","場":"场","館":"馆","頤":"颐"});
+const DEMO_HANS={"（模擬）":"（模拟）","模擬":"模拟","示範":"示范","樣本文件":"样本文件","梘液":"洗手液","影相":"拍照","水喉":"水管","水掣":"水阀","紮口":"扎口","百潔墊":"百洁布","小心地滑":"小心地滑","管理處":"管理处","垃圾房":"垃圾房","唔":"不","嘅":"的","畀":"给","喺":"在"};
+const DEMO_I18N={
+en:{
+"（模擬）":"(Demo) ","(模擬)":"(Demo) ","模擬":"Demo ","示範":"Demo ","樣本文件":"Sample Document",
+"模擬聯絡人":"Demo Contact ","模擬地區":"Demo District","模擬工單內容，顯示派工、完成相片同審批效果。":"Demo work order showing assignment, completion photos and approval.",
+"完成報告：已清潔並拍照記錄。":"Completion report: cleaned and photographed.","模擬工作內容，附現場相片顯示效果。":"Demo work record with on-site photo.",
+"模擬通告內容，顯示公司通告效果。":"Demo notice showing how company notices look.","附件圖片：":"Attached image: ","附件：":"Attachment: ",
+"模擬步驟一":"Demo step 1","模擬步驟二":"Demo step 2","模擬步驟三":"Demo step 3","請假原因":"Leave reason",
+"客戶":"Client ","地盤":"Site ","工作地點":"Work Location ","員工":"Staff ","工單":"Work Order ","工作記錄":"Work Record ",
+"物資":"Materials ","設備":"Equipment ","通告":"Notice ","知識庫":"Knowledge Base ","供應商":"Supplier ","聯絡人":"Contact ",
+"中環廣場":"Central Plaza","中西區":"Central & Western District","海濱花園":"Harbour View Garden","東區":"Eastern District",
+"港灣商場":"Harbour Mall","油尖旺區":"Yau Tsim Mong District","翠湖屋苑":"Green Lake Estate","沙田區":"Sha Tin District",
+"機場貨運中心":"Airport Cargo Centre","離島區":"Islands District",
+"金鐘金融大廈":"Admiralty Finance Tower","紅磡海濱商場":"Hung Hom Harbourfront Mall","馬鞍山翠屏苑":"Ma On Shan Tsui Ping Court",
+"尖沙咀海景酒店":"Tsim Sha Tsui Sea View Hotel","銅鑼灣都會廣場":"Causeway Bay Metro Plaza","天水圍安泰邨":"Tin Shui Wai On Tai Estate",
+"葵涌翔宇物流中心":"Kwai Chung Cheung Yu Logistics Centre","沙田仁心醫療中心":"Sha Tin Yan Sum Medical Centre",
+"將軍澳育才校園":"Tseung Kwan O Yuk Choi Campus","火炭宏基工業大廈":"Fo Tan Wang Kee Industrial Building",
+"長沙灣寫字樓中心":"Cheung Sha Wan Office Centre","元朗樂活零售中心":"Yuen Long Lok Wut Retail Centre",
+"深水埗市政大廈":"Sham Shui Po Municipal Building","清水灣康逸會所":"Clear Water Bay Hong Yat Clubhouse",
+"青衣通達倉庫":"Tsing Yi Tung Tat Warehouse","觀塘泊車通大樓":"Kwun Tong Park Tong Building",
+"大埔鮮活街市":"Tai Po Fresh Market","啟德躍動體育館":"Kai Tak Sports Arena","西九藝文中心":"West Kowloon Arts Centre",
+"粉嶺頤養院舍":"Fanling Elderly Care Home",
+"地下大堂":"Ground Floor Lobby","三樓洗手間":"3/F Washroom","B2停車場":"B2 Car Park","後樓梯間":"Back Staircase",
+"天台花園":"Rooftop Garden","垃圾收集房":"Refuse Room","電梯大堂":"Lift Lobby","外圍行人通道":"Outdoor Walkway",
+"辦公室樓層":"Office Floors","多用途會議室":"Multi-purpose Meeting Room","中央廚房":"Central Kitchen",
+"員工更衣室":"Staff Changing Room","健身中心":"Fitness Centre","泳池平台":"Pool Deck","卸貨月台":"Loading Dock",
+"機房走廊":"Plant Room Corridor","兒童遊戲區":"Children's Play Area","園林花園":"Landscaped Garden",
+"保安控制室":"Security Control Room","貨物起卸區":"Goods Loading Area",
+"維港物業服務有限公司":"Victoria Harbour Property Services Ltd","啟航商場管理有限公司":"Kai Hong Mall Management Ltd",
+"翠屏住宅服務有限公司":"Tsui Ping Residential Services Ltd","海景酒店集團":"Sea View Hotel Group",
+"都會零售管理有限公司":"Metro Retail Management Ltd","安泰屋苑管理有限公司":"On Tai Estate Management Ltd",
+"翔宇物流管理有限公司":"Cheung Yu Logistics Management Ltd","仁心醫療設施管理":"Yan Sum Medical Facilities Management",
+"育才校園管理有限公司":"Yuk Choi Campus Management Ltd","宏基工業大廈管理":"Wang Kee Industrial Building Management",
+"信和寫字樓顧問":"Sino Office Consultants","樂活連鎖營運有限公司":"Lok Wut Chain Operations Ltd",
+"市政設施外判管理":"Municipal Facilities Outsourcing","康逸會所管理有限公司":"Hong Yat Clubhouse Management Ltd",
+"通達倉儲管理有限公司":"Tung Tat Warehousing Ltd","泊車通停車場管理":"Park Tong Car Park Management",
+"鮮活街市管理有限公司":"Fresh Market Management Ltd","躍動體育場館管理":"Sports Arena Management",
+"藝文場地管理有限公司":"Arts Venue Management Ltd","頤養院舍服務有限公司":"Elderly Care Services Ltd",
+"陳志明":"Chan Chi-ming","林慧儀":"Lam Wai-yee","黃國強":"Wong Kwok-keung","張美玲":"Cheung Mei-ling",
+"李小芬":"Lee Siu-fan","王大文":"Wong Tai-man","何嘉欣":"Ho Ka-yan","劉子健":"Lau Chi-kin",
+"吳俊傑":"Ng Chun-kit","鄭雅婷":"Cheng Nga-ting","周志豪":"Chow Chi-ho","梁家俊":"Leung Ka-chun",
+"鄭小姐":"Ms Cheng","周經理":"Manager Chow","吳主任":"Officer Ng","林經理":"Manager Lam","何小姐":"Ms Ho",
+"梁主任":"Officer Leung","郭經理":"Manager Kwok",
+"大堂地面清潔及消毒":"Lobby Floor Cleaning & Disinfection","大堂雲石地面濕拖、消毒門把及升降機按鈕。":"Wet-mop the marble lobby floor; disinfect door handles and lift buttons.",
+"洗手間巡查及補充用品":"Washroom Inspection & Restocking","檢查 3 樓及 5 樓洗手間，補充廁紙、梘液，記錄損壞。":"Check 3/F and 5/F washrooms, restock toilet paper and soap, record damage.",
+"辦公室垃圾收集":"Office Waste Collection","收集各層辦公室垃圾，更換垃圾袋，運往垃圾房。":"Collect office waste on each floor, replace bin liners, take to refuse room.",
+"停車場油漬處理":"Car Park Oil Stain Treatment","B2 停車場 12 號位附近油漬，用去油劑刷洗並圍封警示。":"Oil stain near bay 12, B2 car park; scrub with degreaser and cordon off.",
+"玻璃幕牆內側清潔":"Glass Curtain Wall Interior Cleaning","大堂玻璃幕牆內側清潔，需兩人配合及梯台。":"Clean inside of lobby glass curtain wall; two staff and a platform ladder needed.",
+"外圍行人路掃洗":"Outdoor Pavement Sweeping & Washing","屋苑外圍行人路清掃及高壓水槍沖洗。":"Sweep estate pavements and pressure-wash.",
+"花槽及排水渠清理":"Planter & Drain Cleaning","清理花槽落葉，疏通排水渠口。":"Clear fallen leaves from planters; unblock drain outlets.",
+"兒童遊樂場消毒":"Children's Playground Disinfection","遊樂設施全面消毒，已上傳完成相片待審核。":"All play equipment disinfected; completion photos uploaded for review.",
+"垃圾站沖洗及除臭":"Refuse Station Washing & Deodorising","垃圾站沖洗；隊員回報水喉接駁位漏水，需跟進。":"Wash refuse station; team reported a leaking pipe joint, follow-up needed.",
+"商場中庭地面打蠟":"Mall Atrium Floor Waxing","中庭地面起蠟、打蠟，已完成並通過審核。":"Atrium floor stripped and waxed; completed and approved.",
+"扶手電梯清潔":"Escalator Cleaning","扶手電梯扶手帶及梯級清潔，開工前先停機掛牌。":"Clean escalator handrails and steps; stop and tag out before starting.",
+"洗地機例行檢查":"Scrubber Routine Check","檢查洗地機電池、水箱、刷盤及吸水膠條。":"Check scrubber battery, water tank, brush deck and squeegee.",
+"冷氣出風口濾網清洗":"Air-con Outlet Filter Cleaning","清洗 2 樓商舖走廊冷氣出風口濾網。":"Clean air-con outlet filters in 2/F shop corridor.",
+"屋苑大堂及信箱區清潔":"Estate Lobby & Mailbox Area Cleaning","大堂地面、信箱區及告示板清潔。":"Clean lobby floor, mailbox area and notice board.",
+"天台排水口巡查":"Rooftop Drain Inspection","巡查天台排水口有否淤塞，影相記錄。":"Inspect rooftop drains for blockage; take photos.",
+"貨倉地面清掃":"Warehouse Floor Sweeping","貨倉通道清掃，清理包裝碎屑。":"Sweep warehouse aisles; clear packaging debris.",
+"叉車充電區安全巡查":"Forklift Charging Area Safety Inspection","檢查充電區電線、滅火筒有效期及通道暢通。":"Check charging-area cables, extinguisher expiry and clear access.",
+"新入職員工帶教安排":"New Staff Buddying Arrangement","安排新入職清潔員跟隨資深員工實習半日。":"Arrange new cleaner to shadow experienced staff for half a day.",
+"已完成全部遊樂設施消毒，地面亦已沖洗。":"All play equipment disinfected and floor washed.",
+"提交完成回報，待主管審核":"Submitted completion report for supervisor review",
+"水喉接駁位漏水，已關水掣，需維修員跟進。":"Pipe joint leaking; water valve closed, technician follow-up needed.",
+"回報異常：水喉接駁位漏水":"Reported abnormality: leaking pipe joint",
+"中庭地面已起蠟及打蠟兩層，光澤均勻。":"Atrium floor stripped and given two coats of wax, even shine.",
+"審核批准，工單完成":"Approved on review; work order completed","工單建立，狀態：":"Work order created, status: ",
+"通用清潔劑（5公升）":"General Cleaner (5L)","廁紙（箱）":"Toilet Paper (case)","垃圾袋（大）":"Bin Liners (large)",
+"消毒酒精（500毫升）":"Disinfectant Alcohol (500ml)","即棄手套（盒）":"Disposable Gloves (box)","去油劑（5公升）":"Degreaser (5L)",
+"洗地機":"Floor Scrubber","高壓水槍":"Pressure Washer","吸塵機（工業用）":"Vacuum Cleaner (industrial)",
+"打蠟機":"Floor Polisher","梯台（2米）":"Platform Ladder (2m)","累計":"Total ","小時":" hours",
+"滅火筒年度檢查":"Fire Extinguisher Annual Check","大堂及停車場共 24 支":"24 units in lobby and car park",
+"天台安全帶錨點檢查":"Rooftop Safety Harness Anchor Check","需安排合資格人士檢查":"Arrange qualified person to inspect",
+"化學品儲存巡查":"Chemical Storage Inspection","檢查標籤及安全數據表":"Check labels and safety data sheets",
+"新入職安全培訓":"New Staff Safety Training","新入職員工":"New Staff","化學品安全使用課程":"Chemical Safety Course",
+"清潔員／外圍隊":"Cleaners / Outdoor Team","高空工作安全簡介":"Working at Height Safety Briefing",
+"大堂雲石地面日常清潔流程":"Marble Lobby Floor Daily Cleaning Procedure",
+"開工前放置「小心地滑」警示牌":"Place 'Caution: Wet Floor' sign before starting",
+"先乾掃及吸塵，清除沙粒以免刮花雲石":"Dry-sweep and vacuum first to remove grit that could scratch marble",
+"用中性清潔劑按比例開水，濕拖後再用清水拖一次":"Dilute neutral cleaner as directed; wet-mop, then mop again with clean water",
+"門把、升降機按鈕用消毒濕紙巾抹淨":"Wipe door handles and lift buttons with disinfectant wipes",
+"完成後影施工後相片並提交回報":"Take after photos and submit report when done",
+"洗手間巡查及補充用品標準":"Washroom Inspection & Restocking Standard",
+"逐格檢查沖水、門鎖及水龍頭有否損壞":"Check flushing, door locks and taps in each cubicle for damage",
+"補充廁紙、梘液及抹手紙至八成滿":"Restock toilet paper, soap and hand towels to 80% full",
+"鏡面及洗手盆用玻璃清潔劑抹淨":"Clean mirrors and basins with glass cleaner",
+"地台去水位確保暢通，無積水":"Ensure floor drains are clear with no standing water",
+"損壞事項即時以異常回報通知主管":"Report damage to supervisor immediately via abnormality report",
+"深度清潔：地面起蠟打蠟程序":"Deep Cleaning: Floor Stripping & Waxing Procedure",
+"圍封施工範圍並通知管理處":"Cordon off work area and notify management office",
+"起蠟劑按比例稀釋，洗地機刷洗後吸淨":"Dilute stripper as directed; scrub with machine and vacuum up",
+"清水過洗兩次，完全乾透":"Rinse twice with clean water; allow to dry fully",
+"薄塗蠟水兩層，每層乾透才塗下一層":"Apply two thin coats of wax, letting each dry before the next",
+"開放前檢查光澤及防滑情況":"Check shine and slip resistance before reopening",
+"化學品安全使用及儲存指引":"Chemical Safety Use & Storage Guide",
+"使用前閱讀標籤及安全數據表":"Read label and safety data sheet before use",
+"佩戴手套及護目鏡，稀釋時先加水後加藥":"Wear gloves and goggles; add water before chemical when diluting",
+"切勿混合不同清潔劑，尤其漂白水與酸性產品":"Never mix cleaners, especially bleach with acidic products",
+"存放在上鎖及通風的化學品櫃":"Store in a locked, ventilated chemical cabinet",
+"濺到皮膚即用清水沖洗並通知主管":"If splashed on skin, rinse with water and notify supervisor",
+"高壓水槍操作安全":"Pressure Washer Safety",
+"檢查喉管及接駁位有否破損漏水":"Check hose and joints for damage or leaks",
+"佩戴護目鏡及防滑水鞋":"Wear goggles and non-slip boots",
+"槍口切勿指向人或電器設備":"Never point nozzle at people or electrical equipment",
+"由遠至近沖洗，避免污水濺向行人":"Wash from far to near; avoid splashing pedestrians",
+"用畢先關機洩壓才拆喉管":"Switch off and release pressure before disconnecting hose",
+"發現漏水或電力異常的處理":"Handling Water Leaks or Electrical Faults",
+"先確保自身安全，切勿接觸帶電積水":"Ensure your own safety first; never touch electrified water",
+"如安全可及，關閉水掣或通知管理處斷電":"If safe, close water valve or ask management to cut power",
+"圍封現場並放置警示牌":"Cordon off the area and place warning signs",
+"用工單異常回報影相通知主管":"Photograph and notify supervisor via abnormality report",
+"等待維修員到場，記錄處理結果":"Wait for technician; record the outcome",
+"洗地機日常操作及保養":"Floor Scrubber Daily Operation & Care",
+"檢查電池電量及清水箱水位":"Check battery level and clean-water tank",
+"按地面材質選擇刷盤或百潔墊":"Choose brush deck or pad to suit floor material",
+"操作時保持均速，污水箱滿即停機倒水":"Keep steady speed; stop and empty when recovery tank is full",
+"用畢沖洗污水箱及吸水膠條":"Rinse recovery tank and squeegee after use",
+"充電時保持通風，記錄使用時數":"Keep ventilated while charging; log usage hours",
+"打蠟機及拋光機使用要點":"Polisher & Burnisher Key Points",
+"檢查電源線有否破損":"Check power cord for damage",
+"先在不顯眼位置試拋":"Test-polish an inconspicuous spot first",
+"雙手握穩，左右擺動均速移動":"Hold firmly with both hands; move side to side at steady speed",
+"切勿在同一位置停留過久以免燒傷地面":"Do not stay in one spot too long to avoid burning the floor",
+"用畢清潔拋光墊並妥善存放":"Clean polishing pad and store properly after use",
+"垃圾收集及分類回收程序":"Waste Collection & Recycling Procedure",
+"按樓層收集，更換垃圾袋並紮口":"Collect floor by floor; replace and tie bin liners",
+"紙、膠、金屬分類放入回收桶":"Sort paper, plastic and metal into recycling bins",
+"廚餘及一般垃圾分開運往垃圾房":"Take food waste and general waste separately to refuse room",
+"垃圾房沖洗後關好房門防鼠患":"Wash refuse room and close door to prevent rodents",
+"記錄異常棄置物並通知主管":"Record abnormal dumped items and notify supervisor",
+"清潔服務合約（中環廣場）":"Cleaning Service Contract (Central Plaza)","職業安全健康政策":"Occupational Safety & Health Policy",
+"化學品安全數據表彙編":"Chemical Safety Data Sheets Compilation","員工手冊":"Staff Handbook",
+"外圍隊工作指引（修訂稿）":"Outdoor Team Work Guide (Draft)","設備保養紀錄表範本":"Equipment Maintenance Record Template",
+"早班 — 大堂及洗手間":"Morning Shift — Lobby & Washrooms","早班 — 辦公室樓層":"Morning Shift — Office Floors",
+"外圍隊早班":"Outdoor Team Morning Shift","商場早班":"Mall Morning Shift","屋苑早班":"Estate Morning Shift",
+"設備巡查班":"Equipment Inspection Shift","申領廁紙 10 箱":"Request 10 cases of toilet paper",
+"中環廣場存量低於安全線":"Central Plaza stock below safety level","吸塵機 EQ-103 吸力減弱":"Vacuum EQ-103 suction weakened",
+"疑似摩打老化，需檢查":"Suspected motor ageing; inspection needed","補卡申請 — 忘記上班打卡":"Make-up Request — Forgot Clock-in",
+"實際 07:58 到達中環廣場":"Actually arrived Central Plaza 07:58","有工單待審核":"Work Order Awaiting Review",
+"「兒童遊樂場消毒」已提交完成回報，請審核。":"'Children's Playground Disinfection' completion report submitted; please review.",
+"「垃圾站沖洗及除臭」回報水喉漏水，請跟進。":"'Refuse Station Washing' reported a water leak; please follow up.",
+"新工單指派":"New Work Order Assigned",
+"「洗手間巡查及補充用品」已指派給你，10:30 開始。":"'Washroom Inspection & Restocking' assigned to you, starts 10:30.",
+"全部站點":"All Sites","商場站點":"Mall Sites","站點任務":"Site Task","外圍隊工作":"Outdoor Team Work",
+"設備巡查":"Equipment Inspection","安全巡查":"Safety Inspection","自訂工作":"Custom Work","日常清潔":"Daily Cleaning",
+"深度清潔":"Deep Cleaning","清潔流程":"Cleaning Procedure","安全指引":"Safety Guide","設備操作":"Equipment Operation",
+"清潔機械":"Cleaning Machinery","正常":"Normal","待維修":"Awaiting Repair","即將到期":"Expiring Soon","已逾期":"Overdue",
+"有效":"Valid","待審核":"Pending Review","合約":"Contract","政策":"Policy","安全文件":"Safety Document",
+"人事":"HR","指引":"Guide","表格":"Form","桶":"drum","箱":"case","包":"pack","支":"bottle","盒":"box"
+},
+th:{
+"（模擬）":"(ตัวอย่าง) ","(模擬)":"(ตัวอย่าง) ","模擬":"ตัวอย่าง ","示範":"ตัวอย่าง ","樣本文件":"เอกสารตัวอย่าง",
+"模擬聯絡人":"ผู้ติดต่อตัวอย่าง ","模擬地區":"เขตตัวอย่าง","模擬工單內容，顯示派工、完成相片同審批效果。":"ใบงานตัวอย่าง แสดงการมอบหมายงาน รูปภาพเมื่อเสร็จ และการอนุมัติ",
+"完成報告：已清潔並拍照記錄。":"รายงานเสร็จงาน: ทำความสะอาดและถ่ายรูปบันทึกแล้ว","模擬工作內容，附現場相片顯示效果。":"บันทึกงานตัวอย่าง พร้อมรูปภาพหน้างาน",
+"模擬通告內容，顯示公司通告效果。":"ประกาศตัวอย่าง แสดงรูปแบบประกาศบริษัท","附件圖片：":"รูปภาพแนบ: ","附件：":"ไฟล์แนบ: ",
+"模擬步驟一":"ขั้นตอนตัวอย่าง 1","模擬步驟二":"ขั้นตอนตัวอย่าง 2","模擬步驟三":"ขั้นตอนตัวอย่าง 3","請假原因":"เหตุผลการลา",
+"客戶":"ลูกค้า ","地盤":"ไซต์งาน ","工作地點":"สถานที่ทำงาน ","員工":"พนักงาน ","工單":"ใบงาน ","工作記錄":"บันทึกงาน ",
+"物資":"วัสดุ ","設備":"อุปกรณ์ ","通告":"ประกาศ ","知識庫":"คลังความรู้ ","供應商":"ผู้จำหน่าย ","聯絡人":"ผู้ติดต่อ ",
+"中環廣場":"เซ็นทรัลพลาซา","中西區":"เขตเซ็นทรัลและเวสเทิร์น","海濱花園":"ฮาร์เบอร์วิวการ์เด้น","東區":"เขตอีสเทิร์น",
+"港灣商場":"ฮาร์เบอร์มอลล์","油尖旺區":"เขตเหยามาเต่ย","翠湖屋苑":"หมู่บ้านกรีนเลค","沙田區":"เขตชาทิน",
+"機場貨運中心":"ศูนย์ขนส่งสินค้าสนามบิน","離島區":"เขตเกาะ",
+"金鐘金融大廈":"อาคารการเงินแอดมิรัลตี้","紅磡海濱商場":"ห้างริมน้ำฮุงฮอม","馬鞍山翠屏苑":"ฉุยผิงคอร์ท หม่าออนซาน",
+"尖沙咀海景酒店":"โรงแรมซีวิว จิมซาจุ่ย","銅鑼灣都會廣場":"เมโทรพลาซา คอสเวย์เบย์","天水圍安泰邨":"หมู่บ้านออนไท่ ทินซุยไว",
+"葵涌翔宇物流中心":"ศูนย์โลจิสติกส์เชิ่งหยู กวายจุง","沙田仁心醫療中心":"ศูนย์การแพทย์หยันซัม ชาทิน",
+"將軍澳育才校園":"วิทยาเขตหยกชอย เจิงกวันโอ","火炭宏基工業大廈":"อาคารอุตสาหกรรมหว่องเก โฟทัน",
+"長沙灣寫字樓中心":"ศูนย์สำนักงานเชิ่งซาวัน","元朗樂活零售中心":"ศูนย์ค้าปลีกหลกหวุด หยุนหลง",
+"深水埗市政大廈":"อาคารเทศบาลซัมซุยโป","清水灣康逸會所":"คลับเฮาส์ฮองหยัด เคลียร์วอเตอร์เบย์",
+"青衣通達倉庫":"โกดังทุงตั๊ด ชิงอี้","觀塘泊車通大樓":"อาคารพาร์คทุง กวุนทุง",
+"大埔鮮活街市":"ตลาดสดไท่โป","啟德躍動體育館":"สนามกีฬาไคตั๊ก","西九藝文中心":"ศูนย์ศิลปะเวสต์เกาลูน",
+"粉嶺頤養院舍":"บ้านพักผู้สูงอายุฟันเหล็ง",
+"地下大堂":"โถงชั้นล่าง","三樓洗手間":"ห้องน้ำชั้น 3","B2停車場":"ที่จอดรถ B2","後樓梯間":"บันไดหลัง",
+"天台花園":"สวนดาดฟ้า","垃圾收集房":"ห้องเก็บขยะ","電梯大堂":"โถงลิฟต์","外圍行人通道":"ทางเดินภายนอก",
+"辦公室樓層":"ชั้นสำนักงาน","多用途會議室":"ห้องประชุมอเนกประสงค์","中央廚房":"ครัวกลาง",
+"員工更衣室":"ห้องเปลี่ยนเสื้อผ้าพนักงาน","健身中心":"ศูนย์ฟิตเนส","泳池平台":"ลานสระว่ายน้ำ","卸貨月台":"ท่าขนถ่ายสินค้า",
+"機房走廊":"ทางเดินห้องเครื่อง","兒童遊戲區":"พื้นที่เล่นเด็ก","園林花園":"สวนภูมิทัศน์",
+"保安控制室":"ห้องควบคุมความปลอดภัย","貨物起卸區":"พื้นที่ขนถ่ายสินค้า",
+"維港物業服務有限公司":"บริษัทวิคตอเรียฮาร์เบอร์พร็อพเพอร์ตี้เซอร์วิส","啟航商場管理有限公司":"บริษัทไคฮองมอลล์แมเนจเมนท์",
+"翠屏住宅服務有限公司":"บริษัทฉุยผิงเรสซิเดนเชียลเซอร์วิส","海景酒店集團":"กลุ่มโรงแรมซีวิว",
+"都會零售管理有限公司":"บริษัทเมโทรรีเทลแมเนจเมนท์","安泰屋苑管理有限公司":"บริษัทออนไท่เอสเตทแมเนจเมนท์",
+"翔宇物流管理有限公司":"บริษัทเชิ่งหยูโลจิสติกส์แมเนจเมนท์","仁心醫療設施管理":"หยันซัมเมดิคอลฟาซิลิตี้แมเนจเมนท์",
+"育才校園管理有限公司":"บริษัทหยกชอยแคมปัสแมเนจเมนท์","宏基工業大廈管理":"หว่องเกอินดัสเทรียลแมเนจเมนท์",
+"信和寫字樓顧問":"ซิโนออฟฟิศคอนซัลแทนท์","樂活連鎖營運有限公司":"บริษัทหลกหวุดเชนโอเปอเรชั่น",
+"市政設施外判管理":"การจัดจ้างสิ่งอำนวยความสะดวกเทศบาล","康逸會所管理有限公司":"บริษัทฮองหยัดคลับเฮาส์แมเนจเมนท์",
+"通達倉儲管理有限公司":"บริษัททุงตั๊ดแวร์เฮาส์ซิ่ง","泊車通停車場管理":"พาร์คทุงคาร์พาร์คแมเนจเมนท์",
+"鮮活街市管理有限公司":"บริษัทเฟรชมาร์เก็ตแมเนจเมนท์","躍動體育場館管理":"การจัดการสนามกีฬา",
+"藝文場地管理有限公司":"บริษัทอาร์ทส์เวนิวแมเนจเมนท์","頤養院舍服務有限公司":"บริษัทบริการดูแลผู้สูงอายุ",
+"陳志明":"Chan Chi-ming","林慧儀":"Lam Wai-yee","黃國強":"Wong Kwok-keung","張美玲":"Cheung Mei-ling",
+"李小芬":"Lee Siu-fan","王大文":"Wong Tai-man","何嘉欣":"Ho Ka-yan","劉子健":"Lau Chi-kin",
+"吳俊傑":"Ng Chun-kit","鄭雅婷":"Cheng Nga-ting","周志豪":"Chow Chi-ho","梁家俊":"Leung Ka-chun",
+"鄭小姐":"คุณ Cheng","周經理":"ผู้จัดการ Chow","吳主任":"เจ้าหน้าที่ Ng","林經理":"ผู้จัดการ Lam","何小姐":"คุณ Ho",
+"梁主任":"เจ้าหน้าที่ Leung","郭經理":"ผู้จัดการ Kwok",
+"大堂地面清潔及消毒":"ทำความสะอาดและฆ่าเชื้อพื้นโถง","大堂雲石地面濕拖、消毒門把及升降機按鈕。":"ถูพื้นหินอ่อนโถงแบบเปียก ฆ่าเชื้อมือจับประตูและปุ่มลิฟต์",
+"洗手間巡查及補充用品":"ตรวจห้องน้ำและเติมของใช้","檢查 3 樓及 5 樓洗手間，補充廁紙、梘液，記錄損壞。":"ตรวจห้องน้ำชั้น 3 และ 5 เติมกระดาษชำระและสบู่ บันทึกความเสียหาย",
+"辦公室垃圾收集":"เก็บขยะสำนักงาน","收集各層辦公室垃圾，更換垃圾袋，運往垃圾房。":"เก็บขยะสำนักงานทุกชั้น เปลี่ยนถุงขยะ นำไปห้องเก็บขยะ",
+"停車場油漬處理":"จัดการคราบน้ำมันที่จอดรถ","B2 停車場 12 號位附近油漬，用去油劑刷洗並圍封警示。":"คราบน้ำมันใกล้ช่อง 12 ที่จอดรถ B2 ขัดด้วยน้ำยาขจัดคราบและกั้นพื้นที่",
+"玻璃幕牆內側清潔":"ทำความสะอาดผนังกระจกด้านใน","大堂玻璃幕牆內側清潔，需兩人配合及梯台。":"ทำความสะอาดผนังกระจกด้านในโถง ต้องใช้ 2 คนและบันไดแท่น",
+"外圍行人路掃洗":"กวาดและล้างทางเท้าภายนอก","屋苑外圍行人路清掃及高壓水槍沖洗。":"กวาดทางเท้ารอบหมู่บ้านและฉีดล้างด้วยเครื่องฉีดน้ำแรงดันสูง",
+"花槽及排水渠清理":"ทำความสะอาดแปลงดอกไม้และท่อระบาย","清理花槽落葉，疏通排水渠口。":"เก็บใบไม้ร่วงในแปลงดอกไม้ เปิดทางท่อระบายน้ำ",
+"兒童遊樂場消毒":"ฆ่าเชื้อสนามเด็กเล่น","遊樂設施全面消毒，已上傳完成相片待審核。":"ฆ่าเชื้ออุปกรณ์เล่นทั้งหมด อัปโหลดรูปเสร็จงานรอตรวจแล้ว",
+"垃圾站沖洗及除臭":"ล้างและดับกลิ่นสถานีขยะ","垃圾站沖洗；隊員回報水喉接駁位漏水，需跟進。":"ล้างสถานีขยะ ทีมรายงานท่อน้ำรั่ว ต้องติดตาม",
+"商場中庭地面打蠟":"ลงแว็กซ์พื้นโถงกลางห้าง","中庭地面起蠟、打蠟，已完成並通過審核。":"ลอกแว็กซ์และลงแว็กซ์พื้นโถงกลาง เสร็จและผ่านการตรวจแล้ว",
+"扶手電梯清潔":"ทำความสะอาดบันไดเลื่อน","扶手電梯扶手帶及梯級清潔，開工前先停機掛牌。":"ทำความสะอาดราวจับและขั้นบันไดเลื่อน หยุดเครื่องและติดป้ายก่อนเริ่ม",
+"洗地機例行檢查":"ตรวจเครื่องขัดพื้นประจำ","檢查洗地機電池、水箱、刷盤及吸水膠條。":"ตรวจแบตเตอรี่ ถังน้ำ แปรง และยางดูดน้ำของเครื่องขัดพื้น",
+"冷氣出風口濾網清洗":"ล้างแผ่นกรองช่องแอร์","清洗 2 樓商舖走廊冷氣出風口濾網。":"ล้างแผ่นกรองช่องแอร์ทางเดินร้านค้าชั้น 2",
+"屋苑大堂及信箱區清潔":"ทำความสะอาดโถงหมู่บ้านและพื้นที่ตู้จดหมาย","大堂地面、信箱區及告示板清潔。":"ทำความสะอาดพื้นโถง พื้นที่ตู้จดหมาย และบอร์ดประกาศ",
+"天台排水口巡查":"ตรวจท่อระบายน้ำดาดฟ้า","巡查天台排水口有否淤塞，影相記錄。":"ตรวจท่อระบายน้ำดาดฟ้าว่าอุดตันหรือไม่ ถ่ายรูปบันทึก",
+"貨倉地面清掃":"กวาดพื้นโกดัง","貨倉通道清掃，清理包裝碎屑。":"กวาดทางเดินโกดัง เก็บเศษบรรจุภัณฑ์",
+"叉車充電區安全巡查":"ตรวจความปลอดภัยพื้นที่ชาร์จรถโฟล์คลิฟท์","檢查充電區電線、滅火筒有效期及通道暢通。":"ตรวจสายไฟพื้นที่ชาร์จ วันหมดอายุถังดับเพลิง และทางเดินให้โล่ง",
+"新入職員工帶教安排":"จัดพี่เลี้ยงพนักงานใหม่","安排新入職清潔員跟隨資深員工實習半日。":"จัดพนักงานทำความสะอาดใหม่ติดตามพนักงานอาวุโสครึ่งวัน",
+"已完成全部遊樂設施消毒，地面亦已沖洗。":"ฆ่าเชื้ออุปกรณ์เล่นทั้งหมดและล้างพื้นแล้ว",
+"提交完成回報，待主管審核":"ส่งรายงานเสร็จงาน รอหัวหน้างานตรวจ",
+"水喉接駁位漏水，已關水掣，需維修員跟進。":"ท่อน้ำรั่ว ปิดวาล์วน้ำแล้ว ต้องให้ช่างติดตาม",
+"回報異常：水喉接駁位漏水":"รายงานผิดปกติ: ท่อน้ำรั่ว",
+"中庭地面已起蠟及打蠟兩層，光澤均勻。":"พื้นโถงกลางลอกแว็กซ์และลงแว็กซ์ 2 ชั้น เงาสม่ำเสมอ",
+"審核批准，工單完成":"อนุมัติแล้ว ใบงานเสร็จสมบูรณ์","工單建立，狀態：":"สร้างใบงาน สถานะ: ",
+"通用清潔劑（5公升）":"น้ำยาทำความสะอาดทั่วไป (5 ลิตร)","廁紙（箱）":"กระดาษชำระ (ลัง)","垃圾袋（大）":"ถุงขยะ (ใหญ่)",
+"消毒酒精（500毫升）":"แอลกอฮอล์ฆ่าเชื้อ (500 มล.)","即棄手套（盒）":"ถุงมือใช้แล้วทิ้ง (กล่อง)","去油劑（5公升）":"น้ำยาขจัดคราบน้ำมัน (5 ลิตร)",
+"洗地機":"เครื่องขัดพื้น","高壓水槍":"เครื่องฉีดน้ำแรงดันสูง","吸塵機（工業用）":"เครื่องดูดฝุ่น (อุตสาหกรรม)",
+"打蠟機":"เครื่องขัดเงาพื้น","梯台（2米）":"บันไดแท่น (2 เมตร)","累計":"รวม ","小時":" ชั่วโมง",
+"滅火筒年度檢查":"ตรวจถังดับเพลิงประจำปี","大堂及停車場共 24 支":"โถงและที่จอดรถรวม 24 ถัง",
+"天台安全帶錨點檢查":"ตรวจจุดยึดสายรัดนิรภัยดาดฟ้า","需安排合資格人士檢查":"จัดผู้มีคุณสมบัติมาตรวจ",
+"化學品儲存巡查":"ตรวจการเก็บสารเคมี","檢查標籤及安全數據表":"ตรวจฉลากและเอกสารข้อมูลความปลอดภัย",
+"新入職安全培訓":"อบรมความปลอดภัยพนักงานใหม่","新入職員工":"พนักงานใหม่","化學品安全使用課程":"หลักสูตรความปลอดภัยสารเคมี",
+"清潔員／外圍隊":"พนักงานทำความสะอาด / ทีมภายนอก","高空工作安全簡介":"บรรยายความปลอดภัยงานที่สูง",
+"大堂雲石地面日常清潔流程":"ขั้นตอนทำความสะอาดพื้นหินอ่อนโถงประจำวัน",
+"開工前放置「小心地滑」警示牌":"วางป้ายเตือนพื้นลื่นก่อนเริ่มงาน",
+"先乾掃及吸塵，清除沙粒以免刮花雲石":"กวาดแห้งและดูดฝุ่นก่อน เพื่อเอาเศษทรายที่อาจขีดหินอ่อนออก",
+"用中性清潔劑按比例開水，濕拖後再用清水拖一次":"ผสมน้ำยาทำความสะอาดเป็นกลางตามสัดส่วน ถูเปียกแล้วถูน้ำสะอาดอีกครั้ง",
+"門把、升降機按鈕用消毒濕紙巾抹淨":"เช็ดมือจับประตูและปุ่มลิฟต์ด้วยทิชชู่เปียกฆ่าเชื้อ",
+"完成後影施工後相片並提交回報":"ถ่ายรูปหลังทำเสร็จและส่งรายงาน",
+"洗手間巡查及補充用品標準":"มาตรฐานตรวจห้องน้ำและเติมของใช้",
+"逐格檢查沖水、門鎖及水龍頭有否損壞":"ตรวจการชักโครก กลอนประตู และก๊อกน้ำทุกห้องว่าเสียหรือไม่",
+"補充廁紙、梘液及抹手紙至八成滿":"เติมกระดาษชำระ สบู่ และกระดาษเช็ดมือถึง 80%",
+"鏡面及洗手盆用玻璃清潔劑抹淨":"เช็ดกระจกและอ่างล้างมือด้วยน้ำยาเช็ดกระจก",
+"地台去水位確保暢通，無積水":"ให้ท่อระบายพื้นโล่ง ไม่มีน้ำขัง",
+"損壞事項即時以異常回報通知主管":"แจ้งความเสียหายให้หัวหน้างานทันทีผ่านรายงานผิดปกติ",
+"深度清潔：地面起蠟打蠟程序":"ทำความสะอาดลึก: ขั้นตอนลอกและลงแว็กซ์พื้น",
+"圍封施工範圍並通知管理處":"กั้นพื้นที่ทำงานและแจ้งสำนักงานจัดการ",
+"起蠟劑按比例稀釋，洗地機刷洗後吸淨":"เจือจางน้ำยาลอกแว็กซ์ตามสัดส่วน ขัดด้วยเครื่องแล้วดูดออก",
+"清水過洗兩次，完全乾透":"ล้างน้ำสะอาดสองครั้ง ปล่อยให้แห้งสนิท",
+"薄塗蠟水兩層，每層乾透才塗下一層":"ลงแว็กซ์บางๆ สองชั้น รอแต่ละชั้นแห้งก่อนลงชั้นต่อไป",
+"開放前檢查光澤及防滑情況":"ตรวจความเงาและการกันลื่นก่อนเปิดใช้",
+"化學品安全使用及儲存指引":"คู่มือการใช้และเก็บสารเคมีอย่างปลอดภัย",
+"使用前閱讀標籤及安全數據表":"อ่านฉลากและเอกสารข้อมูลความปลอดภัยก่อนใช้",
+"佩戴手套及護目鏡，稀釋時先加水後加藥":"สวมถุงมือและแว่นตา เมื่อเจือจางให้ใส่น้ำก่อนสารเคมี",
+"切勿混合不同清潔劑，尤其漂白水與酸性產品":"ห้ามผสมน้ำยาทำความสะอาด โดยเฉพาะน้ำยาฟอกขาวกับผลิตภัณฑ์กรด",
+"存放在上鎖及通風的化學品櫃":"เก็บในตู้สารเคมีที่ล็อกและระบายอากาศ",
+"濺到皮膚即用清水沖洗並通知主管":"หากกระเด็นโดนผิวหนัง ล้างน้ำและแจ้งหัวหน้างาน",
+"高壓水槍操作安全":"ความปลอดภัยเครื่องฉีดน้ำแรงดันสูง",
+"檢查喉管及接駁位有否破損漏水":"ตรวจสายยางและข้อต่อว่าเสียหรือรั่วหรือไม่",
+"佩戴護目鏡及防滑水鞋":"สวมแว่นตาและรองเท้ากันลื่น",
+"槍口切勿指向人或電器設備":"ห้ามชี้หัวฉีดไปที่คนหรืออุปกรณ์ไฟฟ้า",
+"由遠至近沖洗，避免污水濺向行人":"ฉีดจากไกลมาใกล้ หลีกเลี่ยงน้ำกระเด็นใส่คนเดิน",
+"用畢先關機洩壓才拆喉管":"ปิดเครื่องและปล่อยแรงดันก่อนถอดสายยาง",
+"發現漏水或電力異常的處理":"การจัดการน้ำรั่วหรือไฟฟ้าผิดปกติ",
+"先確保自身安全，切勿接觸帶電積水":"ดูแลความปลอดภัยตนเองก่อน ห้ามสัมผัสน้ำที่มีไฟฟ้า",
+"如安全可及，關閉水掣或通知管理處斷電":"หากปลอดภัย ปิดวาล์วน้ำหรือแจ้งสำนักงานจัดการตัดไฟ",
+"圍封現場並放置警示牌":"กั้นพื้นที่และวางป้ายเตือน",
+"用工單異常回報影相通知主管":"ถ่ายรูปและแจ้งหัวหน้างานผ่านรายงานผิดปกติ",
+"等待維修員到場，記錄處理結果":"รอช่างมาถึง บันทึกผลการจัดการ",
+"洗地機日常操作及保養":"การใช้งานและดูแลเครื่องขัดพื้นประจำวัน",
+"檢查電池電量及清水箱水位":"ตรวจระดับแบตเตอรี่และถังน้ำสะอาด",
+"按地面材質選擇刷盤或百潔墊":"เลือกแปรงหรือแผ่นขัดตามวัสดุพื้น",
+"操作時保持均速，污水箱滿即停機倒水":"รักษาความเร็วสม่ำเสมอ หยุดเทน้ำเมื่อถังน้ำเสียเต็ม",
+"用畢沖洗污水箱及吸水膠條":"ล้างถังน้ำเสียและยางดูดน้ำหลังใช้",
+"充電時保持通風，記錄使用時數":"ระบายอากาศขณะชาร์จ บันทึกชั่วโมงใช้งาน",
+"打蠟機及拋光機使用要點":"จุดสำคัญเครื่องขัดเงา",
+"檢查電源線有否破損":"ตรวจสายไฟว่าเสียหรือไม่",
+"先在不顯眼位置試拋":"ทดลองขัดจุดที่ไม่เด่นก่อน",
+"雙手握穩，左右擺動均速移動":"จับสองมือให้มั่น เคลื่อนซ้ายขวาด้วยความเร็วสม่ำเสมอ",
+"切勿在同一位置停留過久以免燒傷地面":"อย่าอยู่จุดเดียวนานเกินไปเพื่อไม่ให้พื้นไหม้",
+"用畢清潔拋光墊並妥善存放":"ทำความสะอาดแผ่นขัดและเก็บให้เรียบร้อยหลังใช้",
+"垃圾收集及分類回收程序":"ขั้นตอนเก็บขยะและแยกขยะรีไซเคิล",
+"按樓層收集，更換垃圾袋並紮口":"เก็บทีละชั้น เปลี่ยนและมัดถุงขยะ",
+"紙、膠、金屬分類放入回收桶":"แยกกระดาษ พลาสติก โลหะ ลงถังรีไซเคิล",
+"廚餘及一般垃圾分開運往垃圾房":"นำเศษอาหารและขยะทั่วไปแยกไปห้องเก็บขยะ",
+"垃圾房沖洗後關好房門防鼠患":"ล้างห้องเก็บขยะและปิดประตูป้องกันหนู",
+"記錄異常棄置物並通知主管":"บันทึกของทิ้งผิดปกติและแจ้งหัวหน้างาน",
+"清潔服務合約（中環廣場）":"สัญญาบริการทำความสะอาด (เซ็นทรัลพลาซา)","職業安全健康政策":"นโยบายความปลอดภัยและสุขภาพอาชีพ",
+"化學品安全數據表彙編":"รวมเอกสารข้อมูลความปลอดภัยสารเคมี","員工手冊":"คู่มือพนักงาน",
+"外圍隊工作指引（修訂稿）":"คู่มือทีมภายนอก (ฉบับร่าง)","設備保養紀錄表範本":"แบบฟอร์มบันทึกบำรุงอุปกรณ์",
+"早班 — 大堂及洗手間":"กะเช้า — โถงและห้องน้ำ","早班 — 辦公室樓層":"กะเช้า — ชั้นสำนักงาน",
+"外圍隊早班":"กะเช้าทีมภายนอก","商場早班":"กะเช้าห้าง","屋苑早班":"กะเช้าหมู่บ้าน",
+"設備巡查班":"กะตรวจอุปกรณ์","申領廁紙 10 箱":"ขอเบิกกระดาษชำระ 10 ลัง",
+"中環廣場存量低於安全線":"สต็อกเซ็นทรัลพลาซาต่ำกว่าระดับปลอดภัย","吸塵機 EQ-103 吸力減弱":"เครื่องดูดฝุ่น EQ-103 แรงดูดลดลง",
+"疑似摩打老化，需檢查":"สงสัยมอเตอร์เสื่อม ต้องตรวจ","補卡申請 — 忘記上班打卡":"ขอลงเวลาย้อนหลัง — ลืมลงเวลาเข้า",
+"實際 07:58 到達中環廣場":"มาถึงเซ็นทรัลพลาซา 07:58 จริง","有工單待審核":"มีใบงานรอตรวจ",
+"「兒童遊樂場消毒」已提交完成回報，請審核。":"ส่งรายงานเสร็จงาน 'ฆ่าเชื้อสนามเด็กเล่น' แล้ว กรุณาตรวจ",
+"「垃圾站沖洗及除臭」回報水喉漏水，請跟進。":"'ล้างสถานีขยะ' รายงานท่อน้ำรั่ว กรุณาติดตาม",
+"新工單指派":"มอบหมายใบงานใหม่",
+"「洗手間巡查及補充用品」已指派給你，10:30 開始。":"มอบหมาย 'ตรวจห้องน้ำและเติมของใช้' ให้คุณ เริ่ม 10:30",
+"全部站點":"ทุกสถานที่","商場站點":"สถานที่ห้าง","站點任務":"งานสถานที่","外圍隊工作":"งานทีมภายนอก",
+"設備巡查":"ตรวจอุปกรณ์","安全巡查":"ตรวจความปลอดภัย","自訂工作":"งานกำหนดเอง","日常清潔":"ทำความสะอาดประจำวัน",
+"深度清潔":"ทำความสะอาดลึก","清潔流程":"ขั้นตอนทำความสะอาด","安全指引":"คู่มือความปลอดภัย","設備操作":"การใช้อุปกรณ์",
+"清潔機械":"เครื่องจักรทำความสะอาด","正常":"ปกติ","待維修":"รอซ่อม","即將到期":"ใกล้หมดอายุ","已逾期":"เกินกำหนด",
+"有效":"ใช้ได้","待審核":"รอตรวจ","合約":"สัญญา","政策":"นโยบาย","安全文件":"เอกสารความปลอดภัย",
+"人事":"บุคคล","指引":"คู่มือ","表格":"แบบฟอร์ม","桶":"ถัง","箱":"ลัง","包":"ห่อ","支":"ขวด","盒":"กล่อง"
+}};
+Object.assign(ZH_HANS,{"於":"于","紅":"红","驟":"骤","麼":"么","這":"这","們":"们","還":"还","會":"会","應":"应","該":"该","讓":"让","點":"点","遠":"远","邊":"边","達":"达","醫":"医","長":"长","開":"开","關":"关","聞":"闻","閱":"阅","階":"阶","險":"险","隨":"随","隱":"隐","雙":"双","雜":"杂","離":"离","難":"难","靈":"灵","頭":"头","題":"题","風":"风","飛":"飞","飯":"饭","飲":"饮","館":"馆","馬":"马","驗":"验","魚":"鱼","鳥":"鸟","鹽":"盐","麗":"丽","齊":"齐","龍":"龙","龜":"龟","錦":"锦","灣":"湾","鑼":"锣","軍":"军","澳":"澳","寫":"写","埗":"步","觀":"观","鮮":"鲜","啟":"启","躍":"跃","藝":"艺","頤":"颐","會":"会","營":"营","顧":"顾","連":"连","鎖":"锁","場":"场","頤":"颐"});
+Object.assign(DEMO_I18N.en,{"一、目的":"1. Purpose","本文件為2519「":"This document is the 2519 sample for \"","」之樣本內容，供員工查閱及培訓使用。":"\", for staff reference and training.","二、主要內容":"2. Main Content","員工須按本文件規定執行工作，遇有疑問即時向主管查詢。":"Staff must follow this document; ask a supervisor if in doubt.","工作前檢查物資及設備，確保安全齊備。":"Check materials and equipment before work to ensure safety.","完成後檢查現場，拍照回報並記錄於系統。":"After completion, inspect the site, take photos and record in the system.","發現異常或安全隱患，立即圍封、拍照及通知主管。":"On finding abnormalities or hazards, cordon off, photograph and notify a supervisor.","三、責任":"3. Responsibilities","主管負責監督執行；管理層負責審批及更新。":"Supervisors oversee execution; management approves and updates.","版本：":"Version: ","類型：":"Type: "});
+Object.assign(DEMO_I18N.th,{"一、目的":"1. วัตถุประสงค์","本文件為2519「":"เอกสารนี้เป็นตัวอย่าง 2519 สำหรับ \"","」之樣本內容，供員工查閱及培訓使用。":"\" สำหรับพนักงานอ้างอิงและอบรม","二、主要內容":"2. เนื้อหาหลัก","員工須按本文件規定執行工作，遇有疑問即時向主管查詢。":"พนักงานต้องปฏิบัติตามเอกสารนี้ หากสงสัยให้ถามหัวหน้างาน","工作前檢查物資及設備，確保安全齊備。":"ตรวจวัสดุและอุปกรณ์ก่อนทำงานเพื่อความปลอดภัย","完成後檢查現場，拍照回報並記錄於系統。":"หลังเสร็จ ตรวจพื้นที่ ถ่ายรูป และบันทึกในระบบ","發現異常或安全隱患，立即圍封、拍照及通知主管。":"หากพบสิ่งผิดปกติหรืออันตราย ให้กั้นพื้นที่ ถ่ายรูป และแจ้งหัวหน้างาน","三、責任":"3. ความรับผิดชอบ","主管負責監督執行；管理層負責審批及更新。":"หัวหน้างานดูแลการปฏิบัติ ผู้บริหารอนุมัติและอัปเดต","版本：":"เวอร์ชัน: ","類型：":"ประเภท: "});
+function demoTranslateText(text){
+  try{
+    if(LANG==="zh-Hant"||typeof text!=="string"||!text) return text;
+    const dict = LANG==="zh-Hans" ? DEMO_HANS : (DEMO_I18N[LANG]||DEMO_I18N.en);
+    if(!dict) return text;
+    const marked = (typeof MODE!=="undefined"&&MODE==="demo") || text.includes("模擬") || text.includes("示範") || text.includes("樣本文件");
+    const trimmed = text.trim();
+    let t = text;
+    for(const k of Object.keys(dict).sort((a,b)=>b.length-a.length)){
+      if(!t.includes(k)) continue;
+      if(marked || k.length>=4 || trimmed===k) t = t.split(k).join(dict[k]);
+    }
+    return t;
+  }catch(e){ return text; }
+}
 function applyI18n(){
   const sel = $("langSelect"); if(sel) sel.value = LANG;
   if(LANG==="zh-Hant") return;
@@ -1001,11 +1324,11 @@ function applyI18n(){
     const walker2 = document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
     const nodes2=[]; while(walker2.nextNode()) nodes2.push(walker2.currentNode);
     for(const node of nodes2){
-      const t=[...node.nodeValue].map(c=>ZH_HANS[c]||c).join("");
+      const t=[...demoTranslateText(node.nodeValue)].map(c=>ZH_HANS[c]||c).join("");
       if(t!==node.nodeValue) node.nodeValue=t;
     }
     document.querySelectorAll("[placeholder]").forEach(el=>{
-      el.placeholder=[...el.placeholder].map(c=>ZH_HANS[c]||c).join("");
+      el.placeholder=[...demoTranslateText(el.placeholder)].map(c=>ZH_HANS[c]||c).join("");
     });
     document.querySelectorAll("[title],[aria-label]").forEach(el=>{
       if(el.title) el.title=[...el.title].map(c=>ZH_HANS[c]||c).join("");
@@ -1021,12 +1344,12 @@ function applyI18n(){
   const nodes = [];
   while(walker.nextNode()) nodes.push(walker.currentNode);
   for(const node of nodes){
-    let t = node.nodeValue;
+    let t = demoTranslateText(node.nodeValue); /* 模擬數據跟顯示語言，先於通用字典 */
     for(const k of keys) if(t.includes(k)) t = t.split(k).join(dict[k]);
     if(t!==node.nodeValue) node.nodeValue = t;
   }
   document.querySelectorAll("[placeholder]").forEach(el=>{
-    let t = el.placeholder;
+    let t = demoTranslateText(el.placeholder);
     for(const k of keys) if(t.includes(k)) t = t.split(k).join(dict[k]);
     el.placeholder = t;
   });
