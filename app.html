@@ -784,7 +784,7 @@ function setLang(lang){
     }else render();
   }catch(e){ location.reload(); }
 }
-Object.assign(I18N.en,{
+Object.assign(I18N.en,{"剔選要輸出嘅數據欄位／項目（可多選），輸出只會包含剔咗嘅。":"Tick the data fields/items to export (multiple allowed); only ticked items will be included.","全選":"Select All","取消全選":"Deselect All","✔️ 確認輸出":"✔️ Confirm Export","請至少剔選一項先輸出。":"Please tick at least one item to export.","輸出剔選":"Export Selection",
 "待處理事項":"Pending Items","待處理":"Pending","項待處理":"pending items","數字與下方清單即時一致":"counts match the list below",
 "全部":"All","待分派":"Unassigned","待審核":"Pending Review","逾期":"Overdue","異常":"Abnormal","物料申領":"Material Request",
 "設備報修":"Repair Request","補卡申請":"Make-up Request","每月物資申請":"Monthly Material","採購訂單":"Purchase Order",
@@ -806,7 +806,7 @@ Object.assign(I18N.en,{
 "客人專區":"Client Area","服務評分":"Service Rating","每月服務報告":"Monthly Service Report","系統管理":"System Admin",
 "備份":"Backup","分析":"Analysis","報告":"Report","統計":"Statistics","分類":"Category","供應商庫存價值":"Supplier Stock Value"
 });
-Object.assign(I18N.th,{
+Object.assign(I18N.th,{"剔選要輸出嘅數據欄位／項目（可多選），輸出只會包含剔咗嘅。":"เลือกช่องข้อมูล/รายการที่จะส่งออก (เลือกได้หลายรายการ) จะรวมเฉพาะรายการที่เลือกเท่านั้น","全選":"เลือกทั้งหมด","取消全選":"ยกเลิกทั้งหมด","✔️ 確認輸出":"✔️ ยืนยันการส่งออก","請至少剔選一項先輸出。":"โปรดเลือกอย่างน้อยหนึ่งรายการก่อนส่งออก","輸出剔選":"เลือกการส่งออก",
 "待處理事項":"งานที่รอ","全部":"ทั้งหมด","待分派":"รอแจกงาน","待審核":"รอตรวจ","逾期":"เกินเวลา","異常":"ผิดปกติ",
 "物料申領":"เบิกวัสดุ","設備報修":"แจ้งซ่อม","補卡申請":"ขอลงเวลาย้อนหลัง","優先":"สำคัญ","緊急":"ด่วน","一般":"ปกติ",
 "已逾期":"เกินเวลา","未分派":"ยังไม่แจก","目前身份":"ผู้ใช้ปัจจุบัน","未指派":"ยังไม่กำหนด",
@@ -1645,6 +1645,34 @@ function modalHead(title){
   return '<div class="modal-head"><h2>'+esc(title)+'</h2>'+
     '<button class="modal-close" onclick="closeModal()" aria-label="關閉">✕</button></div>';
 }
+/* ---------- 輸出剔選：揀輸出邊啲欄位/項目 ---------- */
+let _exportPickCb=null;
+function openExportPicker(title,fields,cb){
+  _exportPickCb=cb;
+  const items=fields.map(f=>Array.isArray(f)?f:[String(f),String(f)]);
+  openModal(modalHead(title)+
+    '<p class="small">剔選要輸出嘅數據欄位／項目（可多選），輸出只會包含剔咗嘅。</p>'+
+    '<div style="max-height:52vh;overflow:auto">'+
+    items.map((f,i)=>'<label style="display:block;padding:.4rem 0;border-bottom:1px solid #e5e7eb">'+
+      '<input type="checkbox" class="expPick" value="'+esc(f[0])+'" checked> '+esc(f[1])+'</label>').join("")+'</div>'+
+    '<div class="btn-row" style="margin-top:.8rem">'+
+    '<button class="btn secondary" onclick="document.querySelectorAll(\'.expPick\').forEach(x=>x.checked=true)">全選</button>'+
+    '<button class="btn secondary" onclick="document.querySelectorAll(\'.expPick\').forEach(x=>x.checked=false)">取消全選</button>'+
+    '<button class="btn" onclick="confirmExportPicker()">✔️ 確認輸出</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+function confirmExportPicker(){
+  const sel=[...document.querySelectorAll(".expPick:checked")].map(x=>x.value);
+  if(!sel.length){ toast("請至少剔選一項先輸出。","error"); return; }
+  const cb=_exportPickCb; _exportPickCb=null; closeModal();
+  if(cb) cb(sel);
+}
+function pickCols(head,rows,sel){
+  if(!sel) return [head,rows];
+  const idx=head.map((h,i)=>i).filter(i=>sel.includes(String(i))||sel.includes(head[i]));
+  return [idx.map(i=>head[i]), rows.map(r=>idx.map(i=>r[i]))];
+}
+function selHas(sel,key){ return !sel||sel.includes(key); }
 function addTimeline(t,text){ t.timeline.push({at:todayStr()+" "+nowTime(), by:me().name, text}); }
 
 async function openTask(id){
@@ -2008,10 +2036,13 @@ function rosterExportRows(){
       segs.map(x=>x.clockOut||"進行中").join(" / "), a?gps(a.outLat,a.outLng,a.outInFence,!!a.clockOut):"", st];
   })};
 }
-function exportRoster(fmt){
-  const {date,rows}=rosterExportRows();
-  const head=["日期","地盤","姓名","角色","員工編號","工作地點","段數","上班時間",gpsHead("上班"),"下班時間",gpsHead("下班"),"狀態"];
+function exportRoster(fmt,sel){
+  let {date,rows}=rosterExportRows();
+  let head=["日期","地盤","姓名","角色","員工編號","工作地點","段數","上班時間",gpsHead("上班"),"下班時間",gpsHead("下班"),"狀態"];
   if(!rows.length){ toast("冇符合條件嘅員工可以輸出。"); return; }
+  if(sel===undefined){ openExportPicker("📤 出勤列表輸出剔選",head.map((h,i)=>[String(i),h]),s2=>exportRoster(fmt,s2)); return; }
+  [head,rows]=pickCols(head,rows,sel);
+  [head,rows]=pickCols(head,rows,sel);
   if(fmt==="excel"){
     const csv="\ufeff"+[head,...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     downloadBlob(csv,"text/csv;charset=utf-8","出勤列表-"+date+".csv");
@@ -2524,7 +2555,7 @@ async function deleteJobPayroll(id){
   if(error){cloudFail(error);return;}
   await refreshCloud(); toast("已刪除工種記錄。");
 }
-function combinedPayslipHtml(profileId,period){
+function combinedPayslipHtml(profileId,period,sel){
   const rs=(state.payroll||[]).filter(r=>r.profileId===profileId&&r.period===period);
   const p=person(profileId)||{name:"",code:"",role:"cleaner",siteId:null};
   const total=rs.reduce((a,r)=>a+r.netPay,0);
@@ -2532,58 +2563,61 @@ function combinedPayslipHtml(profileId,period){
     companyHeaderHtml('合併糧單 Payslip（多工種）')+'<p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+'<br>糧期：'+period+' · 工種數目：'+rs.length+'</p>'+
     rs.map(r=>'<h3>'+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+' · '+esc(site(r.siteId||p.siteId).name)+'）</h3>'+
       '<table style="width:100%;border-collapse:collapse">'+
-      '<tr><td>'+(isCasualType(r.employmentType)?'日薪 '+money(r.dailyRate)+' × '+r.workDays+' 日':'基本薪金')+'</td><td style="text-align:right">'+money(r.basic)+'</td></tr>'+
-      '<tr><td>津貼 / 加班（'+r.overtimeHours+' 小時）</td><td style="text-align:right">'+money(r.allowance)+' / '+money(r.overtimePay)+'</td></tr>'+
-      '<tr><td>扣減（假期/其他）</td><td style="text-align:right">-'+money(r.leaveDeduction+r.otherDeduction)+'</td></tr>'+
-      '<tr><td>強積金（僱員）</td><td style="text-align:right">'+(r.mpfEmployee?'-'+money(r.mpfEmployee):'不適用/冇')+'</td></tr>'+
-      '<tr><td>出糧方式 / 日期</td><td style="text-align:right">'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(profileId).bankAccount):"支票")+' '+(r.payDate||"")+'</td></tr>'+
-      '<tr style="font-weight:700"><td>呢個工種實收</td><td style="text-align:right">'+money(r.netPay)+'</td></tr></table>').join("")+
-    shiftPayslipAppendix(profileId,period)+
-    '<table style="width:100%;border-collapse:collapse"><tr style="font-weight:700;border-top:2px solid #333;font-size:18px"><td>總實收金額（工種＋時段）</td><td style="text-align:right">'+money(total+shiftsFor(profileId,period).reduce((a,x)=>a+x.amount,0))+'</td></tr></table>'+
-    '<p class="small">不同工種可分開出糧（支票/銀行）。工資記錄保存 7 年。散工如受僱滿 60 日，強積金一般仍須參加，請公司自行確認。</p></div>';
+      (selHas(sel,"basic")?'<tr><td>'+(isCasualType(r.employmentType)?'日薪 '+money(r.dailyRate)+' × '+r.workDays+' 日':'基本薪金')+'</td><td style="text-align:right">'+money(r.basic)+'</td></tr>':"")+
+      (selHas(sel,"allowance")?'<tr><td>津貼 / 加班（'+r.overtimeHours+' 小時）</td><td style="text-align:right">'+money(r.allowance)+' / '+money(r.overtimePay)+'</td></tr>':"")+
+      (selHas(sel,"deduction")?'<tr><td>扣減（假期/其他）</td><td style="text-align:right">-'+money(r.leaveDeduction+r.otherDeduction)+'</td></tr>':"")+
+      (selHas(sel,"mpf")?'<tr><td>強積金（僱員）</td><td style="text-align:right">'+(r.mpfEmployee?'-'+money(r.mpfEmployee):'不適用/冇')+'</td></tr>':"")+
+      (selHas(sel,"pay")?'<tr><td>出糧方式 / 日期</td><td style="text-align:right">'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(profileId).bankAccount):"支票")+' '+(r.payDate||"")+'</td></tr>':"")+
+      (selHas(sel,"total")?'<tr style="font-weight:700"><td>呢個工種實收</td><td style="text-align:right">'+money(r.netPay)+'</td></tr>':"")+'</table>').join("")+
+    (selHas(sel,"shifts")?shiftPayslipAppendix(profileId,period):"")+
+    (selHas(sel,"total")?'<table style="width:100%;border-collapse:collapse"><tr style="font-weight:700;border-top:2px solid #333;font-size:18px"><td>總實收金額（工種＋時段）</td><td style="text-align:right">'+money(total+shiftsFor(profileId,period).reduce((a,x)=>a+x.amount,0))+'</td></tr></table>':"")+
+    (selHas(sel,"note")?'<p class="small">不同工種可分開出糧（支票/銀行）。工資記錄保存 7 年。散工如受僱滿 60 日，強積金一般仍須參加，請公司自行確認。</p>':"")+'</div>';
 }
-function printCombinedPayslip(profileId,period){
+function printCombinedPayslip(profileId,period,sel){
+  if(sel===undefined){ openExportPicker("📤 合併糧單輸出剔選",[["basic","基本薪金／日薪"],["allowance","津貼／加班"],["deduction","扣減"],["mpf","強積金"],["pay","出糧方式／日期"],["shifts","時段明細附表"],["total","實收總額"],["note","備註說明"]],s2=>printCombinedPayslip(profileId,period,s2)); return; }
   const w=window.open("","_blank"); if(!w){toast("瀏覽器封鎖彈出視窗，請允許後再試。","error");return;}
-  w.document.write("<html><head><meta charset='utf-8'><title>合併糧單</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+combinedPayslipHtml(profileId,period)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.write("<html><head><meta charset='utf-8'><title>合併糧單</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+combinedPayslipHtml(profileId,period,sel)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
 }
-function payslipHtml(r){
+function payslipHtml(r,sel){
   const p=person(r.profileId)||{name:"",code:"",role:"cleaner",siteId:null};
   const row=(a,b)=>'<tr><td>'+a+'</td><td style="text-align:right">'+b+'</td></tr>';
   return '<div style="page-break-after:always;border:1px solid #999;padding:18px;margin-bottom:18px">'+
     companyHeaderHtml('糧單 Payslip')+'<p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+' · 工種 '+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+'） · 地盤 '+esc(site(r.siteId||p.siteId).name)+'<br>糧期：'+r.period+' · 出糧日期：'+(r.payDate||"—")+' · 出糧方式：'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(r.profileId).bankAccount):"支票")+'</p>'+
     '<table style="width:100%;border-collapse:collapse">'+
-    (isCasualType(r.employmentType)
+    (selHas(sel,"basic")?(isCasualType(r.employmentType)
       ? row("日薪 "+money(r.dailyRate)+" × "+r.workDays+" 日",money(r.basic))
-      : row("基本薪金",money(r.basic)))+
-    row("津貼",money(r.allowance))+
-    row("加班（"+r.overtimeHours+" 小時）",money(r.overtimePay))+
-    row("假期/病假扣減","-"+money(r.leaveDeduction))+
-    (isCasualType(r.employmentType)
+      : row("基本薪金",money(r.basic))):"")+
+    (selHas(sel,"allowance")?row("津貼",money(r.allowance))+
+    row("加班（"+r.overtimeHours+" 小時）",money(r.overtimePay)):"")+
+    (selHas(sel,"deduction")?row("假期/病假扣減","-"+money(r.leaveDeduction)):"")+
+    (selHas(sel,"mpf")?(isCasualType(r.employmentType)
       ? row("強積金","不適用（散工/日薪）")
-      : row("強積金供款（僱員 5%）","-"+money(r.mpfEmployee)))+
-    row("其他扣款","-"+money(r.otherDeduction))+
-    '<tr style="font-weight:700;border-top:2px solid #333"><td>實收金額</td><td style="text-align:right">'+money(r.netPay)+'</td></tr></table>'+
-    '<p class="small">'+(isCasualType(r.employmentType)?'強積金不適用（散工/日薪）。如受僱滿 60 日，強積金一般仍須參加，請公司自行確認。':'僱主強積金供款（公司承擔）：'+money(r.mpfEmployer)+'。')+'工資記錄保存 7 年。'+esc(r.note)+'</p></div>';
+      : row("強積金供款（僱員 5%）","-"+money(r.mpfEmployee))):"")+
+    (selHas(sel,"deduction")?row("其他扣款","-"+money(r.otherDeduction)):"")+
+    (selHas(sel,"total")?'<tr style="font-weight:700;border-top:2px solid #333"><td>實收金額</td><td style="text-align:right">'+money(r.netPay)+'</td></tr>':"")+'</table>'+
+    (selHas(sel,"note")?'<p class="small">'+(isCasualType(r.employmentType)?'強積金不適用（散工/日薪）。如受僱滿 60 日，強積金一般仍須參加，請公司自行確認。':'僱主強積金供款（公司承擔）：'+money(r.mpfEmployer)+'。')+'工資記錄保存 7 年。'+esc(r.note)+'</p>':"")+'</div>';
 }
-function printPayslip(id){
+function printPayslip(id,sel){
+  if(sel===undefined){ openExportPicker("📤 糧單輸出剔選",[["basic","基本薪金／日薪"],["allowance","津貼／加班"],["deduction","扣減"],["mpf","強積金"],["pay","出糧方式／日期"],["shifts","時段明細附表"],["total","實收總額"],["note","備註說明"]],s2=>printPayslip(id,s2)); return; }
   const r=(state.payroll||[]).find(x=>x.id===id); if(!r)return;
   const w=window.open("","_blank"); if(!w){toast("瀏覽器封鎖彈出視窗，請允許後再試。","error");return;}
-  w.document.write("<html><head><meta charset='utf-8'><title>糧單</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+payslipHtml(r)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.write("<html><head><meta charset='utf-8'><title>糧單</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+payslipHtml(r,sel)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
 }
-function printAllPayslips(){
+function printAllPayslips(sel){
+  if(sel===undefined){ openExportPicker("📤 全體糧單輸出剔選",[["basic","基本薪金／日薪"],["allowance","津貼／加班"],["deduction","扣減"],["mpf","強積金"],["pay","出糧方式／日期"],["shifts","時段明細附表"],["total","實收總額"],["note","備註說明"]],s2=>printAllPayslips(s2)); return; }
   const period=ui.payPeriod||todayStr().slice(0,7);
   const recs=payrollFor(period); if(!recs.length){toast("本月未有糧單。");return;}
   const w=window.open("","_blank"); if(!w){toast("瀏覽器封鎖彈出視窗。","error");return;}
-  const pids=[...new Set(recs.map(r=>r.profileId))]; w.document.write("<html><head><meta charset='utf-8'><title>糧單 "+period+"</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+pids.map(id=>combinedPayslipHtml(id,period)).join("")+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  const pids=[...new Set(recs.map(r=>r.profileId))]; w.document.write("<html><head><meta charset='utf-8'><title>糧單 "+period+"</title><style>body{font-family:sans-serif;padding:16px}td{padding:5px;border-bottom:1px solid #ddd}</style></head><body>"+pids.map(id=>combinedPayslipHtml(id,period,sel)).join("")+"<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
 }
-function exportPayroll(fmt){
+function exportPayroll(fmt,sel){
   const period=ui.payPeriod||todayStr().slice(0,7);
   const recs=payrollFor(period); if(!recs.length){toast("本月未有計糧記錄。");return;}
-  const head=["糧期","員工","編號","角色","工種","地盤","僱傭類型","工作日數","日薪","基本","津貼","加班時數","加班費","扣減","MPF僱員","MPF僱主","實收","公司總成本","出糧方式","出糧日期","狀態"];
-  const rows=[];
+  let head=["糧期","員工","編號","角色","工種","地盤","僱傭類型","工作日數","日薪","基本","津貼","加班時數","加班費","扣減","MPF僱員","MPF僱主","實收","公司總成本","出糧方式","出糧日期","狀態"];
+  let rows=[];
   [...new Set(recs.map(r=>r.profileId))].forEach(pid=>{
     const rs=recs.filter(r=>r.profileId===pid), p=person(pid)||{};
     rs.forEach(r=>rows.push([r.period,p.name||"",p.code||"",ROLES[p.role]?ROLES[p.role].label:"",r.jobType||"",site(r.siteId||p.siteId).name,EMP_TYPE[r.employmentType]||"月薪",r.workDays||0,r.dailyRate||0,r.basic,r.allowance,r.overtimeHours,r.overtimePay,r.leaveDeduction+r.otherDeduction,r.mpfEmployee,r.mpfEmployer,r.netPay,r.netPay+r.mpfEmployee+r.mpfEmployer,r.payMethod==="bank"?"銀行":"支票",r.payDate||"",r.status]));
@@ -2594,6 +2628,8 @@ function exportPayroll(fmt){
   const shiftTotal=(state.payrollShifts||[]).filter(x=>x.period===period).reduce((a,x)=>a+x.amount,0);
   rows.push([period,"時段計糧總額","","","","","","","","","","","","","",shiftTotal,shiftTotal,"","",""]);
   rows.push([period,"全月總計（含時段）","","","","","","","","","","","","","",recs.reduce((a,r)=>a+r.netPay,0)+shiftTotal,recs.reduce((a,r)=>a+r.netPay+r.mpfEmployee+r.mpfEmployer,0)+shiftTotal,"","",""]);
+  if(sel===undefined){ openExportPicker("📤 薪酬報表輸出剔選",head.map((h,i)=>[String(i),h]),s2=>exportPayroll(fmt,s2)); return; }
+  [head,rows]=pickCols(head,rows,sel);
   if(fmt==="excel"){
     const csv=[head,...rows].map(x=>x.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     downloadBlob(csv,"text/csv;charset=utf-8","薪酬報表-"+period+".csv"); toast("已輸出薪酬報表。"); return;
@@ -2833,10 +2869,13 @@ function labourExportRows(period){
   d.periods.forEach(x=>rows.push([x[0],"趨勢","月度總成本",Math.round(x[1]),"","","","",""]));
   return [head,rows];
 }
-function exportLabour(fmt){
+function exportLabour(fmt,sel){
   if(!isHrAdmin()){toast("只限董事/管理層/人力資源。","error");return;}
   const period=ui.payPeriod||todayStr().slice(0,7);
-  const [head,rows]=labourExportRows(period);
+  if(sel===undefined){ openExportPicker("📤 人工分析輸出剔選",[["summary","總計／摘要"],["client","每個客戶人工"],["site","每個地盤人工"],["emp","每個員工人工"],["job","按工種統計"],["type","按僱傭類型統計"],["trend","最近 6 個月趨勢"]],s2=>exportLabour(fmt,s2)); return; }
+  let [head,rows]=labourExportRows(period);
+  const catMap={"客戶":"client","地盤":"site","員工":"emp","工種":"job","僱傭類型":"type","總計":"summary","趨勢":"trend"};
+  rows=rows.filter(r=>selHas(sel,catMap[r[1]]||r[1]));
   if(fmt==="excel"){ hrCsvDownload(head,rows,"人工分析報告-"+period); toast("已輸出人工分析 Excel。"); return; }
   const d=labourData(period);
   const tbl=(title,list)=>"<h3>"+title+"</h3><table><thead><tr><th>名稱</th><th>人工總成本</th><th>佔比</th><th>人數</th><th>平均每人</th></tr></thead><tbody>"+
@@ -2845,11 +2884,11 @@ function exportLabour(fmt){
   if(!w){toast("瀏覽器封鎖咗彈出視窗，請允許後再試。");return;}
   w.document.write("<html><head><meta charset='utf-8'><title>人工分析報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#bbf7d0;color:#166534}</style></head><body>"+
     "<h2>2519 — 人工分析報告（"+period+"）</h2>"+
-    "<p>人工總成本 <strong>"+money(d.total)+"</strong> · 員工 "+d.byEmp.length+" 人 · 平均每人 "+money(d.avg)+" · 中位數 "+money(d.median)+"</p>"+
-    "<p class='small'>成本口徑：計糧實收＋僱主強積金＋時段金額。</p>"+
-    tbl("每個客戶人工",d.byClient)+tbl("每個地盤人工",d.bySite)+tbl("每個員工人工",d.byEmp)+
-    tbl("按工種統計",d.byJob)+tbl("按僱傭類型統計",d.byType)+
-    "<h3>最近 6 個月趨勢</h3><table><tbody>"+d.periods.map(x=>"<tr><td>"+x[0]+"</td><td>"+money(x[1])+"</td></tr>").join("")+"</tbody></table>"+
+    (selHas(sel,"summary")?"<p>人工總成本 <strong>"+money(d.total)+"</strong> · 員工 "+d.byEmp.length+" 人 · 平均每人 "+money(d.avg)+" · 中位數 "+money(d.median)+"</p>"+
+    "<p class='small'>成本口徑：計糧實收＋僱主強積金＋時段金額。</p>":"")+
+    (selHas(sel,"client")?tbl("每個客戶人工",d.byClient):"")+(selHas(sel,"site")?tbl("每個地盤人工",d.bySite):"")+(selHas(sel,"emp")?tbl("每個員工人工",d.byEmp):"")+
+    (selHas(sel,"job")?tbl("按工種統計",d.byJob):"")+(selHas(sel,"type")?tbl("按僱傭類型統計",d.byType):"")+
+    (selHas(sel,"trend")?"<h3>最近 6 個月趨勢</h3><table><tbody>"+d.periods.map(x=>"<tr><td>"+x[0]+"</td><td>"+money(x[1])+"</td></tr>").join("")+"</tbody></table>":"")+
     "<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
 }
@@ -2913,8 +2952,12 @@ function openHrExportMenu(){
   openModal(modalHead("📊 HR 輸出 Excel 選單")+
     '<p class="small">勾選要輸出嘅項目（可多選），逐項下載 Excel（CSV）檔案。計糧/時段/糧單/打卡跟糧期月份。</p>'+
     '<label class="field">糧期月份<input type="month" id="hxPeriod" value="'+period+'" onchange="ui.payPeriod=this.value;openHrExportMenu()"></label>'+
-    Object.keys(sets).map(k=>'<label style="display:block;padding:.35rem 0;border-bottom:1px solid #e5e7eb">'+
-      '<input type="checkbox" class="hxItem" value="'+k+'" checked> '+esc(sets[k].label)+'</label>').join("")+
+    Object.keys(sets).map(k=>{ const hd=sets[k].build()[0];
+      return '<div style="padding:.35rem 0;border-bottom:1px solid #e5e7eb">'+
+      '<label><input type="checkbox" class="hxItem" value="'+k+'" checked> <strong>'+esc(sets[k].label)+'</strong></label>'+
+      '<details style="margin:.2rem 0 .2rem 1.4rem"><summary class="small">剔選欄位（'+hd.length+' 欄）</summary>'+
+      hd.map((h,i)=>'<label style="display:inline-block;margin:.15rem .6rem .15rem 0" class="small"><input type="checkbox" class="hxCol" data-set="'+k+'" value="'+i+'" checked> '+esc(h)+'</label>').join("")+
+      '</details></div>'; }).join("")+
     '<div class="btn-row" style="margin-top:.8rem">'+
     '<button class="btn secondary" onclick="document.querySelectorAll(\'.hxItem\').forEach(x=>x.checked=true)">全選</button>'+
     '<button class="btn secondary" onclick="document.querySelectorAll(\'.hxItem\').forEach(x=>x.checked=false)">清除</button>'+
@@ -2926,7 +2969,9 @@ function doHrExport(){
   const sets=hrExportSets(period);
   const chosen=[...document.querySelectorAll(".hxItem:checked")].map(x=>x.value);
   if(!chosen.length){toast("請至少揀一項。","error");return;}
-  chosen.forEach((k,i)=>{ const [head,rows]=sets[k].build();
+  chosen.forEach((k,i)=>{ let [head,rows]=sets[k].build();
+    const cols=[...document.querySelectorAll('.hxCol[data-set="'+k+'"]:checked')].map(x=>x.value);
+    if(cols.length) [head,rows]=pickCols(head,rows,cols);
     setTimeout(()=>hrCsvDownload(head,rows,"HR-"+sets[k].label.replace(/[（）\/]/g,"")),i*450); });
   toast("輸出緊 "+chosen.length+" 個 Excel 檔案，請允許瀏覽器多檔案下載。");
   setTimeout(closeModal,600);
@@ -3652,7 +3697,7 @@ function viewWorkReport(){
     (list.length ? '<div class="grid cards">'+list.map(recordCard).join("")+"</div>"
       : emptyState("📝","呢段期間暫時沒有工作記錄。"));
 }
-async function reportHtml(withPhotos){
+async function reportHtml(withPhotos,sel){
   const {label} = reportRange();
   const list = reportRecords();
   let rows = "";
@@ -3667,14 +3712,13 @@ async function reportHtml(withPhotos){
     }else if(r.photoPaths && r.photoPaths.length){
       photoHtml = r.photoPaths.length+" 張相片";
     }
-    rows += "<tr><td>"+r.date+" "+r.time+"</td><td>"+esc(p?p.name:"—")+"</td><td>"+
-      esc(r.item)+"</td><td>"+esc(r.location||site(r.siteId).name)+"</td><td>"+
-      esc(r.content)+"</td><td>"+photoHtml+"</td></tr>";
+    const cells=[r.date+" "+r.time,esc(p?p.name:"—"),esc(r.item),esc(r.location||site(r.siteId).name),esc(r.content),photoHtml];
+    rows += "<tr>"+cells.filter((c,i)=>selHas(sel,String(i))).map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }
   return "<h1>2519工作報告</h1><p>期間："+esc(label)+" · 共 "+list.length+
     " 條記錄 · 產生日期："+todayStr()+"</p>"+
     '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%">'+
-    "<thead><tr><th>日期時間</th><th>員工</th><th>工作項目</th><th>地點</th><th>工作內容</th><th>相片</th></tr></thead>"+
+    "<thead><tr>"+["日期時間","員工","工作項目","地點","工作內容","相片"].filter((h,i)=>selHas(sel,String(i))).map(h=>"<th>"+h+"</th>").join("")+"</tr></thead>"+
     "<tbody>"+rows+"</tbody></table>";
 }
 function downloadBlob(content, type, filename){
@@ -3684,21 +3728,26 @@ function downloadBlob(content, type, filename){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
 }
-async function exportReport(kind){
+async function exportReport(kind,sel){
   const {from} = reportRange();
   const name = "工作報告-"+(ui.reportMode||"date")+"-"+from;
+  if(sel===undefined){
+    const hd=kind==="excel"?["日期","時間","員工","工作項目","地點","工作內容","相片數量"]:["日期時間","員工","工作項目","地點","工作內容","相片"];
+    openExportPicker("📤 工作報告輸出剔選",hd.map((h,i)=>[String(i),h]),s2=>exportReport(kind,s2)); return; }
   if(kind==="excel"){
     const list = reportRecords();
-    const csv = [["日期","時間","員工","工作項目","地點","工作內容","相片數量"]]
-      .concat(list.map(r=>{ const p=person(r.personId);
+    let hd2=["日期","時間","員工","工作項目","地點","工作內容","相片數量"];
+    let rows2=list.map(r=>{ const p=person(r.personId);
         return [r.date,r.time,p?p.name:"",r.item,r.location||site(r.siteId).name,
-          r.content,(r.photoPaths||[]).length]; }))
+          r.content,(r.photoPaths||[]).length]; });
+    [hd2,rows2]=pickCols(hd2,rows2,sel);
+    const csv = [hd2].concat(rows2)
       .map(row=>row.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     downloadBlob(csv, "text/csv;charset=utf-8", name+".csv");
     toast("Excel 檔案已輸出（CSV 格式，Excel 可直接開啟）。"); return;
   }
   const html = "<html><head><meta charset='utf-8'><title>"+name+"</title></head><body>"+
-    await reportHtml(kind==="pdf")+"</body></html>";
+    await reportHtml(kind==="pdf"&&selHas(sel,"5"),sel)+"</body></html>";
   if(kind==="word"){
     downloadBlob(html, "application/msword;charset=utf-8", name+".doc");
     toast("Word 檔案已輸出。"); return;
@@ -4104,12 +4153,14 @@ function viewExportCenter(){
     '<button class="btn secondary" onclick="exportData(\'word\')">輸出 Word</button>'+
     '<button class="btn secondary" onclick="exportData(\'excel\')">輸出 Excel</button></div></div>';
 }
-function exportData(kind){
+function exportData(kind,sel){
   const {set, range, list} = exportRows();
+  if(sel===undefined){ openExportPicker("📤 "+set.label+"輸出剔選",set.cols.map((h,i)=>[String(i),h]),s2=>exportData(kind,s2)); return; }
   const name = "2519-"+set.label+"-"+(ui.exportMode||"month")+"-"+range.from;
-  const rows = list.map(set.row);
+  let cols=set.cols; let rows = list.map(set.row);
+  [cols,rows]=pickCols(cols,rows,sel);
   if(kind==="excel"){
-    const csv = [set.cols].concat(rows)
+    const csv = [cols].concat(rows)
       .map(row=>row.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     downloadBlob(csv,"text/csv;charset=utf-8",name+".csv");
     toast("Excel 檔案已輸出（CSV 格式，Excel 可直接開啟）。"); return;
@@ -4118,7 +4169,7 @@ function exportData(kind){
     "<h1>2519 — "+esc(set.label)+"</h1><p>期間："+esc(range.label)+" · 共 "+list.length+
     " 條 · 產生日期："+todayStr()+"</p>"+
     '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%"><thead><tr>'+
-    set.cols.map(c=>"<th>"+esc(c)+"</th>").join("")+"</tr></thead><tbody>"+
+    cols.map(c=>"<th>"+esc(c)+"</th>").join("")+"</tr></thead><tbody>"+
     rows.map(row=>"<tr>"+row.map(c=>"<td>"+esc(String(c==null?"":c))+"</td>").join("")+"</tr>").join("")+
     "</tbody></table></body></html>";
   if(kind==="word"){
@@ -4323,31 +4374,34 @@ function viewMaterialCost(){
     '</div>';
   return h;
 }
-function exportMaterialCost(fmt){
+function exportMaterialCost(fmt,sel){
   const period=ui.matCostPeriod||todayStr().slice(0,7);
+  if(sel===undefined){ openExportPicker("📤 物資成本輸出剔選",[["summary","總計／摘要"],["client","每個客戶"],["site","每個地盤"],["item","每項物資消耗排行"],["trend","最近 6 個月趨勢"],["supplier","供應商統計"],["abc","ABC 分類"],["stats","低庫存／到期／待批統計"]],s2=>exportMaterialCost(fmt,s2)); return; }
   const d=matCostData(period);
   if(fmt==="excel"){
     const head=["期間","分類","名稱","消耗成本","佔比","庫存價值","地盤/項目數","平均每地盤/低庫存"];
     const rows=[];
-    d.byClient.forEach(r=>rows.push([period,"客戶",r.name,Math.round(r.cost),pctOf(r.cost,d.total),"",r.siteCount,Math.round(r.avgSite)]));
-    d.bySite.forEach(r=>rows.push([period,"地盤",r.name,Math.round(r.cost),pctOf(r.cost,d.total),Math.round(r.stockValue||0),r.itemCount||0,r.low||0]));
-    d.byItem.forEach(r=>rows.push([period,"物資",r.name+"（"+r.site+"）",Math.round(r.usedCost),pctOf(r.usedCost,d.total),Math.round(r.stockValue),r.stock+" "+r.unit,"單位成本 "+r.unitCost]));
-    rows.push([period,"總計","消耗總成本",Math.round(d.total),"100%",Math.round(d.stockValue),d.siteCount,""]);
-    d.periods.forEach(x=>rows.push([x[0],"趨勢","月度消耗成本",Math.round(x[1]),"","","",""]));
+    if(selHas(sel,"client"))d.byClient.forEach(r=>rows.push([period,"客戶",r.name,Math.round(r.cost),pctOf(r.cost,d.total),"",r.siteCount,Math.round(r.avgSite)]));
+    if(selHas(sel,"site"))d.bySite.forEach(r=>rows.push([period,"地盤",r.name,Math.round(r.cost),pctOf(r.cost,d.total),Math.round(r.stockValue||0),r.itemCount||0,r.low||0]));
+    if(selHas(sel,"item"))d.byItem.forEach(r=>rows.push([period,"物資",r.name+"（"+r.site+"）",Math.round(r.usedCost),pctOf(r.usedCost,d.total),Math.round(r.stockValue),r.stock+" "+r.unit,"單位成本 "+r.unitCost]));
+    if(selHas(sel,"summary"))rows.push([period,"總計","消耗總成本",Math.round(d.total),"100%",Math.round(d.stockValue),d.siteCount,""]);
+    if(selHas(sel,"trend"))d.periods.forEach(x=>rows.push([x[0],"趨勢","月度消耗成本",Math.round(x[1]),"","","",""]));
     const st=materialStats(period);
-    st.bySupplier.forEach(r=>rows.push([period,"供應商",r.name,"","",Math.round(r.value),r.items,""]));
-    st.abc.forEach(r=>rows.push([period,"ABC-"+r.cls,r.name,"","",Math.round(r.value),"",""]));
-    rows.push([period,"統計","低庫存/到期/待批",st.low+" / "+st.expiring+" / "+st.pending,"","","",""]);
+    if(selHas(sel,"supplier"))st.bySupplier.forEach(r=>rows.push([period,"供應商",r.name,"","",Math.round(r.value),r.items,""]));
+    if(selHas(sel,"abc"))st.abc.forEach(r=>rows.push([period,"ABC-"+r.cls,r.name,"","",Math.round(r.value),"",""]));
+    if(selHas(sel,"stats"))rows.push([period,"統計","低庫存/到期/待批",st.low+" / "+st.expiring+" / "+st.pending,"","","",""]);
     hrCsvDownload(head,rows,"物資成本分析-"+period);
     toast("已輸出物資成本 Excel。"); return;
   }
   if(fmt==="word"){
     const st=materialStats(period);
     const html="<html><head><meta charset='utf-8'></head><body><h2>2519 — 物資管理報告（"+period+"）</h2>"+
-      "<p>消耗總成本 "+money(d.total)+" · 庫存總值 "+money(d.stockValue)+" · 低庫存 "+st.low+" 項 · 30日內到期 "+st.expiring+" 項 · 待批申請 "+st.pending+" 宗</p>"+
-      "<h3>每個客戶</h3><table border='1'>"+d.byClient.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.cost)+"</td></tr>").join("")+"</table>"+
-      "<h3>每個地盤</h3><table border='1'>"+d.bySite.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.cost)+"</td></tr>").join("")+"</table>"+
-      "<h3>ABC 分類</h3><table border='1'>"+st.abc.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.value)+"</td><td>"+r.cls+"</td></tr>").join("")+"</table></body></html>";
+      (selHas(sel,"summary")?"<p>消耗總成本 "+money(d.total)+" · 庫存總值 "+money(d.stockValue)+"</p>":"")+
+      (selHas(sel,"stats")?"<p>低庫存 "+st.low+" 項 · 30日內到期 "+st.expiring+" 項 · 待批申請 "+st.pending+" 宗</p>":"")+
+      (selHas(sel,"client")?"<h3>每個客戶</h3><table border='1'>"+d.byClient.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.cost)+"</td></tr>").join("")+"</table>":"")+
+      (selHas(sel,"site")?"<h3>每個地盤</h3><table border='1'>"+d.bySite.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.cost)+"</td></tr>").join("")+"</table>":"")+
+      (selHas(sel,"item")?"<h3>每項物資消耗排行</h3><table border='1'>"+d.byItem.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+esc(r.site)+"</td><td>"+money(r.usedCost)+"</td></tr>").join("")+"</table>":"")+
+      (selHas(sel,"abc")?"<h3>ABC 分類</h3><table border='1'>"+st.abc.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.value)+"</td><td>"+r.cls+"</td></tr>").join("")+"</table>":"")+"</body></html>";
     downloadBlob(html,"application/msword","物資管理報告-"+period+".doc");
     toast("已輸出物資 Word 報告。"); return;
   }
@@ -4358,26 +4412,33 @@ function exportMaterialCost(fmt){
   if(!w){toast("瀏覽器封鎖咗彈出視窗，請允許後再試。");return;}
   w.document.write("<html><head><meta charset='utf-8'><title>物資成本分析</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#bbf7d0;color:#166534}</style></head><body>"+
     "<h2>2519 — 物資成本分析（"+(period==="all"?"全部期間":period)+"）</h2>"+
-    "<p>消耗總成本 <strong>"+money(d.total)+"</strong> · 庫存總值 "+money(d.stockValue)+" · 平均每地盤 "+money(d.siteCount?d.total/d.siteCount:0)+"</p>"+
-    tbl("每個客戶物資成本",d.byClient,false)+tbl("每個地盤物資成本",d.bySite,true)+
-    "<h3>每項物資消耗排行</h3><table><thead><tr><th>物資</th><th>地盤</th><th>單位成本</th><th>庫存價值</th><th>消耗成本</th></tr></thead><tbody>"+
+    (selHas(sel,"summary")?"<p>消耗總成本 <strong>"+money(d.total)+"</strong> · 庫存總值 "+money(d.stockValue)+" · 平均每地盤 "+money(d.siteCount?d.total/d.siteCount:0)+"</p>":"")+
+    (selHas(sel,"client")?tbl("每個客戶物資成本",d.byClient,false):"")+(selHas(sel,"site")?tbl("每個地盤物資成本",d.bySite,true):"")+
+    (selHas(sel,"item")?"<h3>每項物資消耗排行</h3><table><thead><tr><th>物資</th><th>地盤</th><th>單位成本</th><th>庫存價值</th><th>消耗成本</th></tr></thead><tbody>"+
     d.byItem.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+esc(r.site)+"</td><td>"+money(r.unitCost)+"</td><td>"+money(r.stockValue)+"</td><td>"+money(r.usedCost)+"</td></tr>").join("")+
-    "</tbody></table><h3>最近 6 個月趨勢</h3><table><tbody>"+
+    "</tbody></table>":"")+
+    (selHas(sel,"trend")?"<h3>最近 6 個月趨勢</h3><table><tbody>"+
     d.periods.map(x=>"<tr><td>"+x[0]+"</td><td>"+money(x[1])+"</td></tr>").join("")+
-    "</tbody></table><script>window.onload=function(){window.print()}<\\/script></body></html>");
+    "</tbody></table>":"")+"<script>window.onload=function(){window.print()}<\\/script></body></html>");
   w.document.close();
 }
-function exportMaterialsStock(){
-  const rows=scopedMaterials().map(x=>[x.name,site(x.siteId).name,x.stock,x.unit,x.safety,x.unitCost||0,Math.round(x.stock*(x.unitCost||0)),x.supplier||"",x.batchNo||"",x.expiryDate||"",x.stock<=x.safety?"低庫存":"正常"]);
-  downloadBlob("\ufeff"+[["物資","地盤","現存","單位","警告線","單位成本","庫存價值","供應商","批次","到期日","狀態"],...rows].map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv;charset=utf-8","物資庫存_"+todayStr()+".csv");
+function exportMaterialsStock(sel){
+  const head0=["物資","地盤","現存","單位","警告線","單位成本","庫存價值","供應商","批次","到期日","狀態"];
+  if(sel===undefined){ openExportPicker("📤 物資庫存輸出剔選",head0.map((h,i)=>[String(i),h]),s2=>exportMaterialsStock(s2)); return; }
+  let rows=scopedMaterials().map(x=>[x.name,site(x.siteId).name,x.stock,x.unit,x.safety,x.unitCost||0,Math.round(x.stock*(x.unitCost||0)),x.supplier||"",x.batchNo||"",x.expiryDate||"",x.stock<=x.safety?"低庫存":"正常"]);
+  let head=head0; [head,rows]=pickCols(head,rows,sel);
+  downloadBlob("\ufeff"+[head,...rows].map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv;charset=utf-8","物資庫存_"+todayStr()+".csv");
 }
-function exportReorder(){
-  const rows=scopedMaterials().filter(x=>x.stock<=x.safety).map(x=>{
+function exportReorder(sel){
+  const head0=["物資","地盤","現存","警告線","建議補貨量","單位","單位成本","預計金額","供應商"];
+  if(sel===undefined){ openExportPicker("📤 補貨建議輸出剔選",head0.map((h,i)=>[String(i),h]),s2=>exportReorder(s2)); return; }
+  let rows=scopedMaterials().filter(x=>x.stock<=x.safety).map(x=>{
     const qty=Math.max(0,x.safety*2-x.stock);
     return [x.name,site(x.siteId).name,x.stock,x.safety,qty,x.unit,x.unitCost||0,Math.round(qty*(x.unitCost||0)),x.supplier||""];
   });
   if(!rows.length){toast("暫時冇低庫存，唔使補貨。");return;}
-  downloadBlob("\ufeff"+[["物資","地盤","現存","警告線","建議補貨量","單位","單位成本","預計金額","供應商"],...rows].map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv;charset=utf-8","補貨建議_"+todayStr()+".csv");
+  let head=head0; [head,rows]=pickCols(head,rows,sel);
+  downloadBlob("\ufeff"+[head,...rows].map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv;charset=utf-8","補貨建議_"+todayStr()+".csv");
 }
 function purchaseOrdersHtml(){
   const list=(state.requests||[]).filter(r=>r.kind==="purchase").sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -4673,11 +4734,12 @@ function viewEquipment(){
     repairRequestList()+
     movementHistory();
 }
-function exportEquipment(fmt){
+function exportEquipment(fmt,sel){
   const list=filteredEquipment();
   if(!list.length){ toast("冇設備可以輸出。"); return; }
-  const head=["公司編號","設備名稱","機種","序號","分類","客戶","地盤","狀態","購買日期","保養日期","下次保養"];
-  const rows=list.map(e=>[e.code||"",e.name,e.model||"",e.serialNo||"",equipCategory(e),clientName(site(e.siteId).clientId)||"",site(e.siteId).name,e.status,e.purchaseDate||"",e.warrantyDate||"",e.nextMaint||""]);
+  let head=["公司編號","設備名稱","機種","序號","分類","客戶","地盤","狀態","購買日期","保養日期","下次保養"];
+  if(sel===undefined){ openExportPicker("📤 設備報告輸出剔選",head.map((h,i)=>[String(i),h]),s2=>exportEquipment(fmt,s2)); return; }
+  let rows=list.map(e=>[e.code||"",e.name,e.model||"",e.serialNo||"",equipCategory(e),clientName(site(e.siteId).clientId)||"",site(e.siteId).name,e.status,e.purchaseDate||"",e.warrantyDate||"",e.nextMaint||""]);
   if(fmt==="excel"){
     const csv="\ufeff"+[head,...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     downloadBlob(csv,"text/csv;charset=utf-8","設備報告-"+todayStr()+".csv");
@@ -5135,17 +5197,18 @@ function viewCostAnalysis(){
     barChart("最近 6 個月物資成本趨勢",d.periods.map(x=>[x.period,Math.round(x.material)]));
   return h;
 }
-function exportCost(fmt){
+function exportCost(fmt,sel){
   if(!isCompanyRole()){toast("只限董事/管理層/系統管理員。","error");return;}
   const period=ui.costPeriod||todayStr().slice(0,7);
+  if(sel===undefined){ openExportPicker("📤 成本分析輸出剔選",[["summary","總計／摘要"],["client","每個客戶成本"],["site","每個地盤成本"],["trend","最近 6 個月趨勢"]],s2=>exportCost(fmt,s2)); return; }
   const d=costData(period);
   if(fmt==="excel"){
     const head=["月份","分類","名稱","總成本","人工成本","物資成本","佔比","地盤數","平均每地盤","員工人數","維修宗數"];
     const rows=[];
-    d.byClient.forEach(r=>rows.push([period,"客戶",r.name,Math.round(r.total),Math.round(r.labour),Math.round(r.material),pctOf(r.total,d.total),r.siteCount,Math.round(r.avgSite),r.headcount,r.repairs]));
-    d.bySite.forEach(r=>rows.push([period,"地盤",r.name,Math.round(r.total),Math.round(r.labour),Math.round(r.material),pctOf(r.total,d.total),1,Math.round(r.total),r.headcount,r.repairs]));
-    rows.push([period,"總計","每月總成本",Math.round(d.total),Math.round(d.labourTotal),Math.round(d.materialTotal),"100%",d.siteCount,Math.round(d.siteCount?d.total/d.siteCount:0),d.headcount,d.repairCount]);
-    d.periods.forEach(x=>rows.push([x.period,"趨勢","月度總成本",Math.round(x.total),Math.round(x.labour),Math.round(x.material),"","","","",""]));
+    if(selHas(sel,"client"))d.byClient.forEach(r=>rows.push([period,"客戶",r.name,Math.round(r.total),Math.round(r.labour),Math.round(r.material),pctOf(r.total,d.total),r.siteCount,Math.round(r.avgSite),r.headcount,r.repairs]));
+    if(selHas(sel,"site"))d.bySite.forEach(r=>rows.push([period,"地盤",r.name,Math.round(r.total),Math.round(r.labour),Math.round(r.material),pctOf(r.total,d.total),1,Math.round(r.total),r.headcount,r.repairs]));
+    if(selHas(sel,"summary"))rows.push([period,"總計","每月總成本",Math.round(d.total),Math.round(d.labourTotal),Math.round(d.materialTotal),"100%",d.siteCount,Math.round(d.siteCount?d.total/d.siteCount:0),d.headcount,d.repairCount]);
+    if(selHas(sel,"trend"))d.periods.forEach(x=>rows.push([x.period,"趨勢","月度總成本",Math.round(x.total),Math.round(x.labour),Math.round(x.material),"","","","",""]));
     hrCsvDownload(head,rows,"成本分析月報-"+period);
     toast("已輸出成本分析 Excel 月報。"); return;
   }
@@ -5160,13 +5223,13 @@ function exportCost(fmt){
   if(!w){toast("瀏覽器封鎖咗彈出視窗，請允許後再試。");return;}
   w.document.write("<html><head><meta charset='utf-8'><title>成本分析月報</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#bbf7d0;color:#166534}</style></head><body>"+
     "<h2>2519 — 成本分析每月報告（"+period+"）</h2>"+
-    "<p>總成本 <strong>"+money(d.total)+"</strong> · 人工 "+money(d.labourTotal)+"（"+pctOf(d.labourTotal,d.total)+"）· 物資 "+
+    (selHas(sel,"summary")?"<p>總成本 <strong>"+money(d.total)+"</strong> · 人工 "+money(d.labourTotal)+"（"+pctOf(d.labourTotal,d.total)+"）· 物資 "+
     money(d.materialTotal)+"（"+pctOf(d.materialTotal,d.total)+"）· 平均每地盤 "+money(d.siteCount?d.total/d.siteCount:0)+"</p>"+
-    "<p>口徑：人工=計糧實收+僱主強積金+時段；物資=出庫消耗；設備維修 "+d.repairCount+" 宗暫無金額未計入。</p>"+
-    tbl("每個客戶成本",d.byClient,false)+tbl("每個地盤成本",d.bySite,true)+
-    "<h3>最近 6 個月趨勢</h3><table><thead><tr><th>月份</th><th>總成本</th><th>人工</th><th>物資</th></tr></thead><tbody>"+
+    "<p>口徑：人工=計糧實收+僱主強積金+時段；物資=出庫消耗；設備維修 "+d.repairCount+" 宗暫無金額未計入。</p>":"")+
+    (selHas(sel,"client")?tbl("每個客戶成本",d.byClient,false):"")+(selHas(sel,"site")?tbl("每個地盤成本",d.bySite,true):"")+
+    (selHas(sel,"trend")?"<h3>最近 6 個月趨勢</h3><table><thead><tr><th>月份</th><th>總成本</th><th>人工</th><th>物資</th></tr></thead><tbody>"+
     d.periods.map(x=>"<tr><td>"+x.period+"</td><td>"+money(x.total)+"</td><td>"+money(x.labour)+"</td><td>"+money(x.material)+"</td></tr>").join("")+
-    "</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>");
+    "</tbody></table>":"")+"<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
 }
 function viewBossCockpit(){
@@ -5379,8 +5442,9 @@ function openTenderAnalysis(id){
     COMPLIANCE_ITEMS.map(([k,l])=>"<li>"+(ex.compliance[k]?"✅":"⬜")+" "+l+"</li>").join("")+"</ul>"+
     '<div class="btn-row"><button class="btn secondary" onclick="closeModal()">關閉</button></div>');
 }
-function printTenderProposal(id){
+function printTenderProposal(id,sel){
   const t=(state.tenders||[]).find(x=>x.id===id); if(!t)return;
+  if(sel===undefined){ openExportPicker("📤 服務建議書輸出剔選",[["info","客戶／項目資料"],["scope","服務範圍"],["promise","服務承諾"],["price","報價"],["terms","條款"]],s2=>printTenderProposal(id,s2)); return; }
   const c=tenderCalc(t), ex=tenderExtra(t);
   const w=window.open("","_blank");
   if(!w){toast("瀏覽器封鎖咗彈出視窗，請允許後再試。","error");return;}
@@ -5388,14 +5452,14 @@ function printTenderProposal(id){
   w.document.write("<html><head><meta charset='utf-8'><title>清潔服務建議書</title>"+
     "<style>body{font-family:sans-serif;padding:32px;color:#1a2e22;line-height:1.7}h1{color:#166534;border-bottom:3px solid #22c55e;padding-bottom:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:8px;text-align:left}.price{font-size:22px;color:#166534}</style></head><body>"+
     "<h1>2519 — 清潔服務建議書</h1>"+
-    "<p>致："+esc(t.client||"客戶")+"<br>項目："+esc(t.title)+"<br>地點："+esc(t.location||"—")+
-    "<br>合約期："+t.contractMonths+" 個月"+(t.areaSqft?"<br>清潔面積：約 "+Number(t.areaSqft).toLocaleString()+" 平方呎":"")+"</p>"+
-    "<h2>服務範圍</h2><p>"+esc(scope)+"</p>"+
-    "<h2>服務承諾</h2><ul><li>固定主管及員工編制，替假安排確保服務不中斷</li><li>定期安全巡查及質素檢查，附報告</li><li>員工制服、培訓及保險齊全</li><li>緊急事項快速跟進</li></ul>"+
-    "<h2>報價</h2><table><tr><th>項目</th><th>金額</th></tr>"+
+    (selHas(sel,"info")?"<p>致："+esc(t.client||"客戶")+"<br>項目："+esc(t.title)+"<br>地點："+esc(t.location||"—")+
+    "<br>合約期："+t.contractMonths+" 個月"+(t.areaSqft?"<br>清潔面積：約 "+Number(t.areaSqft).toLocaleString()+" 平方呎":"")+"</p>":"")+
+    (selHas(sel,"scope")?"<h2>服務範圍</h2><p>"+esc(scope)+"</p>":"")+
+    (selHas(sel,"promise")?"<h2>服務承諾</h2><ul><li>固定主管及員工編制，替假安排確保服務不中斷</li><li>定期安全巡查及質素檢查，附報告</li><li>員工制服、培訓及保險齊全</li><li>緊急事項快速跟進</li></ul>":"")+
+    (selHas(sel,"price")?"<h2>報價</h2><table><tr><th>項目</th><th>金額</th></tr>"+
     "<tr><td>每月服務費</td><td class='price'>"+money(c.monthly)+"</td></tr>"+
-    "<tr><td>合約總額（"+t.contractMonths+" 個月）</td><td>"+money(c.total)+"</td></tr></table>"+
-    "<h2>條款</h2><p>報價有效期 30 日。服務費按月支付。具體服務時間、範圍及標準以雙方簽署合約為準。</p>"+
+    "<tr><td>合約總額（"+t.contractMonths+" 個月）</td><td>"+money(c.total)+"</td></tr></table>":"")+
+    (selHas(sel,"terms")?"<h2>條款</h2><p>報價有效期 30 日。服務費按月支付。具體服務時間、範圍及標準以雙方簽署合約為準。</p>":"")+
     "<p style='margin-top:40px'>2519 Culture<br>日期："+todayStr()+"</p>"+
     "<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
@@ -5715,7 +5779,7 @@ async function saveTender(id){
   }
   closeModal(); await refreshCloud(); toast("投標已儲存。");
 }
-function exportTender(id){
+function exportTender(id,sel){
   const t = (state.tenders||[]).find(x=>x.id===id); if(!t) return;
   const c = tenderCalc(t), a = tenderData(t).assumptions;
   const rows = [["投標項目",t.title],["客戶",t.client],["地點",t.location],
@@ -5726,7 +5790,8 @@ function exportTender(id){
     ["不可預見費",Math.round(c.contingency)],["成本基礎",Math.round(c.costBase)],
     ["建議利潤",Math.round(c.profit)],["建議投標總價",Math.round(c.total)],
     ["建議每月平均報價",Math.round(c.monthly)],["估算毛利率 %",c.margin.toFixed(1)]];
-  const csv = rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  if(sel===undefined){ openExportPicker("📤 投標摘要輸出剔選",rows.map(r=>[r[0],r[0]]),s2=>exportTender(id,s2)); return; }
+  const csv = rows.filter(r=>selHas(sel,r[0])).map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
   downloadBlob(csv,"text/csv;charset=utf-8","投標摘要-"+t.title+".csv");
   toast("投標摘要已輸出（Excel 可開啟）。");
 }
@@ -5916,7 +5981,7 @@ async function openSafetyPhotos(id){
     (imgs.join("")||'<p class="small">未有相片。</p>')+
     '<div class="btn-row"><button class="btn secondary" onclick="closeModal()">關閉</button></div>');
 }
-function exportSafetyReport(){
+function exportSafetyReport(sel){
   const list = [...(state.safetyInspections||[])].sort((a,b)=>b.date.localeCompare(a.date));
   if(!list.length){ toast("暫時冇巡查記錄。","error"); return; }
   const rows = list.map(i=>{
@@ -5926,8 +5991,10 @@ function exportSafetyReport(){
       acts.map(a=>(a.status==="done"?"✅":"⏳")+a.title+(a.dueDate?"（限期"+a.dueDate+"）":"")).join("；"),
       i.status==="open"?"跟進中":"已結案"];
   });
-  const head = ["巡查日期","地盤","位置","巡查員","整體評級","發現問題","改善建議","跟進事項","狀態"];
-  const csv = [head,...rows].map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  let head = ["巡查日期","地盤","位置","巡查員","整體評級","發現問題","改善建議","跟進事項","狀態"];
+  if(sel===undefined){ openExportPicker("📤 安全巡查報告輸出剔選",head.map((h,i)=>[String(i),h]),s2=>exportSafetyReport(s2)); return; }
+  let rows2=rows; [head,rows2]=pickCols(head,rows2,sel);
+  const csv = [head,...rows2].map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
   downloadBlob(csv,"text/csv;charset=utf-8","安全巡查報告-"+todayStr()+".csv");
   toast("巡查報告已輸出（Excel 可開啟）。");
 }
@@ -6314,7 +6381,7 @@ function localMoneyNote(c,amount){ const cur=String((c&&(c.currency))||"HKD").to
   const rate=fx[cur]; if(!hkd||!rate) return "";
   const sym={THB:"฿",SGD:"S$",MYR:"RM",CNY:"¥",USD:"US$",HKD:"HK$",IDR:"Rp",VND:"₫",EUR:"€",AED:"د.إ",SAR:"ر.س"}[cur]||(cur+" ");
   return ' <span class="small">（約 '+sym+Math.round(hkd*rate).toLocaleString()+'，匯率參考，正式以發票為準）</span>'; }
-function billingStatementHtml(c,emp,period,record){
+function billingStatementHtml(c,emp,period,record,sel){
   const st=statementFor(c.plan,emp,period,record,c);
   const exp=expiryInfo({plan:c.plan,trial_ends_at:c.trialEndsAt||c.trial_ends_at,subscription_ends_at:c.subscriptionEndsAt||c.subscription_ends_at});
   return '<div style="margin-bottom:.5rem">'+companyLogoHtml(c,44)+'</div><table class="tbl"><tbody>'+
@@ -6329,7 +6396,7 @@ function billingStatementHtml(c,emp,period,record){
    '<tr><td>到期日</td><td>'+esc(exp.text)+'</td></tr>'+
    '<tr><td>付款狀態</td><td>'+statusLabel(st.status)+(st.paidAt?"（"+String(st.paidAt).slice(0,10)+"）":"")+'</td></tr>'+
    '<tr><td>付款方式</td><td>'+esc(SHOW_ALT_PAYMENTS?(st.method||(st.currency==="HKD"?"信用卡（Stripe）／轉數快 FPS（識別碼 "+fpsId()+"）／銀行轉賬／PayMe／支付寶香港／微信支付":"信用卡（Stripe）／銀行轉賬（美金 USD）")):"信用卡（Stripe）")+'</td></tr>'+
-   '</tbody></table>'+(SHOW_ALT_PAYMENTS&&st.currency==="HKD"?fpsPaymentHtml():"")+stripePaymentHtml(st.plan,st.emp);
+   '</tbody></table>'+(selHas(sel,"pay")?((SHOW_ALT_PAYMENTS&&st.currency==="HKD"?fpsPaymentHtml():"")+stripePaymentHtml(st.plan,st.emp)):"");
 }
 function billableCount(people){ return (people||state.people||[]).filter(p=>p.isActive!==false&&p.is_active!==false&&!["client","admin"].includes(p.role)).length; }
 function billingHtml(c){
@@ -6346,13 +6413,16 @@ function billingHtml(c){
 function myStatement(){ const c=currentCompany(); const period=ui.billMonth||billPeriod(0);
   const record=(ui.myBilling||[]).find(r=>r.period===period);
   return {c,period,st:statementFor(c.plan,billableCount(),period,record,c),record}; }
-function printStatement(){ const {c,period,record}=myStatement();
+function printStatement(sel){ const {c,period,record}=myStatement();
+  if(sel===undefined){ openExportPicker("📤 月結單列印剔選",[["detail","結單明細表"],["pay","付款方式／付款連結"]],s2=>printStatement(s2)); return; }
   const w=window.open("","_blank"); if(!w){ toast("請容許彈出視窗先列印到。","error"); return; }
-  w.document.write("<html><head><meta charset='utf-8'><title>月結單 "+period+"</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td{padding:8px;border:1px solid #ccc}</style></head><body><h2>月結單 "+period+"</h2>"+billingStatementHtml(c,billableCount(),period,record)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.write("<html><head><meta charset='utf-8'><title>月結單 "+period+"</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td{padding:8px;border:1px solid #ccc}</style></head><body><h2>月結單 "+period+"</h2>"+(selHas(sel,"detail")?billingStatementHtml(c,billableCount(),period,record,sel):stripePaymentHtml(myStatement().st.plan,myStatement().st.emp))+"<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close(); }
-function exportStatementCsv(){ const {c,period,st}=myStatement();
-  const rows=[["公司","月份","計劃","貨幣","員工賬戶數","單價（每位用戶／月）","小計","年付價","總額","付款狀態","估算"],
+function exportStatementCsv(sel){ const {c,period,st}=myStatement();
+  let rows=[["公司","月份","計劃","貨幣","員工賬戶數","單價（每位用戶／月）","小計","年付價","總額","付款狀態","估算"],
    [c.name||"",period,PLAN_LABEL[st.plan]||st.plan,st.currency,st.emp,st.price,st.subtotal,st.annual,st.amount,statusLabel(st.status),st.estimated?"估算":""]];
+  if(sel===undefined){ openExportPicker("📤 月結單輸出剔選",rows[0].map((h,i)=>[String(i),h]),s2=>exportStatementCsv(s2)); return; }
+  let hd=rows[0],bd=[rows[1]]; [hd,bd]=pickCols(hd,bd,sel); rows=[hd,...bd];
   downloadBlob("\ufeff"+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n"),
    "text/csv;charset=utf-8","月結單-"+period+".csv"); toast("月結單已匯出（Excel 可開啟）。"); }
 function platformBillingHtml(c,emp){
@@ -6917,25 +6987,27 @@ async function fetchAllRows(table){
   }
   return rows;
 }
-async function backupAllData(){
+async function backupAllData(sel){
   if(MODE!=="cloud"){ toast("備份請用正式模式。","error"); return; }
+  if(sel===undefined){ openExportPicker("💾 備份輸出剔選（數據表）",BACKUP_TABLES.map(t=>[t,t]),s2=>backupAllData(s2)); return; }
   toast("備份中，請稍等…");
   try{
     const backup = {system:"2519 Culture",exportedAt:new Date().toISOString(),
       exportedBy:me().name+"（"+ROLES[me().role].label+"）",tables:{}};
-    for(const t of BACKUP_TABLES) backup.tables[t] = await fetchAllRows(t);
+    for(const t of BACKUP_TABLES.filter(x=>selHas(sel,x))) backup.tables[t] = await fetchAllRows(t);
     downloadBlob(JSON.stringify(backup,null,2),"application/json",
       "2519備份-"+todayStr()+".json");
     const total = Object.values(backup.tables).reduce((s,r)=>s+r.length,0);
     markBackupDone(); await logAudit("備份下載","",total+" 條記錄");
-    toast("備份完成 ✅ 共 "+BACKUP_TABLES.length+" 張表、"+total+" 條記錄。");
+    toast("備份完成 ✅ 共 "+Object.keys(backup.tables).length+" 張表、"+total+" 條記錄。");
   }catch(e){ console.error(e); toast("備份失敗："+e.message,"error"); }
 }
-async function backupCsvAll(){
+async function backupCsvAll(sel){
   if(MODE!=="cloud"){ toast("備份請用正式模式。","error"); return; }
+  if(sel===undefined){ openExportPicker("📊 逐表 Excel 輸出剔選（數據表）",BACKUP_TABLES.map(t=>[t,t]),s2=>backupCsvAll(s2)); return; }
   toast("輸出中，請稍等…");
   try{
-    for(const t of BACKUP_TABLES){
+    for(const t of BACKUP_TABLES.filter(x=>selHas(sel,x))){
       const rows = await fetchAllRows(t);
       if(!rows.length) continue;
       const cols = Object.keys(rows[0]);
@@ -6971,7 +7043,8 @@ async function rateOrder(id,n){
   }
   toast("多謝評分 ⭐");
 }
-function exportServiceReport(){
+function exportServiceReport(sel){
+  if(sel===undefined){ openExportPicker("📤 每月服務報告輸出剔選",[["summary","摘要（工單總數／完成率／評分）"],["0","日期"],["1","地盤"],["2","工作"],["3","狀態"],["4","評分"]],s2=>exportServiceReport(s2)); return; }
   const period=todayStr().slice(0,7);
   const orders=state.tasks.filter(t=>t.date.startsWith(period));
   const done=orders.filter(t=>t.status==="completed");
@@ -6981,9 +7054,9 @@ function exportServiceReport(){
   if(!w){toast("瀏覽器封鎖咗彈出視窗。","error");return;}
   w.document.write("<html><head><meta charset='utf-8'><title>每月服務報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left}</style></head><body>"+
     companyHeaderHtml("每月服務報告（"+period+"）")+
-    "<p>工單總數 "+orders.length+" · 已完成 "+done.length+" · 完成率 "+(orders.length?Math.round(done.length/orders.length*100):0)+"% · 客人平均評分 "+avg+" / 5</p>"+
-    "<table><thead><tr><th>日期</th><th>地盤</th><th>工作</th><th>狀態</th><th>評分</th></tr></thead><tbody>"+
-    orders.map(t=>"<tr><td>"+esc(t.date)+"</td><td>"+esc(site(t.siteId).name)+"</td><td>"+esc(t.title)+"</td><td>"+(STATUS[t.status]||t.status)+"</td><td>"+(t.clientRating?"★".repeat(t.clientRating):"—")+"</td></tr>").join("")+
+    (selHas(sel,"summary")?"<p>工單總數 "+orders.length+" · 已完成 "+done.length+" · 完成率 "+(orders.length?Math.round(done.length/orders.length*100):0)+"% · 客人平均評分 "+avg+" / 5</p>":"")+
+    "<table><thead><tr>"+["日期","地盤","工作","狀態","評分"].filter((h,i)=>selHas(sel,String(i))).map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+
+    orders.map(t=>"<tr>"+[esc(t.date),esc(site(t.siteId).name),esc(t.title),(STATUS[t.status]||t.status),(t.clientRating?"★".repeat(t.clientRating):"—")].filter((c,i)=>selHas(sel,String(i))).map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("")+
     "</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
 }
@@ -7082,14 +7155,16 @@ async function submitClientRequest(){
   closeModal(); await refreshCloud();
   toast("要求已提交 ✅ 主管會收到通知跟進。");
 }
-function exportClientOrders(){
+function exportClientOrders(sel){
   const orders = state.tasks.filter(t=>myClientSites().some(x=>x.id===t.siteId) && (!ui.clientSite||ui.clientSite==="all"||t.siteId===ui.clientSite))
     .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   if(!orders.length){ toast("暫時冇工單數據。","error"); return; }
-  const head = ["日期","時間","工單","類型","地盤","負責人","優先級","狀態","描述"];
-  const rows = orders.map(t=>[t.date,t.time,t.title,t.type,site(t.siteId).name,
+  let head = ["日期","時間","工單","類型","地盤","負責人","優先級","狀態","描述"];
+  if(sel===undefined){ openExportPicker("📤 工單數據輸出剔選",head.map((h,i)=>[String(i),h]),s2=>exportClientOrders(s2)); return; }
+  let rows = orders.map(t=>[t.date,t.time,t.title,t.type,site(t.siteId).name,
     t.assigneeId?person(t.assigneeId).name:"未分派",PRIORITY[t.priority]||t.priority,
     STATUS[t.status]||t.status,t.desc||""]);
+  [head,rows]=pickCols(head,rows,sel);
   const csv = [head,...rows].map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
   downloadBlob(csv,"text/csv;charset=utf-8","工單數據-"+site(me().siteId).name+"-"+todayStr()+".csv");
   toast("工單數據已輸出（Excel 可開啟）。");
@@ -7784,10 +7859,11 @@ function openDocument(id){
     '<div class="btn-row" style="margin-top:.8rem"><button class="btn" onclick="printDocument(\''+d.id+'\')">🖨️ 列印／儲存 PDF</button>'+
     '<button class="btn secondary" onclick="closeModal()">關閉</button></div>');
 }
-function printDocument(id){
+function printDocument(id,sel){
+  if(sel===undefined){ openExportPicker("📤 文件列印剔選",[["title","文件標題"],["meta","版本資料"],["body","文件內容"]],s2=>printDocument(id,s2)); return; }
   const d=state.documents.find(x=>x.id===id); if(!d) return;
   const w=window.open("","_blank"); if(!w){toast("瀏覽器阻擋彈出視窗，請允許後再試。");return;}
-  w.document.write('<html><head><meta charset="utf-8"><title>'+esc(d.name)+'</title></head><body style="font-family:sans-serif;padding:2rem;line-height:1.8"><h1>'+esc(d.name)+'</h1><p>2519　版本 '+esc(d.version)+'</p><pre style="white-space:pre-wrap;font-family:inherit">'+esc(d.content||"")+'</pre></body></html>');
+  w.document.write('<html><head><meta charset="utf-8"><title>'+esc(d.name)+'</title></head><body style="font-family:sans-serif;padding:2rem;line-height:1.8">'+(selHas(sel,"title")?'<h1>'+esc(d.name)+'</h1>':"")+(selHas(sel,"meta")?'<p>2519　版本 '+esc(d.version)+'</p>':"")+(selHas(sel,"body")?'<pre style="white-space:pre-wrap;font-family:inherit">'+esc(d.content||"")+'</pre>':"")+'</body></html>');
   w.document.close(); w.print();
 }
 
@@ -7867,10 +7943,13 @@ function viewReports(){
     '<p class="small">所有數字由工單及出勤數據即時計算，與各頁面數字一致。</p>';
   return h;
 }
-function exportCsv(){
-  const rows = [["工單編號","標題","類型","站點","負責人","日期","時間","優先級","狀態"]];
+function exportCsv(sel){
+  const head0=["工單編號","標題","類型","站點","負責人","日期","時間","優先級","狀態"];
+  if(sel===undefined){ openExportPicker("📤 工單 CSV 輸出剔選",head0.map((h,i)=>[String(i),h]),s2=>exportCsv(s2)); return; }
+  let rows = [head0];
   state.tasks.forEach(t=>rows.push([t.id,t.title,t.type,site(t.siteId).name,
     t.assigneeId?person(t.assigneeId).name:"未分派",t.date,t.time,PRIORITY[t.priority],STATUS[t.status]]));
+  let hd=rows[0],bd=rows.slice(1); [hd,bd]=pickCols(hd,bd,sel); rows=[hd,...bd];
   const csv = "﻿"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
