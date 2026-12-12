@@ -344,11 +344,11 @@ const PAGES = {
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  admin:       ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","platform","security"],
-  director:    ["workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
-  management:  ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
-  supervisor:  ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","safety","guard","analytics","company","notifications","hr"],
-  leader:      ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","guard","company","notifications","hr"],
+  admin:       ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","visitor","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","platform","security"],
+  director:    ["workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","visitor","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
+  management:  ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","visitor","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
+  supervisor:  ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","safety","guard","visitor","analytics","company","notifications","hr"],
+  leader:      ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","guard","visitor","company","notifications","hr"],
   cleaner:     ["tasks","records","attendance","overview","knowledge","documents","guard","visitor","company","notifications","hr"],
   worker:      ["tasks","records","attendance","overview","knowledge","documents","guard","visitor","company","notifications","hr"],
   technician:  ["tasks","records","attendance","overview","resources","knowledge","documents","materials","equipment","guard","company","notifications","hr"],
@@ -672,9 +672,19 @@ function visiblePages(){
   });
   let saved=[]; try{ saved=JSON.parse(localStorage.getItem(navOrderKey())||"[]"); }catch(e){}
   const ordered=(!Array.isArray(saved)||!saved.length)?base:[...saved.filter(p=>base.includes(p)), ...base.filter(p=>!saved.includes(p))];
-  /* 保安版前線（保安員／隊員／隊長／主管／維修員）：巡邏工作入口固定放底部導覽最前，唔好俾自訂排序或橫向捲動遮住 */
-  if(isSecurityIndustry() && ["cleaner","worker","leader","supervisor","technician"].includes(state.currentRole) && ordered.includes("guard"))
-    return ["guard", ...(ordered.includes("visitor")?["visitor"]:[]), ...ordered.filter(p=>p!=="guard"&&p!=="visitor")];
+  /* 保安版每角色核心入口固定最前，唔好俾自訂排序或橫向捲動遮住：
+     前線=巡邏+訪客+打卡；主管/隊長=巡邏+訪客+派更(排程)+打卡；
+     管理層/董事/系統管理員=概覽+巡邏+訪客+工作台；HR=概覽+人事+保安(牌照)；
+     維修員=巡邏(事故)+打卡；客人/物資管理員維持原有（後台不開放保安數據） */
+  if(isSecurityIndustry() && ordered.includes("guard")){
+    const pinMap={cleaner:["guard","visitor","attendance"],worker:["guard","visitor","attendance"],
+      leader:["guard","visitor","schedule","attendance"],supervisor:["guard","visitor","schedule","attendance"],
+      technician:["guard","attendance"],admin:["overview","guard","visitor","workbench"],
+      director:["overview","guard","visitor","workbench"],management:["overview","guard","visitor","workbench"],
+      hr:["overview","hr","guard"]};
+    const pin=(pinMap[state.currentRole]||[]).filter(x=>ordered.includes(x));
+    if(pin.length) return [...pin, ...ordered.filter(x=>!pin.includes(x))];
+  }
   return ordered;
 }
 function openNavOrder(){
@@ -856,6 +866,11 @@ window.addEventListener("resize",function(){try{updateNavArrows();}catch(e){}});
 function go(page){
   if(page==="visitor"){ goGuardVisitor(); return; }
   if(!can(page)){ toast("你目前的角色沒有此功能的權限","error"); return; }
+  if(page==="guard" && typeof guardUI!=="undefined"){
+    /* 保安版按角色落最常用分頁：保安員/隊員巡邏、主管/隊長派更、維修事故、HR牌照、管理層全部 */
+    guardUI.tab={cleaner:"patrol",worker:"patrol",leader:"shift",supervisor:"shift",technician:"incident",hr:"license"}[state.currentRole]||"all";
+    guardUI.limit=10;
+  }
   currentPage = page; render();
   window.scrollTo({top:0});
 }
@@ -1709,7 +1724,7 @@ function render(){
     const badge = (p==="notifications" && unread) ? "（"+unread+"）" : "";
     const _active=(p===currentPage)||(p==="visitor"&&currentPage==="guard"&&typeof guardUI!=="undefined"&&guardUI.tab==="visitor");
     return '<button class="'+(_active?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+tr('nav.'+p)+'">'+
-      '<span class="ico" aria-hidden="true">'+(PAGES[p].ico||'•')+'</span>'+tr('nav.'+p)+badge+'</button>';
+      '<span class="ico" aria-hidden="true">'+((isSecurityIndustry()&&p==="tasks")?"🛡️":(PAGES[p].ico||'•'))+'</span>'+tr('nav.'+p)+badge+'</button>';
   }).join("")+
     '<button onclick="openNavOrder()" aria-label="自訂排序"><span class="ico" aria-hidden="true">⚙️</span>'+tr('nav.sort')+'</button>';
   try{var _act=$("bottomNav").querySelector('button.active');if(_act)_act.scrollIntoView({block:'nearest',inline:'nearest'});}catch(e){}
