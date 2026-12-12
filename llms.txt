@@ -1,5 +1,5 @@
 # 2519 Culture
-> Cleaning and security company management software. One platform, two editions, 11 languages, free 30-day trial.
+> Cleaning and security company management software. One platform, two editions, 14 languages, free 30-day trial.
 
 - Homepage: https://2519culture.com/
 - Cleaning edition: https://2519culture.com/cleaning-company-software.html
@@ -7,3 +7,6 @@
 - Login / demo: https://2519culture.com/app.html
 - Pricing: Hong Kong HK$30/50/80 per user/month; other countries US$4/6.5/10; annual billing 20% off; credit card via Stripe.
 - Contact: +852 6767 2229 (phone / WhatsApp)
+- Country packs (19): Hong Kong, Thailand, Singapore, Malaysia, Indonesia, Vietnam, Spain, UAE, Saudi Arabia, Taiwan, Philippines, India, Australia, United Kingdom, United States, Canada, Japan, South Korea, Brazil.
+- Languages (14): Traditional Chinese, Simplified Chinese, English, Thai, Spanish, French, Indonesian, Vietnamese, Hindi, Arabic, Malay, Japanese, Korean, Portuguese.
+- Industry templates: cleaning (mall/office, hospital/clinic, estate/property) and security (mall, estate/building, construction site) onboarding checklists.
