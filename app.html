@@ -328,6 +328,7 @@ const PAGES = {
   equipment:    {label:"設備管理", ico:"🔧"},
   tenders:      {label:"投標系統", ico:"📑"},
   safety:       {label:"安全巡查", ico:"🦺"},
+  guard:        {label:"保安巡邏", ico:"🛡️"},
   sysadmin:     {label:"系統管理", ico:"🛠️"},
   platform:     {label:"平台管理", ico:"🏢"},
   security:     {label:"安全中心", ico:"🔐"},
@@ -336,16 +337,16 @@ const PAGES = {
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  admin:       ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","platform","security"],
-  director:    ["workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
-  management:  ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
-  supervisor:  ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","safety","analytics","company","notifications","hr"],
-  leader:      ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
-  cleaner:     ["tasks","records","attendance","overview","knowledge","documents","company","notifications","hr"],
-  worker:      ["tasks","records","attendance","overview","knowledge","documents","company","notifications","hr"],
-  technician:  ["tasks","records","attendance","overview","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
+  admin:       ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","platform","security"],
+  director:    ["workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
+  management:  ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
+  supervisor:  ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","safety","guard","analytics","company","notifications","hr"],
+  leader:      ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","guard","company","notifications","hr"],
+  cleaner:     ["tasks","records","attendance","overview","knowledge","documents","guard","company","notifications","hr"],
+  worker:      ["tasks","records","attendance","overview","knowledge","documents","guard","company","notifications","hr"],
+  technician:  ["tasks","records","attendance","overview","resources","knowledge","documents","materials","equipment","guard","company","notifications","hr"],
   client:     ["overview","client","tasks","company","notifications"],
-  hr:         ["overview","hr","company","notifications"],
+  hr:         ["overview","hr","guard","company","notifications"],
   storekeeper:["overview","materials","company","notifications"]
 };
 /* 後台權限矩陣可開關的功能頁 */
@@ -538,7 +539,14 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, clients:[], leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[], company:{id:'demo',name:'2519 Culture',brandName:'2519 Culture',logoText:'2519 Culture',logoData:'',primaryColor:'#22c55e',currency:'HKD',timezone:'Asia/Hong_Kong',defaultLang:'zh-Hant',country:'HK',plan:'trial'}, counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, clients:[], leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[],
+    patrolRoutes:[{id:"PR1",siteId:"S1",name:"(模擬)大堂及停車場巡邏路線",description:"每更巡兩次，巡更點逐個打點。",frequency:"每更兩次",isActive:true,checkpoints:[{name:"大堂入口",code:"CP-01",location:"地下大堂"},{name:"停車場 B2",code:"CP-02",location:"B2 停車場"},{name:"天台門口",code:"CP-03",location:"天台"}]}],
+    patrolRecords:[{id:"PREC1",routeId:"PR1",siteId:"S1",profileId:"P05",checkpointName:"大堂入口",checkpointCode:"CP-01",status:"ok",note:"(模擬)正常，冇異常。",recordedAt:T+" 08:10"}],
+    visitorLogs:[{id:"V1",siteId:"S1",visitorName:"(模擬)訪客陳先生",visitorCompany:"模擬工程公司",phone:"",purpose:"維修冷氣",hostName:"管理處",badgeNo:"V-001",status:"in",inAt:T+" 09:00",outAt:""}],
+    incidentReports:[{id:"INC1",siteId:"S1",title:"(模擬)停車場水管滲水",category:"設施",severity:"medium",description:"B2 停車場天花滲水，地面濕滑。",actionTaken:"已圍封及放置告示牌，通知維修跟進。",status:"followup",reportedBy:"P03",occurredAt:T+" 08:40"}],
+    handoverLogs:[{id:"HO1",siteId:"S1",shift:"早更",fromProfile:"P03",toProfile:"",toName:"(模擬)夜更同事",summary:"(模擬)早更運作正常，訪客一位未離開。",pendingItems:"跟進停車場滲水維修進度。",keysEquipment:"大門鎖匙一串、對講機兩部，已點算。",handoverAt:T+" 07:00"}],
+    guardLicenses:[{id:"GL1",profileId:"P05",licenseType:"保安員許可證",licenseNo:"(模擬)SP-001",issueDate:"",expiryDate:dstr(addDays(new Date(),20)),note:"(模擬)示範牌照，20 日後到期。"}],
+    company:{id:'demo',name:'2519 Culture',brandName:'2519 Culture',logoText:'2519 Culture',logoData:'',primaryColor:'#22c55e',currency:'HKD',timezone:'Asia/Hong_Kong',defaultLang:'zh-Hant',country:'HK',plan:'trial',industry:'cleaning'}, counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -558,6 +566,8 @@ const DEMO_ROLE_PEOPLE = {
 };
 function ensureDemoRolePeople(s){
   if(!s || !Array.isArray(s.people)) return s;
+  if(!Array.isArray(s.patrolRoutes)){ const d=seed(); ["patrolRoutes","patrolRecords","visitorLogs","incidentReports","handoverLogs","guardLicenses"].forEach(k=>s[k]=d[k]); }
+  if(s.company && !s.company.industry) s.company.industry="cleaning";
   Object.keys(DEMO_ROLE_PEOPLE).forEach(r=>{
     if(!s.people.some(x=>x.role===r)) s.people.push(Object.assign({},DEMO_ROLE_PEOPLE[r]));
   });
@@ -598,9 +608,12 @@ function moduleEnabled(page){
   return mods[key] !== false;
 }
 function isPlatformAdmin(){ return MODE==="cloud" && !!(cloudProfile && cloudProfile.isPlatformAdmin); }
+function companyIndustry(){ return (state.company&&state.company.industry)||"cleaning"; }
+function isSecurityIndustry(){ return companyIndustry()==="security"; }
 function visiblePages(){
   const base = ROLE_PAGES[state.currentRole].filter(p=>{
     if(p==="platform" && !isPlatformAdmin()) return false; /* 平台管理只限指定平台管理員帳戶 */
+    if(p==="guard" && MODE==="cloud" && !isSecurityIndustry()) return false; /* 保安模組只限保安行業公司；示範模式可預覽 */
     if(!moduleEnabled(p)) return false;
     if(MATRIX_PAGES.includes(p)) return state.permissions[state.currentRole][p] !== false;
     return true;
@@ -945,6 +958,8 @@ Object.assign(I18N.th,{"數據總覽":"ภาพรวมข้อมูล","�
 Object.assign(I18N.en,{"數據總覽":"Data Overview","數據":"Data","總覽":"Overview","權限":"Permissions","維護":"Maintenance","後台管理":"Admin","工作地點":"Work Location","工作報告":"Work Report","數據輸出":"Data Export","輸出中心":"Export Centre","權限矩陣":"Permission Matrix","客戶管理":"Client Management","地盤管理":"Site Management","系統狀態":"System Status"});
 Object.assign(I18N.en,{"超級管理人後台":"Super Admin Console","網站運作":"Website Operations","客戶登記":"Client Registration","客戶付費":"Client Billing","帳戶使用":"Account Usage","系統健康":"System Health","整體狀態":"Overall Status","帳戶使用情況":"Account Usage","總帳戶":"Total Accounts","近7日活躍":"Active (7d)","近30日活躍":"Active (30d)","近7日新登記":"New (7d)","90日未登入":"Inactive 90d","按角色分佈":"By Role","最近登入":"Recent Logins","啟用中公司":"Active Companies","儲存用量":"Storage Usage","7日內到期":"Expiring in 7 Days"});
 Object.assign(I18N.th,{"超級管理人後台":"คอนโซลผู้ดูแลสูงสุด","網站運作":"การทำงานของเว็บไซต์","客戶登記":"การลงทะเบียนลูกค้า","客戶付費":"การชำระเงินของลูกค้า","帳戶使用":"การใช้งานบัญชี","系統健康":"สุขภาพระบบ","整體狀態":"สถานะรวม","帳戶使用情況":"การใช้งานบัญชี","總帳戶":"บัญชีทั้งหมด","近7日活躍":"ใช้งาน 7 วัน","近30日活躍":"ใช้งาน 30 วัน","近7日新登記":"สมัครใหม่ 7 วัน","90日未登入":"ไม่เข้าใช้ 90 วัน","按角色分佈":"ตามบทบาท","最近登入":"เข้าสู่ระบบล่าสุด","啟用中公司":"บริษัทที่ใช้งาน","儲存用量":"พื้นที่จัดเก็บ","7日內到期":"หมดอายุใน 7 วัน"});
+Object.assign(I18N.en,{"保安巡邏":"Security Patrol","巡邏路線":"Patrol Routes","巡更點":"Checkpoints","訪客登記":"Visitor Registration","事故報告":"Incident Reports","交更記錄":"Handover Logs","牌照到期提醒":"Licence Expiry Reminders","公司行業":"Company Industry","清潔公司":"Cleaning Company","保安公司":"Security Company","新增路線":"Add Route","打點":"Check In","登記訪客":"Register Visitor","離場":"Check Out","新增事故":"Report Incident","新增交更":"Add Handover","新增牌照":"Add Licence","保安員許可證":"Security Personnel Permit"});
+Object.assign(I18N.th,{"保安巡邏":"ตรวจรักษาความปลอดภัย","巡邏路線":"เส้นทางตรวจ","巡更點":"จุดตรวจ","訪客登記":"ลงทะเบียนผู้เยี่ยมชม","事故報告":"รายงานเหตุการณ์","交更記錄":"บันทึกส่งเวร","牌照到期提醒":"เตือนใบอนุญาตหมดอายุ","公司行業":"ประเภทธุรกิจ","清潔公司":"บริษัททำความสะอาด","保安公司":"บริษัทรักษาความปลอดภัย","新增路線":"เพิ่มเส้นทาง","打點":"เช็คจุดตรวจ","登記訪客":"ลงทะเบียนผู้เยี่ยมชม","離場":"ออก","新增事故":"รายงานเหตุการณ์","新增交更":"เพิ่มบันทึกส่งเวร","新增牌照":"เพิ่มใบอนุญาต","保安員許可證":"ใบอนุญาตเจ้าหน้าที่รักษาความปลอดภัย"});
 /* ============================================================
    第二階段：語言 key 化架構（漸進遷移）
    核心介面字用 tr('nav.overview') 形式；長尾繼續用 I18N 字典替換，
@@ -1048,6 +1063,18 @@ Object.assign(LANG_PACKS.hi,{'nav.platform':'प्लेटफ़ॉर्म'}
 Object.assign(LANG_PACKS.ar,{'nav.platform':'المنصة'});
 LANG_PACKS.ms={"nav.overview": "Ringkasan", "nav.tasks": "Tugas", "nav.attendance": "Absensi", "nav.workbench": "Meja kerja", "nav.schedule": "Jadwal", "nav.resources": "Sumber daya", "nav.knowledge": "Pangkalan pengetahuan", "nav.documents": "Dokumen", "nav.reports": "Laporan", "nav.admin": "Admin", "nav.records": "Rekod kerja", "nav.hr": "SDM", "nav.company": "Perusahaan", "nav.analytics": "Analitik", "nav.cost": "Analisis kos", "nav.materials": "Bahan", "nav.equipment": "Peralatan", "nav.tenders": "Tender", "nav.safety": "Keselamatan", "nav.sysadmin": "Pentadbir sistem", "nav.client": "Kawasan pelanggan", "nav.notifications": "Pemberitahuan", "nav.sort": "Susun", "role.admin": "Pentadbir sistem", "role.director": "Pengarah", "role.management": "Pengurusan", "role.hr": "Sumber Daya Manusia", "role.supervisor": "Penyelia", "role.leader": "Ketua pasukan", "role.cleaner": "Pekerja pembersihan", "role.worker": "Ahli pasukan", "role.technician": "Juruteknik", "role.client": "Pelanggan tapak", "role.storekeeper": "Penjaga stor", "status.unassigned": "Belum ditugaskan", "status.pending_accept": "Menunggu penerimaan", "status.accepted": "Diterima", "status.in_progress": "Sedang berjalan", "status.pending_review": "Menunggu semakan", "status.completed": "Selesai", "status.abnormal": "Abnormal", "status.cancelled": "Dibatalkan", "priority.urgent": "Segera", "priority.high": "Tinggi", "priority.normal": "Biasa", "common.save": "Simpan", "common.cancel": "Batal", "common.approve": "Luluskan", "common.reject": "Tolak", "common.add": "Tambah", "common.close": "Tutup", "common.submit": "Hantar", "common.search": "Cari", "common.export": "Eksport", "common.delete": "Padam", "common.edit": "Edit", "common.logout": "Log keluar", "common.login": "Log masuk", "common.register": "Daftar", "clock.in": "Log masuk kerja", "clock.out": "Balik kerja", "clock.makeup": "Permintaan kehadiran susulan", "clock.title": "Kehadiran", "auth.id": "Telefon atau email", "auth.password": "Kata laluan", "auth.forgot": "Lupa kata laluan", "auth.current_user": "Pengguna semasa", "company.settings": "Tetapan syarikat", "company.name": "Nama syarikat", "company.brand": "Nama merek", "company.country": "Negara", "company.currency": "Mata wang", "company.timezone": "Zon masa", "company.default_lang": "Bahasa lalai", "company.color": "Warna utama"};
 Object.assign(LANG_PACKS.ms,{'nav.platform':'Platform'});
+/* 保安巡邏 nav key（11 語言） */
+Object.assign(LANG_PACKS['zh-Hant'],{'nav.guard':'保安巡邏'});
+Object.assign(LANG_PACKS['zh-Hans'],{'nav.guard':'保安巡逻'});
+Object.assign(LANG_PACKS.en,{'nav.guard':'Security Patrol'});
+Object.assign(LANG_PACKS.th,{'nav.guard':'ตรวจรักษาความปลอดภัย'});
+Object.assign(LANG_PACKS.es,{'nav.guard':'Patrulla de seguridad'});
+Object.assign(LANG_PACKS.fr,{'nav.guard':'Patrouille de sécurité'});
+Object.assign(LANG_PACKS.id,{'nav.guard':'Patroli keamanan'});
+Object.assign(LANG_PACKS.vi,{'nav.guard':'Tuần tra an ninh'});
+Object.assign(LANG_PACKS.hi,{'nav.guard':'सुरक्षा गश्त'});
+Object.assign(LANG_PACKS.ar,{'nav.guard':'دورية الأمن'});
+Object.assign(LANG_PACKS.ms,{'nav.guard':'Rondaan keselamatan'});
 /* 安全中心 nav key（11 語言） */
 Object.assign(LANG_PACKS['zh-Hant'],{'nav.security':'安全中心'});
 Object.assign(LANG_PACKS['zh-Hans'],{'nav.security':'安全中心'});
@@ -1609,7 +1636,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, cost:viewCostAnalysis, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, safety:viewSafety, sysadmin:viewSysAdmin, platform:viewPlatform, security:viewSecurity, client:viewClient, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, cost:viewCostAnalysis, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, safety:viewSafety, guard:viewGuard, sysadmin:viewSysAdmin, platform:viewPlatform, security:viewSecurity, client:viewClient, notifications:viewNotifications };
   if(!can(currentPage)) currentPage = firstPage();
   try{
     app.innerHTML = (views[currentPage] || viewHR)();
@@ -5979,6 +6006,230 @@ const SAFETY_ITEMS = ["地面濕滑及告示牌","化學品存放及標籤","個
   "機械設備安全","高空作業安全","電線及插座","消防通道暢通","急救箱齊備","制服及儀容","垃圾處理及衛生"];
 const SAFETY_RESULT = {pass:"✅ 合格",improve:"⚠️ 需改善",fail:"❌ 不合格",na:"— 不適用"};
 function safetyActionsOf(id){ return (state.safetyActions||[]).filter(a=>a.inspectionId===id); }
+/* ---------- 保安公司版：巡邏/訪客/事故/交更/牌照 ---------- */
+function guardSiteOptions(sel){
+  return visibleSites().map(x=>'<option value="'+x.id+'"'+(sel===x.id?' selected':'')+'>'+esc(x.name)+'</option>').join("");
+}
+function licenseDaysLeft(d){ if(!d) return null; return Math.round((new Date(d+"T00:00:00")-new Date(todayStr()+"T00:00:00"))/86400000); }
+function scopedGuardLicenses(){
+  const list=state.guardLicenses||[];
+  if(isCompanyRole()||isHrRole()) return list.slice();
+  if(isSiteManagerRole()){ const ids=new Set(scopedPeople().map(p=>p.id)); return list.filter(x=>ids.has(x.profileId)); }
+  return list.filter(x=>x.profileId===me().id);
+}
+function viewGuard(){
+  if(["client","storekeeper"].includes(state.currentRole)) return emptyState("🔒","保安模組唔開放畀呢個角色。");
+  const routes=scopedBySite(state.patrolRoutes||[]), records=scopedBySite(state.patrolRecords||[]);
+  const visitors=scopedBySite(state.visitorLogs||[]), incidents=scopedBySite(state.incidentReports||[]);
+  const handovers=scopedBySite(state.handoverLogs||[]), licenses=scopedGuardLicenses();
+  const expiring=licenses.filter(x=>{const d=licenseDaysLeft(x.expiryDate);return d!==null&&d<=30;});
+  const canEditRoute=isCompanyRole()||isSiteManagerRole();
+  const canLicense=isCompanyRole()||isHrRole();
+  let h="<h1>🛡️ 保安巡邏</h1>"+
+    '<p class="small">巡邏路線同巡更點打點、訪客登記、事故報告、交更記錄、保安員牌照到期提醒。'+
+    (MODE==="demo"?'示範模式預覽（正式模式要公司行業設為保安公司先顯示）。':'')+'</p>'+
+    (expiring.length?'<div class="alert warn">⚠️ 牌照到期提醒：'+expiring.map(x=>esc(person(x.profileId)?person(x.profileId).name:"—")+" "+esc(x.licenseType)+"（"+(licenseDaysLeft(x.expiryDate)<0?"已逾期":licenseDaysLeft(x.expiryDate)+" 日後到期")+"）").join("、")+"</div>":"")+
+    '<div class="grid cards">'+
+    '<article class="card kpi"><div class="small">巡邏路線</div><div class="kpi-num">'+routes.length+'</div><div class="small">巡更記錄 '+records.length+'</div></article>'+
+    '<article class="card kpi"><div class="small">在場訪客</div><div class="kpi-num">'+visitors.filter(v=>v.status==="in").length+'</div><div class="small">登記總數 '+visitors.length+'</div></article>'+
+    '<article class="card kpi"><div class="small">未結事故</div><div class="kpi-num">'+incidents.filter(i=>i.status!=="closed").length+'</div><div class="small">事故總數 '+incidents.length+'</div></article>'+
+    '<article class="card kpi"><div class="small">牌照 30 日內到期</div><div class="kpi-num">'+expiring.length+'</div><div class="small">牌照總數 '+licenses.length+'</div></article></div>';
+  /* 巡邏路線 */
+  h+='<div class="card"><h3>🚶 巡邏路線／巡更點</h3>'+
+    (canEditRoute?'<div class="btn-row"><button class="btn" onclick="openPatrolRoute()">➕ 新增路線</button></div>':"")+
+    (routes.length?routes.map(r=>{
+      const recs=records.filter(x=>x.routeId===r.id);
+      return '<article style="border-bottom:1px solid #e5e7eb;padding:.6rem 0"><strong>'+esc(r.name)+'</strong> <span class="badge">'+esc(site(r.siteId).name)+'</span>'+
+      '<p class="small">'+esc(r.frequency||"")+(r.description?" · "+esc(r.description):"")+'</p>'+
+      ((r.checkpoints||[]).map((c,ci)=>'<div class="btn-row" style="align-items:center;justify-content:space-between"><span>📍 '+esc(c.name)+(c.code?"（"+esc(c.code)+"）":"")+(c.location?" · "+esc(c.location):"")+'</span>'+
+        '<button class="btn secondary small-btn" onclick="openPatrolCheck(\''+r.id+'\','+ci+')">✅ 打點</button></div>').join("")||'<p class="small">未設巡更點</p>')+
+      (recs.length?'<p class="small">最近打點：'+recs.slice(0,5).map(x=>esc(x.checkpointName)+" "+esc(x.recordedAt)+(x.status==="abnormal"?" ⚠️異常":" ✅")).join("；")+'</p>':"")+
+      (canEditRoute?'<div class="btn-row"><button class="btn secondary small-btn" onclick="openPatrolRoute(\''+r.id+'\')">✏️ 修改路線</button>'+
+        (isCompanyRole()?'<button class="btn warn small-btn" onclick="deleteGuardRow(\'patrol_routes\',\''+r.id+'\')">刪除</button>':"")+'</div>':"")+'</article>';
+    }).join(""):emptyState("🚶","暫時冇巡邏路線。"))+'</div>';
+  /* 訪客 */
+  h+='<div class="card"><h3>🧑‍🤝‍🧑 訪客登記</h3><div class="btn-row"><button class="btn" onclick="openVisitor()">➕ 登記訪客</button></div>'+
+    (visitors.length?visitors.slice(0,30).map(v=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(v.visitorName)+'</strong> '+
+      '<span class="badge '+(v.status==="in"?"pri-high":"st-completed")+'">'+(v.status==="in"?"在場":"已離場")+'</span>'+
+      '<p class="small">📍 '+esc(site(v.siteId).name)+(v.visitorCompany?" · "+esc(v.visitorCompany):"")+(v.purpose?" · "+esc(v.purpose):"")+(v.hostName?" · 探訪 "+esc(v.hostName):"")+(v.badgeNo?" · 訪客證 "+esc(v.badgeNo):"")+'<br>入場 '+esc(v.inAt)+(v.outAt?" · 離場 "+esc(v.outAt):"")+'</p>'+
+      (v.status==="in"?'<button class="btn secondary small-btn" onclick="visitorOut(\''+v.id+'\')">🚪 訪客離場</button>':"")+'</article>').join("")
+      :emptyState("🧑‍🤝‍🧑","暫時冇訪客登記。"))+'</div>';
+  /* 事故 */
+  h+='<div class="card"><h3>🚨 事故報告</h3><div class="btn-row"><button class="btn" onclick="openIncident()">➕ 新增事故</button></div>'+
+    (incidents.length?incidents.slice(0,30).map(i=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(i.title)+'</strong> '+
+      '<span class="badge '+(i.severity==="high"?"pri-urgent":i.severity==="medium"?"pri-high":"st-unassigned")+'">'+({low:"低",medium:"中",high:"高"}[i.severity]||i.severity)+'</span> '+
+      '<span class="badge">'+({open:"待處理",followup:"跟進中",closed:"已結案"}[i.status]||i.status)+'</span>'+
+      '<p class="small">📍 '+esc(site(i.siteId).name)+' · '+esc(i.category)+' · '+esc(i.occurredAt)+(i.reportedBy&&person(i.reportedBy)?" · 報告 "+esc(person(i.reportedBy).name):"")+'</p>'+
+      (i.description?'<p>'+esc(i.description)+'</p>':"")+(i.actionTaken?'<p class="small">處理：'+esc(i.actionTaken)+'</p>':"")+
+      (i.status!=="closed"?'<div class="btn-row"><button class="btn secondary small-btn" onclick="incidentStatus(\''+i.id+'\',\'followup\')">跟進中</button>'+
+      '<button class="btn secondary small-btn" onclick="incidentStatus(\''+i.id+'\',\'closed\')">結案</button></div>':"")+'</article>').join("")
+      :emptyState("🚨","暫時冇事故報告。"))+'</div>';
+  /* 交更 */
+  h+='<div class="card"><h3>🔄 交更記錄</h3><div class="btn-row"><button class="btn" onclick="openHandover()">➕ 新增交更</button></div>'+
+    (handovers.length?handovers.slice(0,30).map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(x.shift)+'</strong> <span class="badge">'+esc(site(x.siteId).name)+'</span>'+
+      '<p class="small">'+esc(x.handoverAt)+(x.fromProfile&&person(x.fromProfile)?" · 交更 "+esc(person(x.fromProfile).name):"")+
+      ((x.toProfile&&person(x.toProfile))?" → 接更 "+esc(person(x.toProfile).name):x.toName?" → 接更 "+esc(x.toName):"")+'</p>'+
+      (x.summary?'<p>'+esc(x.summary)+'</p>':"")+(x.pendingItems?'<p class="small">📌 待跟進：'+esc(x.pendingItems)+'</p>':"")+
+      (x.keysEquipment?'<p class="small">🔑 鎖匙／裝備：'+esc(x.keysEquipment)+'</p>':"")+'</article>').join("")
+      :emptyState("🔄","暫時冇交更記錄。"))+'</div>';
+  /* 牌照 */
+  h+='<div class="card"><h3>🪪 牌照到期提醒</h3>'+
+    (canLicense?'<div class="btn-row"><button class="btn" onclick="openGuardLicense()">➕ 新增牌照</button></div>':"")+
+    (licenses.length?licenses.map(x=>{const d=licenseDaysLeft(x.expiryDate);
+      return '<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(person(x.profileId)?person(x.profileId).name:"—")+'</strong> · '+esc(x.licenseType)+
+      (x.licenseNo?"（"+esc(x.licenseNo)+"）":"")+' '+(d!==null&&d<0?'<span class="badge pri-urgent">已逾期</span>':d!==null&&d<=30?'<span class="badge pri-high">'+d+' 日後到期</span>':'<span class="badge st-completed">有效</span>')+
+      '<p class="small">到期日 '+(x.expiryDate||"—")+(x.note?" · "+esc(x.note):"")+'</p>'+
+      (canLicense?'<div class="btn-row"><button class="btn secondary small-btn" onclick="openGuardLicense(\''+x.id+'\')">✏️ 修改</button>'+
+      '<button class="btn warn small-btn" onclick="deleteGuardRow(\'guard_licenses\',\''+x.id+'\')">刪除</button></div>':"")+'</article>';}).join("")
+      :emptyState("🪪","暫時冇牌照記錄。"))+'</div>';
+  return h;
+}
+function guardDemoSave(){ save(); render(); }
+async function guardInsert(table,payload,demoList,demoObj){
+  if(MODE==="demo"){ state[demoList].unshift(demoObj); closeModal(); guardDemoSave(); toast("已儲存（示範模式）。"); return true; }
+  const {error}=await sb.from(table).insert(payload);
+  if(error){ cloudFail(error); return false; }
+  closeModal(); await refreshCloud(); toast("已儲存。"); return true;
+}
+function openPatrolRoute(id){
+  const r=id?(state.patrolRoutes||[]).find(x=>x.id===id):null;
+  openModal(modalHead(r?"修改巡邏路線":"新增巡邏路線")+'<div class="form-error" id="formError"></div>'+
+    '<label class="field">地盤 <span class="req">*</span><select id="grSite">'+guardSiteOptions(r?r.siteId:"")+'</select></label>'+
+    '<label class="field">路線名稱 <span class="req">*</span><input id="grName" value="'+esc(r?r.name:"")+'" placeholder="例如：大堂及停車場巡邏路線"></label>'+
+    '<label class="field">巡邏頻率<select id="grFreq">'+["每更一次","每更兩次","每小時一次","每兩小時一次"].map(x=>'<option'+(r&&r.frequency===x?" selected":"")+'>'+x+'</option>').join("")+'</select></label>'+
+    '<label class="field">巡更點（每行一個：名稱|編號|位置）<textarea id="grPoints" rows="5" placeholder="大堂入口|CP-01|地下大堂">'+
+      esc(r?(r.checkpoints||[]).map(c=>[c.name,c.code||"",c.location||""].join("|")).join("\n"):"")+'</textarea></label>'+
+    '<label class="field">說明<textarea id="grDesc">'+esc(r?r.description:"")+'</textarea></label>'+
+    '<div class="btn-row"><button class="btn" onclick="savePatrolRoute('+(r?"'"+r.id+"'":"null")+')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function savePatrolRoute(id){
+  const name=$("grName").value.trim(); if(!name){ formError("請填路線名稱。"); return; }
+  const checkpoints=$("grPoints").value.split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{
+    const p=line.split("|").map(x=>x.trim()); return {name:p[0]||"",code:p[1]||"",location:p[2]||""};}).filter(c=>c.name);
+  const payload={site_id:$("grSite").value,name,description:$("grDesc").value.trim(),frequency:$("grFreq").value,checkpoints,is_active:true};
+  if(MODE==="demo"){
+    if(id) Object.assign(state.patrolRoutes.find(x=>x.id===id),{siteId:payload.site_id,name,description:payload.description,frequency:payload.frequency,checkpoints});
+    else state.patrolRoutes.unshift({id:"PR"+Date.now(),siteId:payload.site_id,name,description:payload.description,frequency:payload.frequency,checkpoints,isActive:true});
+    closeModal(); guardDemoSave(); toast("路線已儲存（示範模式）。"); return;
+  }
+  const q=id?sb.from("patrol_routes").update(payload).eq("id",id):sb.from("patrol_routes").insert(Object.assign({created_by:me().id},payload));
+  const {error}=await q; if(error){ cloudFail(error); return; }
+  closeModal(); await refreshCloud(); toast("路線已儲存。");
+}
+function openPatrolCheck(routeId,cpIdx){
+  const r=(state.patrolRoutes||[]).find(x=>x.id===routeId); if(!r) return;
+  const cp=(r.checkpoints||[])[cpIdx]||{}; const cpName=cp.name||"", cpCode=cp.code||"";
+  openModal(modalHead("巡更點打點")+'<div class="form-error" id="formError"></div>'+
+    '<p><strong>📍 '+esc(cpName)+'</strong>'+(cpCode?"（"+esc(cpCode)+"）":"")+' · '+esc(site(r.siteId).name)+'</p>'+
+    '<label class="field">狀態<select id="pcStatus"><option value="ok">✅ 正常</option><option value="abnormal">⚠️ 異常</option></select></label>'+
+    '<label class="field">備註<textarea id="pcNote" placeholder="異常請寫明情況"></textarea></label>'+
+    '<div class="btn-row"><button class="btn" onclick="savePatrolCheck(\''+routeId+'\','+cpIdx+')">✅ 確認打點</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function savePatrolCheck(routeId,cpIdx){
+  const r=(state.patrolRoutes||[]).find(x=>x.id===routeId);
+  const cp=(r.checkpoints||[])[cpIdx]||{}; const cpName=cp.name||"", cpCode=cp.code||"";
+  await guardInsert("patrol_records",
+    {route_id:routeId,site_id:r.siteId,profile_id:me().id,checkpoint_name:cpName,checkpoint_code:cpCode,status:$("pcStatus").value,note:$("pcNote").value.trim()},
+    "patrolRecords",{id:"PREC"+Date.now(),routeId,siteId:r.siteId,profileId:me().id,checkpointName:cpName,checkpointCode:cpCode,status:$("pcStatus").value,note:$("pcNote").value.trim(),recordedAt:todayStr()+" "+nowTime()});
+}
+function openVisitor(){
+  openModal(modalHead("登記訪客")+'<div class="form-error" id="formError"></div>'+
+    '<label class="field">地盤 <span class="req">*</span><select id="vsSite">'+guardSiteOptions("")+'</select></label>'+
+    '<label class="field">訪客姓名 <span class="req">*</span><input id="vsName"></label>'+
+    '<label class="field">訪客公司<input id="vsCompany"></label>'+
+    '<label class="field">電話<input id="vsPhone" inputmode="tel"></label>'+
+    '<label class="field">到訪目的<input id="vsPurpose" placeholder="例如：維修、送貨、開會"></label>'+
+    '<label class="field">探訪對象<input id="vsHost"></label>'+
+    '<label class="field">訪客證編號<input id="vsBadge" placeholder="例如：V-001"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveVisitor()">登記入場</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveVisitor(){
+  const name=$("vsName").value.trim(); if(!name){ formError("請填訪客姓名。"); return; }
+  await guardInsert("visitor_logs",
+    {site_id:$("vsSite").value,visitor_name:name,visitor_company:$("vsCompany").value.trim(),phone:$("vsPhone").value.trim(),purpose:$("vsPurpose").value.trim(),host_name:$("vsHost").value.trim(),badge_no:$("vsBadge").value.trim(),status:"in",recorded_by:me().id},
+    "visitorLogs",{id:"V"+Date.now(),siteId:$("vsSite").value,visitorName:name,visitorCompany:$("vsCompany").value.trim(),phone:$("vsPhone").value.trim(),purpose:$("vsPurpose").value.trim(),hostName:$("vsHost").value.trim(),badgeNo:$("vsBadge").value.trim(),status:"in",inAt:todayStr()+" "+nowTime(),outAt:""});
+}
+async function visitorOut(id){
+  if(MODE==="demo"){ const v=state.visitorLogs.find(x=>x.id===id); if(v){v.status="out";v.outAt=todayStr()+" "+nowTime();} guardDemoSave(); toast("訪客已離場（示範模式）。"); return; }
+  const {error}=await sb.from("visitor_logs").update({status:"out",out_at:new Date().toISOString()}).eq("id",id);
+  if(error){ cloudFail(error); return; } await refreshCloud(); toast("訪客已離場。");
+}
+function openIncident(){
+  openModal(modalHead("新增事故報告")+'<div class="form-error" id="formError"></div>'+
+    '<label class="field">地盤 <span class="req">*</span><select id="incSite">'+guardSiteOptions("")+'</select></label>'+
+    '<label class="field">事故標題 <span class="req">*</span><input id="incTitle"></label>'+
+    '<label class="field">類別<select id="incCat">'+["設施","治安","火警/消防","水浸/漏水","受傷","投訴","其他"].map(x=>'<option>'+x+'</option>').join("")+'</select></label>'+
+    '<label class="field">嚴重程度<select id="incSev"><option value="low">低</option><option value="medium" selected>中</option><option value="high">高</option></select></label>'+
+    '<label class="field">事故詳情<textarea id="incDesc"></textarea></label>'+
+    '<label class="field">已採取行動<textarea id="incAction" placeholder="例如：已圍封、通知管理處/警方"></textarea></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveIncident()">提交報告</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveIncident(){
+  const title=$("incTitle").value.trim(); if(!title){ formError("請填事故標題。"); return; }
+  await guardInsert("incident_reports",
+    {site_id:$("incSite").value,title,category:$("incCat").value,severity:$("incSev").value,description:$("incDesc").value.trim(),action_taken:$("incAction").value.trim(),status:"open",reported_by:me().id},
+    "incidentReports",{id:"INC"+Date.now(),siteId:$("incSite").value,title,category:$("incCat").value,severity:$("incSev").value,description:$("incDesc").value.trim(),actionTaken:$("incAction").value.trim(),status:"open",reportedBy:me().id,occurredAt:todayStr()+" "+nowTime()});
+}
+async function incidentStatus(id,status){
+  if(MODE==="demo"){ const i=state.incidentReports.find(x=>x.id===id); if(i)i.status=status; guardDemoSave(); toast("事故狀態已更新（示範模式）。"); return; }
+  const {error}=await sb.from("incident_reports").update({status}).eq("id",id);
+  if(error){ cloudFail(error); return; } await refreshCloud(); toast("事故狀態已更新。");
+}
+function openHandover(){
+  const people=scopedPeople().filter(p=>p.isActive!==false);
+  openModal(modalHead("新增交更記錄")+'<div class="form-error" id="formError"></div>'+
+    '<label class="field">地盤 <span class="req">*</span><select id="hoSite">'+guardSiteOptions("")+'</select></label>'+
+    '<label class="field">更份<select id="hoShift">'+["早更","中更","夜更"].map(x=>'<option>'+x+'</option>').join("")+'</select></label>'+
+    '<label class="field">接更同事<select id="hoTo"><option value="">未指定（下面填名）</option>'+
+      people.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join("")+'</select></label>'+
+    '<label class="field">接更同事姓名（如未有帳戶）<input id="hoToName"></label>'+
+    '<label class="field">交更摘要<textarea id="hoSummary" placeholder="本更運作情況"></textarea></label>'+
+    '<label class="field">待跟進事項<textarea id="hoPending"></textarea></label>'+
+    '<label class="field">鎖匙／裝備點算<textarea id="hoKeys" placeholder="例如：大門鎖匙一串、對講機兩部"></textarea></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveHandover()">儲存交更</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveHandover(){
+  await guardInsert("handover_logs",
+    {site_id:$("hoSite").value,shift:$("hoShift").value,from_profile:me().id,to_profile:$("hoTo").value||null,to_name:$("hoToName").value.trim(),summary:$("hoSummary").value.trim(),pending_items:$("hoPending").value.trim(),keys_equipment:$("hoKeys").value.trim(),created_by:me().id},
+    "handoverLogs",{id:"HO"+Date.now(),siteId:$("hoSite").value,shift:$("hoShift").value,fromProfile:me().id,toProfile:$("hoTo").value,toName:$("hoToName").value.trim(),summary:$("hoSummary").value.trim(),pendingItems:$("hoPending").value.trim(),keysEquipment:$("hoKeys").value.trim(),handoverAt:todayStr()+" "+nowTime()});
+}
+function openGuardLicense(id){
+  const x=id?(state.guardLicenses||[]).find(v=>v.id===id):null;
+  const people=(isCompanyRole()||isHrRole()?state.people:scopedPeople()).filter(p=>p.isActive!==false&&p.role!=="client");
+  openModal(modalHead(x?"修改牌照":"新增牌照")+'<div class="form-error" id="formError"></div>'+
+    '<label class="field">保安員 <span class="req">*</span><select id="glPerson">'+
+      people.map(p=>'<option value="'+p.id+'"'+(x&&x.profileId===p.id?" selected":"")+'>'+esc(p.name)+'</option>').join("")+'</select></label>'+
+    '<label class="field">牌照種類<input id="glType" value="'+esc(x?x.licenseType:"保安員許可證")+'"></label>'+
+    '<label class="field">牌照編號<input id="glNo" value="'+esc(x?x.licenseNo:"")+'"></label>'+
+    '<label class="field">到期日 <span class="req">*</span><input type="date" id="glExpiry" value="'+esc(x?x.expiryDate:"")+'"></label>'+
+    '<label class="field">備註<textarea id="glNote">'+esc(x?x.note:"")+'</textarea></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveGuardLicense('+(x?"'"+x.id+"'":"null")+')">儲存</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function saveGuardLicense(id){
+  if(!$("glExpiry").value){ formError("請填到期日。"); return; }
+  const payload={profile_id:$("glPerson").value,license_type:$("glType").value.trim()||"保安員許可證",license_no:$("glNo").value.trim(),expiry_date:$("glExpiry").value,note:$("glNote").value.trim()};
+  if(MODE==="demo"){
+    if(id) Object.assign(state.guardLicenses.find(x=>x.id===id),{profileId:payload.profile_id,licenseType:payload.license_type,licenseNo:payload.license_no,expiryDate:payload.expiry_date,note:payload.note});
+    else state.guardLicenses.unshift({id:"GL"+Date.now(),profileId:payload.profile_id,licenseType:payload.license_type,licenseNo:payload.license_no,issueDate:"",expiryDate:payload.expiry_date,note:payload.note});
+    closeModal(); guardDemoSave(); toast("牌照已儲存（示範模式）。"); return;
+  }
+  const q=id?sb.from("guard_licenses").update(payload).eq("id",id):sb.from("guard_licenses").insert(payload);
+  const {error}=await q; if(error){ cloudFail(error); return; }
+  closeModal(); await refreshCloud(); toast("牌照已儲存。");
+}
+async function deleteGuardRow(table,id){
+  if(!confirm("確定刪除呢條記錄？")) return;
+  const map={patrol_routes:"patrolRoutes",guard_licenses:"guardLicenses"};
+  if(MODE==="demo"){ const k=map[table]; if(k) state[k]=state[k].filter(x=>x.id!==id); guardDemoSave(); toast("已刪除（示範模式）。"); return; }
+  const {error}=await sb.from(table).delete().eq("id",id);
+  if(error){ cloudFail(error); return; } await refreshCloud(); toast("已刪除。");
+}
 function viewSafety(){
   if(!["admin","director","management","supervisor"].includes(me().role))
     return emptyState("🔒","安全巡查只限主管、管理層及董事。");
@@ -6164,7 +6415,7 @@ function exportSafetyReport(sel){
 const BACKUP_TABLES = ["companies","profiles","clients","sites","locations","work_orders","order_events","attendance",
   "schedules","queue_items","resources","inventory_movements","kb_articles","kb_reads","documents",
   "notifications","permissions","leave_requests","work_records","company_posts","tenders",
-  "safety_inspections","safety_actions","employee_private","payroll_records","payroll_shifts","audit_logs","platform_settings","billing_records"];
+  "safety_inspections","safety_actions","patrol_routes","patrol_records","visitor_logs","incident_reports","handover_logs","guard_licenses","employee_private","payroll_records","payroll_shifts","audit_logs","platform_settings","billing_records"];
 /* ---------- 公司標誌（白牌） ---------- */
 function companyLogoHtml(c,size){
   const name=(c&&(c.brandName||c.brand_name||c.name))||"2519 Culture";
@@ -6231,6 +6482,8 @@ function companySettingsHtml(){
     '<br>國家包：'+esc(pack.name)+' · '+esc(pack.social.name)+
     ' 僱員 '+Math.round(pack.social.employeeRate*100)+'% / 僱主 '+Math.round(pack.social.employerRate*100)+
     '%（參考值，公司可按當地法例核實）</p>'+
+    '<label class="field">公司行業<select id="coIndustry">'+
+    [["cleaning","🧹 清潔公司"],["security","🛡️ 保安公司（顯示巡邏／訪客／事故／交更／牌照模組）"]].map(x=>'<option value="'+x[0]+'"'+((c.industry||"cleaning")===x[0]?" selected":"")+'>'+x[1]+'</option>').join("")+'</select></label>'+
     '<label class="field">'+tr('company.country')+'<select id="coCountry" onchange="companyCountryChanged()">'+
     Object.keys(COUNTRY_PACKS).map(k=>'<option value="'+k+'"'+((c.country||"HK")===k?" selected":"")+'>'+esc(COUNTRY_PACKS[k].name)+'</option>').join("")+'</select></label>'+
     '<label class="field">'+tr('company.name')+'<input id="coName" value="'+esc(c.name||"")+'"></label>'+
@@ -6292,7 +6545,7 @@ function companyCountryChanged(){
 async function saveCompanySettings(){
   const payload={name:$("coName").value.trim(),brand_name:$("coBrand").value.trim(),
     primary_color:$("coColor").value,currency:$("coCurrency").value,
-    timezone:$("coTimezone").value.trim(),default_lang:$("coLang").value,country:$("coCountry").value,
+    timezone:$("coTimezone").value.trim(),default_lang:$("coLang").value,country:$("coCountry").value,industry:$("coIndustry").value,
     logo_data:ui.coLogoData!==undefined?ui.coLogoData:((currentCompany()||{}).logoData||"")};
   if(!payload.name){ toast("請填公司名稱。","error"); return; }
   if(MODE==="cloud"){
@@ -6304,7 +6557,7 @@ async function saveCompanySettings(){
     await refreshCloud(); toast("公司設定已儲存。"); return;
   }
   Object.assign(state.company,{name:payload.name,brandName:payload.brand_name,logoData:payload.logo_data,primaryColor:payload.primary_color,
-    currency:payload.currency,timezone:payload.timezone,defaultLang:payload.default_lang,country:payload.country});
+    currency:payload.currency,timezone:payload.timezone,defaultLang:payload.default_lang,country:payload.country,industry:payload.industry});
   save(); render(); toast("公司設定已儲存（示範模式）。");
 }
 /* ---------- 第三階段：平台管理（平台管理員專用，暫以 admin 角色） ---------- */
@@ -6315,7 +6568,7 @@ const MODULE_LABEL = {hr:"👥 人事/HR",materials:"🧴 物資",equipment:"�
 const SHOW_ALT_PAYMENTS=false;
 const DEFAULT_PRICING={stripePk:"pk_live_51Ulhci8UdkHe1OFu73T3IJQtHOqhhBsK25fFOQ4xwGO5bT795jMdFfk75snv7gCo8zarH3iXVi0ZqMzZA3b0qpQa00FIktWYMS",stripeLinks:{basic:"https://buy.stripe.com/6oU8wJfg6d6kg3reqpdAk01",pro:"https://buy.stripe.com/4gM4gt0lc7M018xbeddAk02",enterprise:"https://buy.stripe.com/3cI9ANgkac2g8AZfutdAk03"},stripeLink:"https://buy.stripe.com/4gM4gt0lc7M018xbeddAk02",fpsId:"135153765",annualDiscount:0.8,fx:{HKD:1,THB:4.4,SGD:0.17,MYR:0.57,CNY:0.92,USD:0.13,IDR:2050,VND:3250,EUR:0.12,AED:0.47,SAR:0.48},backend:{plan:"free",photoGB:1,dataMB:500},plans:{
  trial:{price:0,priceUSD:0,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"30天免費試用（全模組）"},
- basic:{price:30,priceUSD:4,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","safety","analytics"],desc:"打卡、工單、人事、物資"},
+ basic:{price:30,priceUSD:4,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","safety","guard","analytics"],desc:"打卡、工單、人事、物資"},
  pro:{price:50,priceUSD:6.5,maxEmployees:300,storageGB:20,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"全模組連成本分析同投標"},
  enterprise:{price:80,priceUSD:10,maxEmployees:1000,storageGB:100,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"全模組、優先支援、自訂品牌"}}};
 const DEFAULT_STORAGE_GB={trial:1,basic:5,pro:20,enterprise:100};
@@ -8794,6 +9047,12 @@ async function loadCloudData(){
     workRecords: sb.from("work_records").select("*").order("work_date",{ascending:false}).limit(500),
     payroll: sb.from("payroll_records").select("*").order("period",{ascending:false}).limit(500),
     payrollShifts: sb.from("payroll_shifts").select("*").order("work_date",{ascending:false}).limit(1000),
+    patrolRoutes: sb.from("patrol_routes").select("*").order("created_at",{ascending:false}).limit(200),
+    patrolRecords: sb.from("patrol_records").select("*").order("recorded_at",{ascending:false}).limit(500),
+    visitorLogs: sb.from("visitor_logs").select("*").order("in_at",{ascending:false}).limit(500),
+    incidentReports: sb.from("incident_reports").select("*").order("occurred_at",{ascending:false}).limit(500),
+    handoverLogs: sb.from("handover_logs").select("*").order("handover_at",{ascending:false}).limit(500),
+    guardLicenses: sb.from("guard_licenses").select("*").order("expiry_date",{ascending:true}).limit(500),
     employeePrivate: sb.from("employee_private").select("profile_id,salary,payment_method,bank_name,bank_account,employment_type,daily_rate,mpf_exempt")
   };
   const keys = Object.keys(queries);
@@ -8830,11 +9089,11 @@ async function loadCloudData(){
     company: myCompanyRow ? {id:myCompanyRow.id,name:myCompanyRow.name,brandName:myCompanyRow.brand_name||myCompanyRow.name,
       logoText:myCompanyRow.logo_text||"",logoData:myCompanyRow.logo_data||"",primaryColor:myCompanyRow.primary_color||"#22c55e",
       currency:myCompanyRow.currency||"HKD",timezone:myCompanyRow.timezone||"Asia/Hong_Kong",
-      defaultLang:myCompanyRow.default_lang||"zh-Hant",country:myCompanyRow.country||"HK",plan:myCompanyRow.plan||"trial",
+      defaultLang:myCompanyRow.default_lang||"zh-Hant",country:myCompanyRow.country||"HK",plan:myCompanyRow.plan||"trial",industry:myCompanyRow.industry||"cleaning",
       isActive:myCompanyRow.is_active!==false,adminEmail:myCompanyRow.admin_email||"",
       trialEndsAt:myCompanyRow.trial_ends_at||null,subscriptionEndsAt:myCompanyRow.subscription_ends_at||null,
       maxEmployees:myCompanyRow.max_employees||50,modules:myCompanyRow.modules||null,inviteCode:myCompanyRow.invite_code||""}
-      : {id:null,name:"2519 Culture",brandName:"2519 Culture",logoText:"2519 Culture",logoData:"",primaryColor:"#22c55e",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial",isActive:true,maxEmployees:100,modules:null},
+      : {id:null,name:"2519 Culture",brandName:"2519 Culture",logoText:"2519 Culture",logoData:"",primaryColor:"#22c55e",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial",industry:"cleaning",isActive:true,maxEmployees:100,modules:null},
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
       latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null, supervisorId:s.supervisor_id||null,contractFee:Number(s.contract_monthly_fee||0)})),
     clients: (rows.clients||[]).map(c=>({id:c.id,name:c.name,contactName:c.contact_name||"",contactPhone:c.contact_phone||"",isActive:c.is_active})),
@@ -8907,6 +9166,12 @@ async function loadCloudData(){
     workRecords: rows.workRecords.map(r=>({id:r.id, personId:r.profile_id, siteId:r.site_id,
       item:r.item, location:r.location||"", locationId:r.location_id||null, content:r.content||"",
       date:r.work_date, time:(r.work_time||"").slice(0,5), photoPaths:r.photo_paths||[]})),
+    patrolRoutes:(rows.patrolRoutes||[]).map(r=>({id:r.id,siteId:r.site_id,name:r.name,description:r.description||"",checkpoints:Array.isArray(r.checkpoints)?r.checkpoints:[],frequency:r.frequency||"",isActive:r.is_active!==false,createdBy:r.created_by})),
+    patrolRecords:(rows.patrolRecords||[]).map(r=>({id:r.id,routeId:r.route_id,siteId:r.site_id,profileId:r.profile_id,checkpointName:r.checkpoint_name||"",checkpointCode:r.checkpoint_code||"",status:r.status,note:r.note||"",photoPaths:r.photo_paths||[],recordedAt:fmtStamp(r.recorded_at)})),
+    visitorLogs:(rows.visitorLogs||[]).map(r=>({id:r.id,siteId:r.site_id,visitorName:r.visitor_name,visitorCompany:r.visitor_company||"",phone:r.phone||"",purpose:r.purpose||"",hostName:r.host_name||"",badgeNo:r.badge_no||"",status:r.status,inAt:fmtStamp(r.in_at),outAt:r.out_at?fmtStamp(r.out_at):"",recordedBy:r.recorded_by})),
+    incidentReports:(rows.incidentReports||[]).map(r=>({id:r.id,siteId:r.site_id,title:r.title,category:r.category||"其他",severity:r.severity,description:r.description||"",actionTaken:r.action_taken||"",status:r.status,reportedBy:r.reported_by,occurredAt:fmtStamp(r.occurred_at),photoPaths:r.photo_paths||[]})),
+    handoverLogs:(rows.handoverLogs||[]).map(r=>({id:r.id,siteId:r.site_id,shift:r.shift||"",fromProfile:r.from_profile,toProfile:r.to_profile,toName:r.to_name||"",summary:r.summary||"",pendingItems:r.pending_items||"",keysEquipment:r.keys_equipment||"",handoverAt:fmtStamp(r.handover_at)})),
+    guardLicenses:(rows.guardLicenses||[]).map(r=>({id:r.id,profileId:r.profile_id,licenseType:r.license_type||"",licenseNo:r.license_no||"",issueDate:r.issue_date||"",expiryDate:r.expiry_date||"",note:r.note||""})),
     permissions,
     counters:{task:0, notif:0, req:0, sched:0, person:0}
   };
