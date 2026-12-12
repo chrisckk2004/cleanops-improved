@@ -1095,5 +1095,18 @@ box.querySelector('#aiChatForm').onsubmit=function(e){e.preventDefault();var i=b
 <script>
 document.getElementById('copySiteLink').onclick=function(){var u='https://2519culture.com/';var m=document.getElementById('copySiteMsg');function ok(){m.textContent=((typeof LT==='function')?LT('✅ 連結已複製：'):'✅ 連結已複製：')+u;}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(ok,function(){window.prompt((typeof LT==='function')?LT('複製連結'):'複製連結',u);});}else{window.prompt((typeof LT==='function')?LT('複製連結'):'複製連結',u);}};
 </script>
+<script>
+/* 訪問統計：匿名記錄一次（只記頁面/語言/時區/來源網站，唔記IP同個人資料） */
+(function(){try{
+  var page=location.pathname.indexOf('landing')>=0?'landing':'home';
+  var k='xinfa-pv-'+page; if(sessionStorage.getItem(k))return; sessionStorage.setItem(k,'1');
+  var lang=''; try{lang=localStorage.getItem('xinfa-landing-lang')||navigator.language||'';}catch(e){}
+  var tz=''; try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
+  var ref=''; try{ref=document.referrer?new URL(document.referrer).hostname:'';}catch(e){}
+  fetch('https://yndrpcaaveyalbprkmfx.supabase.co/rest/v1/page_views',{method:'POST',keepalive:true,
+    headers:{'apikey':'sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Authorization':'Bearer sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Content-Type':'application/json','Prefer':'return=minimal'},
+    body:JSON.stringify({page:page,lang:String(lang).slice(0,20),country_hint:tz.slice(0,60),referrer:ref.slice(0,300)})}).catch(function(){});
+}catch(e){}})();
+</script>
 </body>
 </html>
