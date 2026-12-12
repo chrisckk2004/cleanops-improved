@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2519 — 清潔及外圍隊工作管理系統</title>
-<meta name="theme-color" content="#0284c7">
+<meta name="theme-color" content="#bae6fd">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -36,21 +36,21 @@ p{margin:.35rem 0}
 .muted{color:var(--muted)}
 
 /* ---------- header ---------- */
-header{position:sticky;top:0;z-index:40;background:linear-gradient(120deg,#075985,var(--navy) 60%,#0284c7);color:#fff;padding:.55rem .9rem;
+header{position:sticky;top:0;z-index:40;background:linear-gradient(120deg,#e0f2fe,#bae6fd 60%,#7dd3fc);color:#075985;border-bottom:1px solid #7dd3fc;padding:.55rem .9rem;
   display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
 .logo{font-weight:800;font-size:1.05rem;letter-spacing:.02em;white-space:nowrap;display:inline-flex;align-items:center;gap:.5rem}
 .logo img{height:38px;width:auto;max-width:min(220px,52vw);border-radius:8px;object-fit:contain;background:#fff;padding:3px 6px}
-.logo span{color:#7dd3fc}
+.logo span{color:#0284c7}
 .demo-badge{background:#f2b705;color:#3a2c00;font-size:.72rem;font-weight:700;border-radius:999px;padding:.12rem .55rem;white-space:nowrap}
 .header-spacer{flex:1}
 .role-switch{display:flex;align-items:center;gap:.45rem;font-size:.85rem}
 .role-switch select{border:none;border-radius:8px;padding:.42rem .5rem;background:#fff;color:var(--text);max-width:46vw}
-.bell{position:relative;background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:10px;
+.bell{position:relative;background:rgba(255,255,255,.7);color:#075985;border:none;border-radius:10px;
   padding:.42rem .65rem;font-size:.9rem;display:flex;align-items:center;gap:.35rem}
 .bell .count{background:var(--red);color:#fff;border-radius:999px;font-size:.72rem;font-weight:700;
   min-width:1.25rem;height:1.25rem;display:inline-flex;align-items:center;justify-content:center;padding:0 .3rem}
-.identity{width:100%;font-size:.85rem;color:#bae6fd}
-.identity strong{color:#fff}
+.identity{width:100%;font-size:.85rem;color:#0369a1}
+.identity strong{color:#075985}
 
 /* ---------- layout ---------- */
 main{max-width:1080px;margin:0 auto;padding:1rem .9rem 6.5rem}
@@ -81,9 +81,9 @@ nav.bottom button.active{color:var(--teal-dark);font-weight:700;box-shadow:inset
 }
 
 /* ---------- controls ---------- */
-.btn{display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--teal);background:var(--teal);
-  color:#fff;border-radius:10px;padding:.55rem 1rem;font-weight:600;min-height:2.75rem;text-decoration:none}
-.btn:hover{background:var(--teal-dark)}
+.btn{display:inline-flex;align-items:center;gap:.35rem;border:1px solid #38bdf8;background:linear-gradient(135deg,#bae6fd,#7dd3fc);
+  color:#075985;border-radius:10px;padding:.55rem 1rem;font-weight:600;min-height:2.75rem;text-decoration:none}
+.btn:hover{background:#7dd3fc}
 .btn.secondary{background:#fff;color:var(--teal-dark)}
 .btn.secondary:hover{background:var(--teal-light)}
 .btn.danger{background:var(--red);border-color:var(--red)}
@@ -93,7 +93,7 @@ nav.bottom button.active{color:var(--teal-dark);font-weight:700;box-shadow:inset
 .btn-row{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.7rem}
 .chips{display:flex;gap:.45rem;flex-wrap:wrap;margin:.6rem 0}
 .chip{border:1px solid var(--border);background:#fff;border-radius:999px;padding:.38rem .85rem;font-size:.9rem;color:var(--text)}
-.chip.active{background:var(--navy);color:#fff;border-color:var(--navy);font-weight:700}
+.chip.active{background:#bae6fd;color:#075985;border-color:#38bdf8;font-weight:700}
 .toolbar{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;margin:.6rem 0}
 .toolbar input[type=search],.toolbar select{flex:1 1 10rem}
 input[type=text],input[type=search],input[type=date],input[type=time],input[type=number],select,textarea{
@@ -173,7 +173,7 @@ th{background:var(--teal-light);color:var(--navy)}
 .modal-head h2{flex:1;margin:.1rem 0}
 .modal-close{background:#e0f2fe;border:none;border-radius:50%;width:2.4rem;height:2.4rem;font-size:1.1rem;flex:none}
 #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(2rem);bottom:5.5rem;z-index:80;
-  background:var(--navy);color:#fff;border-radius:12px;padding:.75rem 1.1rem;max-width:92vw;text-align:center;
+  background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;border-radius:12px;padding:.75rem 1.1rem;max-width:92vw;text-align:center;
   opacity:0;pointer-events:none;transition:.25s;box-shadow:var(--shadow)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.error{background:var(--red)}
@@ -1518,7 +1518,7 @@ function exportRoster(fmt){
   const w=window.open("","_blank");
   if(!w){ toast("瀏覽器封鎖咗彈出視窗，請允許彈出視窗再試。"); return; }
   w.document.write("<html><head><meta charset='utf-8'><title>出勤列表 "+date+"</title>"+
-    "<style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#075985;color:#fff}</style></head><body>"+
+    "<style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#bae6fd;color:#075985}</style></head><body>"+
     "<h2>2519 — 出勤列表（"+date+"）</h2><table><thead><tr>"+
     head.map(x=>"<th>"+esc(x)+"</th>").join("")+"</tr></thead><tbody>"+
     rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+
@@ -2096,7 +2096,7 @@ function exportPayroll(fmt){
     downloadBlob(csv,"text/csv;charset=utf-8","薪酬報表-"+period+".csv"); toast("已輸出薪酬報表。"); return;
   }
   const w=window.open("","_blank"); if(!w){toast("瀏覽器封鎖彈出視窗。","error");return;}
-  w.document.write("<html><head><meta charset='utf-8'><title>薪酬報表</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;font-size:11px}th,td{border:1px solid #999;padding:4px}th{background:#075985;color:#fff}</style></head><body><h2>2519 — 薪酬報表 "+period+"</h2><table><thead><tr>"+head.map(x=>"<th>"+x+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(String(c))+"</td>").join("")+"</tr>").join("")+"</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.write("<html><head><meta charset='utf-8'><title>薪酬報表</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;font-size:11px}th,td{border:1px solid #999;padding:4px}th{background:#bae6fd;color:#075985}</style></head><body><h2>2519 — 薪酬報表 "+period+"</h2><table><thead><tr>"+head.map(x=>"<th>"+x+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(String(c))+"</td>").join("")+"</tr>").join("")+"</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
 }
 /* ---------- 時段計糧：一日多時段 / 多工種 / 不同薪酬 ---------- */
@@ -2340,7 +2340,7 @@ function exportLabour(fmt){
     list.map(r=>"<tr><td>"+esc(r.name)+"</td><td>"+money(r.cost)+"</td><td>"+pctOf(r.cost,d.total)+"</td><td>"+r.headcount+"</td><td>"+money(r.avg)+"</td></tr>").join("")+"</tbody></table>";
   const w=window.open("","_blank");
   if(!w){toast("瀏覽器封鎖咗彈出視窗，請允許後再試。");return;}
-  w.document.write("<html><head><meta charset='utf-8'><title>人工分析報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#075985;color:#fff}</style></head><body>"+
+  w.document.write("<html><head><meta charset='utf-8'><title>人工分析報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#bae6fd;color:#075985}</style></head><body>"+
     "<h2>2519 — 人工分析報告（"+period+"）</h2>"+
     "<p>人工總成本 <strong>"+money(d.total)+"</strong> · 員工 "+d.byEmp.length+" 人 · 平均每人 "+money(d.avg)+" · 中位數 "+money(d.median)+"</p>"+
     "<p class='small'>成本口徑：計糧實收＋僱主強積金＋時段金額。</p>"+
@@ -3838,7 +3838,7 @@ function exportMaterialCost(fmt){
       (isSite?"<td>"+money(r.stockValue||0)+"</td><td>"+(r.low||0)+"</td>":"<td>"+r.siteCount+"</td><td>"+money(r.avgSite)+"</td>")+"</tr>").join("")+"</tbody></table>";
   const w=window.open("","_blank");
   if(!w){toast("瀏覽器封鎖咗彈出視窗，請允許後再試。");return;}
-  w.document.write("<html><head><meta charset='utf-8'><title>物資成本分析</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#075985;color:#fff}</style></head><body>"+
+  w.document.write("<html><head><meta charset='utf-8'><title>物資成本分析</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#bae6fd;color:#075985}</style></head><body>"+
     "<h2>2519 — 物資成本分析（"+(period==="all"?"全部期間":period)+"）</h2>"+
     "<p>消耗總成本 <strong>"+money(d.total)+"</strong> · 庫存總值 "+money(d.stockValue)+" · 平均每地盤 "+money(d.siteCount?d.total/d.siteCount:0)+"</p>"+
     tbl("每個客戶物資成本",d.byClient,false)+tbl("每個地盤物資成本",d.bySite,true)+
@@ -4172,7 +4172,7 @@ function exportEquipment(fmt){
   }
   const w=window.open("","_blank");
   if(!w){ toast("瀏覽器封鎖咗彈出視窗，請允許後再試。"); return; }
-  w.document.write("<html><head><meta charset='utf-8'><title>設備報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#075985;color:#fff}</style></head><body>"+
+  w.document.write("<html><head><meta charset='utf-8'><title>設備報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#bae6fd;color:#075985}</style></head><body>"+
     "<h2>2519 — 設備報告（"+todayStr()+"）</h2>"+table+
     "<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close();
@@ -4638,7 +4638,7 @@ function exportCost(fmt){
       "<td>"+r.headcount+"</td></tr>").join("")+"</tbody></table>";
   const w=window.open("","_blank");
   if(!w){toast("瀏覽器封鎖咗彈出視窗，請允許後再試。");return;}
-  w.document.write("<html><head><meta charset='utf-8'><title>成本分析月報</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#075985;color:#fff}</style></head><body>"+
+  w.document.write("<html><head><meta charset='utf-8'><title>成本分析月報</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:16px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#bae6fd;color:#075985}</style></head><body>"+
     "<h2>2519 — 成本分析每月報告（"+period+"）</h2>"+
     "<p>總成本 <strong>"+money(d.total)+"</strong> · 人工 "+money(d.labourTotal)+"（"+pctOf(d.labourTotal,d.total)+"）· 物資 "+
     money(d.materialTotal)+"（"+pctOf(d.materialTotal,d.total)+"）· 平均每地盤 "+money(d.siteCount?d.total/d.siteCount:0)+"</p>"+
@@ -7555,11 +7555,11 @@ if ("serviceWorker" in navigator) {
         if (document.getElementById("swUpdateBar")) return;
         const bar = document.createElement("div");
         bar.id = "swUpdateBar";
-        bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:150px;z-index:10000;background:#075985;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 28px rgba(0,0,0,.3);font-size:14px";
+        bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:150px;z-index:10000;background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 28px rgba(0,0,0,.3);font-size:14px";
         bar.innerHTML = "<span style='flex:1'>🔄 有新版本可用</span>";
         const ok = document.createElement("button");
         ok.textContent = "撳此更新";
-        ok.style.cssText = "background:#0369a1;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer";
+        ok.style.cssText = "background:#7dd3fc;color:#075985;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer";
         ok.onclick = () => location.reload();
         const later = document.createElement("button");
         later.textContent = "稍後";
@@ -7606,7 +7606,7 @@ try{
   if(document.getElementById('installCard'))return;
   var card=document.createElement('div');card.id='installCard';
   card.style.cssText='position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:#fff;color:#123;border-radius:16px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);font-size:14px;line-height:1.7';
-  card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b>📱 安裝2519到主畫面</b><button id="installClose" style="background:none;border:none;font-size:18px;cursor:pointer">✕</button></div><div style="margin-top:6px">'+steps+'</div><button id="installOk" style="margin-top:10px;background:#0369a1;color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer">知道了</button>';
+  card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b>📱 安裝2519到主畫面</b><button id="installClose" style="background:none;border:none;font-size:18px;cursor:pointer">✕</button></div><div style="margin-top:6px">'+steps+'</div><button id="installOk" style="margin-top:10px;background:#7dd3fc;color:#075985;border:none;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer">知道了</button>';
   document.body.appendChild(card);
   function dismiss(){try{localStorage.setItem('xinfa-install-dismissed',String(Date.now()));}catch(e){}card.remove();}
   card.querySelector('#installClose').onclick=dismiss;
@@ -7617,20 +7617,20 @@ try{
 </script>
 
 <style>
-#aiChatBtn{position:fixed;right:16px;bottom:84px;z-index:9998;background:#0369a1;color:#fff;border:none;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
+#aiChatBtn{position:fixed;right:16px;bottom:84px;z-index:9998;background:linear-gradient(135deg,#bae6fd,#7dd3fc);color:#075985;border:none;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
 #aiChatBox{position:fixed;right:12px;bottom:142px;z-index:9999;width:min(360px,calc(100vw - 24px));max-height:70vh;display:none;flex-direction:column;background:#fff;color:#123;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden;font-size:14px}
 #aiChatBox.open{display:flex}
-#aiChatHead{background:#0369a1;color:#fff;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+#aiChatHead{background:#bae6fd;color:#075985;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
 #aiChatHead button{background:none;border:none;color:#fff;font-size:18px;cursor:pointer}
 #aiChatMsgs{padding:12px;overflow-y:auto;flex:1;background:#f0f9ff}
 .aiMsg{margin:6px 0;padding:9px 12px;border-radius:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
 .aiMsg.bot{background:#e0f2fe;margin-right:32px}
-.aiMsg.me{background:#0369a1;color:#fff;margin-left:32px}
+.aiMsg.me{background:#bae6fd;color:#075985;margin-left:32px}
 #aiChatQuick{padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;background:#fff;border-top:1px solid #bae6fd}
 #aiChatQuick button{border:1px solid #0369a1;color:#0369a1;background:#fff;border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer}
 #aiChatForm{display:flex;border-top:1px solid #bae6fd}
 #aiChatInput{flex:1;border:none;padding:12px;font-size:14px;outline:none}
-#aiChatSend{background:#0369a1;color:#fff;border:none;padding:0 18px;font-weight:700;cursor:pointer}
+#aiChatSend{background:#7dd3fc;color:#075985;border:none;padding:0 18px;font-weight:700;cursor:pointer}
 </style>
 
 <script>
