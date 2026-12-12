@@ -1084,7 +1084,7 @@ function submitTrial(ev){
   try{fetch('https://yndrpcaaveyalbprkmfx.supabase.co/rest/v1/trial_leads',{method:'POST',
     headers:{'apikey':'sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Authorization':'Bearer sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Content-Type':'application/json','Prefer':'return=minimal'},
     body:JSON.stringify({company_name:company,contact_name:contact,contact:way,
-      employees:parseInt(data.staff,10)||null,country:data.country,modules:['行業:'+(industry==='security'?'保安公司':'清潔公司')].concat(modules).join(','),trial_code:code,
+      employees:parseInt(data.staff,10)||null,country:data.country,industry:industry,modules:modules.join(','),trial_code:code,
       logo_data:trialLogoData||null,brand_color:data.brandColor})
   }).catch(function(){});}catch(e){}
   renderTrial();
