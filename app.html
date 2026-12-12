@@ -39,7 +39,7 @@ p{margin:.35rem 0}
 header{position:sticky;top:0;z-index:40;background:linear-gradient(120deg,#075985,var(--navy) 60%,#0284c7);color:#fff;padding:.55rem .9rem;
   display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
 .logo{font-weight:800;font-size:1.05rem;letter-spacing:.02em;white-space:nowrap;display:inline-flex;align-items:center;gap:.5rem}
-.logo img{border-radius:8px;object-fit:cover}
+.logo img{height:38px;width:auto;max-width:min(220px,52vw);border-radius:8px;object-fit:contain;background:#fff;padding:3px 6px}
 .logo span{color:#7dd3fc}
 .demo-badge{background:#f2b705;color:#3a2c00;font-size:.72rem;font-weight:700;border-radius:999px;padding:.12rem .55rem;white-space:nowrap}
 .header-spacer{flex:1}
@@ -188,7 +188,7 @@ th{background:var(--teal-light);color:var(--navy)}
 .auth-wrap{max-width:460px;margin:2rem auto}
 .auth-card{background:#fff;border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:1.4rem}
 .auth-logo{font-size:1.6rem;font-weight:800;color:var(--navy);text-align:center;display:flex;align-items:center;justify-content:center;gap:.6rem}
-.auth-logo img{width:48px;height:48px;border-radius:10px;object-fit:cover}
+.auth-logo img{height:56px;width:auto;max-width:min(300px,80vw);border-radius:10px;object-fit:contain;background:#fff;padding:4px 8px}
 .auth-logo span{color:var(--teal)}
 .auth-tabs{display:flex;gap:.5rem;margin:1rem 0}
 .auth-tabs button{flex:1}
@@ -200,7 +200,7 @@ footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);fo
 </head>
 <body>
 <header>
-  <div class="logo"><img src="logo.png" alt="2519 Culture logo" style="width:36px;height:36px;border-radius:8px;object-fit:cover"><span>2519 Culture</span></div>
+  <div class="logo"><img src="logo.png" alt="2519 Culture"></div>
   <span class="demo-badge" id="modeBadge">載入中…</span>
   <div class="header-spacer"></div>
   <label class="role-switch">🌐 <select id="langSelect" onchange="setLang(this.value)" aria-label="語言 Language">
@@ -1056,6 +1056,7 @@ function viewOverview(){
   const scopeLabel = scope==="company" ? "全公司" : scope==="site" ? esc(site(m.siteId).name)+"團隊" : "我今日";
   let h = (MODE==="cloud" && !m.siteId && scope!=="company"
       ? '<div class="alert warn">⚠️ 你帳戶待管理層啟用：未指派站點。請通知管理層喺後台指派你嘅角色同站點，之後重新整理就可以睇到站點工單同打卡。</div>' : "")+
+    '<div style="margin-bottom:.4rem">'+companyLogoHtml(currentCompany(),42)+'</div>'+
     "<h1>"+esc(m.name)+"，你好 👋</h1>"+capacityBannerHtml()+alertsHtml()+
     '<p class="muted">'+scopeLabel+"工作概覽 · "+fmtDate(todayStr())+"</p>"+
     '<div class="grid kpi">'+
@@ -5422,9 +5423,11 @@ function companyLogoHtml(c,size){
   const logo=c&&(c.logoData||c.logo_data);
   const h=size||36;
   const isDefaultBrand=(name==="2519 Culture"||name==="2519");
-  const src=logo||(isDefaultBrand?"logo.png":"");
-  return (src?'<img src="'+src+'" alt="'+esc(name)+' logo" style="height:'+h+'px;width:'+h+'px;max-width:140px;object-fit:cover;vertical-align:middle;border-radius:8px;background:#fff;padding:2px"> ':'')
-    +'<span>'+esc(name)+'</span>';
+  /* 客戶公司優先用自己 logo_data；冇先用 2519 Culture 長方形 logo */
+  const src=logo||"logo.png";
+  const img='<img src="'+src+'" alt="'+esc(logo?name:"2519 Culture")+' logo" style="height:'+h+'px;width:auto;max-width:'+Math.max(160,h*5)+'px;object-fit:contain;vertical-align:middle;border-radius:8px;background:#fff;padding:3px 6px">';
+  /* 預設長方形 logo 已含「2519 Culture」字樣，避免重複；客戶 logo/後備 logo 旁保留客戶公司名 */
+  return (isDefaultBrand&&!logo)?img:img+' <span>'+esc(name)+'</span>';
 }
 function companyHeaderHtml(title){
   const c=currentCompany()||{brandName:"2519 Culture"};
@@ -7174,7 +7177,7 @@ function showAuth(tab, msg){
       '<div class="btn-row"><button class="btn" id="authBtn" onclick="authForgot()">寄出重設連結</button></div>';
   }
   $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card">'+
-    '<div class="auth-logo"><img src="logo.png" alt="2519 Culture logo"><span>2519 Culture</span></div>'+
+    '<div class="auth-logo"><img src="logo.png" alt="2519 Culture"></div>'+
     '<p style="text-align:center" class="muted">清潔及外圍隊工作管理系統（正式模式）</p>'+
     (msg?'<div class="alert info">'+esc(msg)+"</div>":"")+
     (cdnOk?"":'<div class="alert warn">登入元件載入失敗（網絡或 CDN 問題），正式登入暫時用唔到；你可以先用下面示範模式，或者重新整理再試。</div>')+
