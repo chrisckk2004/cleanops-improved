@@ -6981,12 +6981,13 @@ async function logAudit(action,target,detail){
   }catch(e){ console.error("audit",e); }
 }
 async function loadAuditLogs(){
-  if(MODE!=="cloud") return;
+  if(MODE!=="cloud"||!isPlatformAdmin()){ ui.auditLogs=[]; return; } /* 審計記錄只限超級管理人（平台管理員） */
   const {data,error}=await sb.from("audit_logs").select("*").order("created_at",{ascending:false}).limit(100);
   if(error){ cloudFail(error); return; }
   ui.auditLogs=data||[]; if(currentPage==="sysadmin"||currentPage==="security") render();
 }
 function auditHtml(){
+  if(!isPlatformAdmin()) return ""; /* 審計記錄入口只畀超級管理人，其他角色完全隱藏 */
   if(!ui.auditLogs){ loadAuditLogs(); return '<div class="card"><h3>📜 審計記錄</h3><p class="muted">載入中…</p></div>'; }
   return '<div class="card"><h3>📜 審計記錄（最近 100 條）</h3>'+
     (ui.auditLogs.length?ui.auditLogs.map(a=>'<div style="border-bottom:1px solid #e5e7eb;padding:.35rem 0">'+
@@ -7256,12 +7257,12 @@ async function fetchAllRows(table){
 }
 async function backupAllData(sel){
   if(MODE!=="cloud"){ toast("備份請用正式模式。","error"); return; }
-  if(sel===undefined){ openExportPicker("💾 備份輸出剔選（數據表）",BACKUP_TABLES.map(t=>[t,t]),s2=>backupAllData(s2)); return; }
+  if(sel===undefined){ openExportPicker("💾 備份輸出剔選（數據表）",BACKUP_TABLES.filter(t=>t!=="audit_logs"||isPlatformAdmin()).map(t=>[t,t]),s2=>backupAllData(s2)); return; }
   toast("備份中，請稍等…");
   try{
     const backup = {system:"2519 Culture",exportedAt:new Date().toISOString(),
       exportedBy:me().name+"（"+ROLES[me().role].label+"）",tables:{}};
-    for(const t of BACKUP_TABLES.filter(x=>selHas(sel,x))) backup.tables[t] = await fetchAllRows(t);
+    for(const t of BACKUP_TABLES.filter(x=>selHas(sel,x)&&(x!=="audit_logs"||isPlatformAdmin()))) backup.tables[t] = await fetchAllRows(t);
     downloadBlob(JSON.stringify(backup,null,2),"application/json",
       "2519備份-"+todayStr()+".json");
     const total = Object.values(backup.tables).reduce((s,r)=>s+r.length,0);
@@ -7271,10 +7272,10 @@ async function backupAllData(sel){
 }
 async function backupCsvAll(sel){
   if(MODE!=="cloud"){ toast("備份請用正式模式。","error"); return; }
-  if(sel===undefined){ openExportPicker("📊 逐表 Excel 輸出剔選（數據表）",BACKUP_TABLES.map(t=>[t,t]),s2=>backupCsvAll(s2)); return; }
+  if(sel===undefined){ openExportPicker("📊 逐表 Excel 輸出剔選（數據表）",BACKUP_TABLES.filter(t=>t!=="audit_logs"||isPlatformAdmin()).map(t=>[t,t]),s2=>backupCsvAll(s2)); return; }
   toast("輸出中，請稍等…");
   try{
-    for(const t of BACKUP_TABLES.filter(x=>selHas(sel,x))){
+    for(const t of BACKUP_TABLES.filter(x=>selHas(sel,x)&&(x!=="audit_logs"||isPlatformAdmin()))){
       const rows = await fetchAllRows(t);
       if(!rows.length) continue;
       const cols = Object.keys(rows[0]);
