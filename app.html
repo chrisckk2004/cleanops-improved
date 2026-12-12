@@ -585,7 +585,7 @@ function seed(){
   const _uniforms=[["制服上衣","L",2,"issued"],["制服褲","32",2,"issued"],["對講機","R-08",1,"issued"],["電筒","T-03",1,"returned"],["帽","M",1,"issued"],["鞋","42",1,"damaged"],["制服外套","XL",1,"issued"],["鎖匙","K-12",1,"issued"],["訪客證","V-BADGE",10,"issued"],["制服上衣","M",2,"lost"]];
   const uniformIssues=_uniforms.map((v,i)=>({id:"GU"+(i+1),siteId:_gs[i],profileId:_gp[i],item:v[0],size:v[1],qty:v[2],status:v[3],
     issuedAt:T+" 09:00",returnedAt:v[3]==="returned"?T+" 17:00":"",conditionNote:"(模擬)領取時狀況良好，離職須交還。"}));
-  const _emerg=[["控制室","24小時控制室","2000 0000",1],["管理處","物業管理處","2000 0001",2],["工程部","維修工程部","2000 0002",2],["主管","當值主管","9000 1003",1],["警署","就近警署","2000 0003",3],["消防局","就近消防局","2000 0004",3],["升降機公司","升降機維修熱線","2000 0005",2],["清潔承辦商","清潔承辦商聯絡人","2000 0006",3],["停車場管理","停車場管理員","2000 0007",2],["公司辦事處","保安公司辦事處","2000 0008",2]];
+  const _emerg=[["控制室","24小時控制室","2000 0000",1],["管理處","物業管理處","2000 0001",2],["工程部","維修工程部","2000 0002",2],["主管","當值主管","9000 1003",1],["警署","就近警署","2000 0003",3],["消防局","就近消防局","2000 0004",3],["升降機公司","升降機維修熱線","2000 0005",2],["清潔承辦商","清潔承辦商聯絡人","2000 0006",3],["停車場管理","停車場管理員","2000 0007",2],["公司辦事處","保安公司辦事處","2000 0008",2],["客戶服務中心","客戶服務中心熱線","2000 0009",1]];
   const emergencyContacts=_emerg.map((v,i)=>({id:"GE"+(i+1),siteId:i<5?_gs[i]:null,name:"(模擬)"+v[0],orgRole:v[1],phone:v[2],priority:v[3],
     note:"(模擬)緊急事故先打控制室，生命危險即打當地緊急電話。"}));
   const _licDays=[20,5,45,-5,90,15,180,28,365,60];
@@ -633,6 +633,7 @@ function ensureDemoRolePeople(s){
       d3[k].forEach(x=>{ if(!s[k].some(y=>y.id===x.id)) s[k].push(x); }); });
     if(Array.isArray(s.schedules)) d3.schedules.filter(x=>String(x.id).startsWith("SC-G")).forEach(x=>{ if(!s.schedules.some(y=>y.id===x.id)) s.schedules.push(x); });
     s.guardDemoV2=true; }
+  if(!s.guardDemoV3){ const d4=seed(); d4.emergencyContacts.forEach(x=>{ if(!s.emergencyContacts.some(y=>y.id===x.id)) s.emergencyContacts.push(x); }); s.guardDemoV3=true; }
   if(s.company && !s.company.industry) s.company.industry="cleaning";
   Object.keys(DEMO_ROLE_PEOPLE).forEach(r=>{
     if(!s.people.some(x=>x.role===r)) s.people.push(Object.assign({},DEMO_ROLE_PEOPLE[r]));
@@ -1065,6 +1066,17 @@ Object.assign(I18N.en,{"保安巡邏":"Security Patrol","巡邏路線":"Patrol R
 Object.assign(I18N.en,{"示範版本":"Demo edition","清潔版示範":"Cleaning demo","保安版示範":"Security demo","切換示範版本":"Switch demo edition","示範模式 · 清潔版":"Demo mode · Cleaning edition","示範模式 · 保安版":"Demo mode · Security edition","已進入清潔版示範":"Entered the cleaning demo","已進入保安版示範：巡邏、訪客、事故、交更、牌照數據已載入。":"Entered the security demo: patrol, visitor, incident, handover and licence data loaded.","先用清潔版示範":"Use cleaning demo","先用保安版示範":"Use security demo"});
 Object.assign(I18N.th,{"示範版本":"รุ่นตัวอย่าง","清潔版示範":"ตัวอย่างทำความสะอาด","保安版示範":"ตัวอย่างรักษาความปลอดภัย","切換示範版本":"สลับรุ่นตัวอย่าง","示範模式 · 清潔版":"โหมดตัวอย่าง · ทำความสะอาด","示範模式 · 保安版":"โหมดตัวอย่าง · รักษาความปลอดภัย","已進入清潔版示範":"เข้าสู่ตัวอย่างทำความสะอาดแล้ว","已進入保安版示範：巡邏、訪客、事故、交更、牌照數據已載入。":"เข้าสู่ตัวอย่างรักษาความปลอดภัยแล้ว: โหลดข้อมูลตรวจตรา ผู้เยี่ยมชม เหตุการณ์ ส่งเวร และใบอนุญาตแล้ว","先用清潔版示範":"ใช้ตัวอย่างทำความสะอาด","先用保安版示範":"ใช้ตัวอย่างรักษาความปลอดภัย"});
 Object.assign(I18N.th,{"保安巡邏":"ตรวจรักษาความปลอดภัย","巡邏路線":"เส้นทางตรวจ","巡更點":"จุดตรวจ","訪客登記":"ลงทะเบียนผู้เยี่ยมชม","事故報告":"รายงานเหตุการณ์","交更記錄":"บันทึกส่งเวร","牌照到期提醒":"เตือนใบอนุญาตหมดอายุ","公司行業":"ประเภทธุรกิจ","清潔公司":"บริษัททำความสะอาด","保安公司":"บริษัทรักษาความปลอดภัย","新增路線":"เพิ่มเส้นทาง","打點":"เช็คจุดตรวจ","登記訪客":"ลงทะเบียนผู้เยี่ยมชม","離場":"ออก","新增事故":"รายงานเหตุการณ์","新增交更":"เพิ่มบันทึกส่งเวร","新增牌照":"เพิ่มใบอนุญาต","保安員許可證":"ใบอนุญาตเจ้าหน้าที่รักษาความปลอดภัย","派更":"จัดเวร","今天派更":"เวรวันนี้","明日派更":"เวรพรุ่งนี้","新增派更":"เพิ่มเวร","查看本週排程":"ดูตารางสัปดาห์นี้","緊急聯絡":"ติดต่อฉุกเฉิน","新增聯絡":"เพิ่มผู้ติดต่อ","第一優先":"ลำดับแรก","全公司":"ทั้งบริษัท","制服裝備領還":"เบิก-คืนชุดและอุปกรณ์","登記領取":"ลงทะเบียนเบิก","未還制服裝備":"ชุดยังไม่คืน","已領未還":"เบิกแล้ว","已交還":"คืนแล้ว","遺失":"สูญหาย","損壞":"ชำรุด","交還":"คืน","接更確認":"ยืนยันรับเวร","接更已確認":"ยืนยันรับเวรแล้ว","已核證件":"ตรวจเอกสารแล้ว","逾時未離場":"อยู่เกินเวลา","今天巡邏異常":"ความผิดปกติวันนี้","今天打點":"เช็คจุดวันนี้","高嚴重事故":"เหตุการณ์ร้ายแรง"});
+Object.assign(LANG_PACKS["zh-Hant"],{"guard.emgType_control": "控制室", "guard.emgType_service": "客戶服務中心", "guard.emgType_management": "物業管理處", "guard.emgType_engineering": "工程部", "guard.emgType_supervisor": "當值主管", "guard.emgType_policeStation": "警署", "guard.emgType_fireStation": "消防局", "guard.emgType_hospital": "醫院／救護", "guard.emgType_lift": "升降機維修", "guard.emgType_cleaning": "清潔承辦商", "guard.emgType_parking": "停車場管理", "guard.emgType_office": "公司辦事處", "guard.emgType_other": "其他", "guard.contactType": "聯絡類型", "guard.addAnotherContact": "再加一位聯絡人", "guard.editContact": "修改緊急聯絡", "guard.contactName": "聯絡人／單位名稱", "guard.multiContactHint": "可一次新增多位聯絡人，例如控制室、客戶服務中心、管理處。"});
+Object.assign(LANG_PACKS["zh-Hans"],{"guard.emgType_control": "控制室", "guard.emgType_service": "客户服务中心", "guard.emgType_management": "物业管理处", "guard.emgType_engineering": "工程部", "guard.emgType_supervisor": "当值主管", "guard.emgType_policeStation": "警署", "guard.emgType_fireStation": "消防局", "guard.emgType_hospital": "医院／救护", "guard.emgType_lift": "升降机维修", "guard.emgType_cleaning": "清洁承办商", "guard.emgType_parking": "停车场管理", "guard.emgType_office": "公司办事处", "guard.emgType_other": "其他", "guard.contactType": "联络类型", "guard.addAnotherContact": "再加一位联络人", "guard.editContact": "修改紧急联络", "guard.contactName": "联络人／单位名称", "guard.multiContactHint": "可一次新增多位联络人，例如控制室、客户服务中心、管理处。"});
+Object.assign(LANG_PACKS["en"],{"guard.emgType_control": "Control Room", "guard.emgType_service": "Customer Service Centre", "guard.emgType_management": "Property Management", "guard.emgType_engineering": "Engineering", "guard.emgType_supervisor": "Duty Supervisor", "guard.emgType_policeStation": "Police Station", "guard.emgType_fireStation": "Fire Station", "guard.emgType_hospital": "Hospital / Ambulance", "guard.emgType_lift": "Lift Maintenance", "guard.emgType_cleaning": "Cleaning Contractor", "guard.emgType_parking": "Car Park Management", "guard.emgType_office": "Company Office", "guard.emgType_other": "Other", "guard.contactType": "Contact Type", "guard.addAnotherContact": "Add Another Contact", "guard.editContact": "Edit Emergency Contact", "guard.contactName": "Contact / Unit Name", "guard.multiContactHint": "Add several contacts at once, e.g. control room, customer service centre and management office."});
+Object.assign(LANG_PACKS["th"],{"guard.emgType_control": "ห้องควบคุม", "guard.emgType_service": "ศูนย์บริการลูกค้า", "guard.emgType_management": "ฝ่ายบริหารอาคาร", "guard.emgType_engineering": "ฝ่ายวิศวกรรม", "guard.emgType_supervisor": "หัวหน้าเวร", "guard.emgType_policeStation": "สถานีตำรวจ", "guard.emgType_fireStation": "สถานีดับเพลิง", "guard.emgType_hospital": "โรงพยาบาล / รถพยาบาล", "guard.emgType_lift": "ซ่อมลิฟต์", "guard.emgType_cleaning": "ผู้รับเหมาทำความสะอาด", "guard.emgType_parking": "บริหารที่จอดรถ", "guard.emgType_office": "สำนักงานบริษัท", "guard.emgType_other": "อื่นๆ", "guard.contactType": "ประเภทผู้ติดต่อ", "guard.addAnotherContact": "เพิ่มผู้ติดต่ออีกคน", "guard.editContact": "แก้ไขผู้ติดต่อฉุกเฉิน", "guard.contactName": "ชื่อผู้ติดต่อ / หน่วยงาน", "guard.multiContactHint": "เพิ่มผู้ติดต่อหลายคนพร้อมกัน เช่น ห้องควบคุม ศูนย์บริการลูกค้า และสำนักงานบริหาร"});
+Object.assign(LANG_PACKS["es"],{"guard.emgType_control": "Sala de control", "guard.emgType_service": "Centro de atención al cliente", "guard.emgType_management": "Administración de la propiedad", "guard.emgType_engineering": "Ingeniería", "guard.emgType_supervisor": "Supervisor de turno", "guard.emgType_policeStation": "Comisaría", "guard.emgType_fireStation": "Parque de bomberos", "guard.emgType_hospital": "Hospital / Ambulancia", "guard.emgType_lift": "Mantenimiento de ascensores", "guard.emgType_cleaning": "Empresa de limpieza", "guard.emgType_parking": "Gestión del aparcamiento", "guard.emgType_office": "Oficina de la empresa", "guard.emgType_other": "Otro", "guard.contactType": "Tipo de contacto", "guard.addAnotherContact": "Añadir otro contacto", "guard.editContact": "Editar contacto de emergencia", "guard.contactName": "Nombre del contacto / unidad", "guard.multiContactHint": "Añada varios contactos a la vez, p. ej. sala de control, atención al cliente y administración."});
+Object.assign(LANG_PACKS["fr"],{"guard.emgType_control": "Salle de contrôle", "guard.emgType_service": "Centre de service client", "guard.emgType_management": "Gestion immobilière", "guard.emgType_engineering": "Service technique", "guard.emgType_supervisor": "Superviseur de service", "guard.emgType_policeStation": "Commissariat", "guard.emgType_fireStation": "Caserne de pompiers", "guard.emgType_hospital": "Hôpital / Ambulance", "guard.emgType_lift": "Maintenance des ascenseurs", "guard.emgType_cleaning": "Entreprise de nettoyage", "guard.emgType_parking": "Gestion du parking", "guard.emgType_office": "Bureau de l’entreprise", "guard.emgType_other": "Autre", "guard.contactType": "Type de contact", "guard.addAnotherContact": "Ajouter un autre contact", "guard.editContact": "Modifier le contact d’urgence", "guard.contactName": "Nom du contact / service", "guard.multiContactHint": "Ajoutez plusieurs contacts à la fois, par ex. salle de contrôle, service client et gestion."});
+Object.assign(LANG_PACKS["id"],{"guard.emgType_control": "Ruang Kontrol", "guard.emgType_service": "Pusat Layanan Pelanggan", "guard.emgType_management": "Manajemen Properti", "guard.emgType_engineering": "Teknik", "guard.emgType_supervisor": "Supervisor Bertugas", "guard.emgType_policeStation": "Kantor Polisi", "guard.emgType_fireStation": "Pemadam Kebakaran", "guard.emgType_hospital": "Rumah Sakit / Ambulans", "guard.emgType_lift": "Perawatan Lift", "guard.emgType_cleaning": "Kontraktor Kebersihan", "guard.emgType_parking": "Manajemen Parkir", "guard.emgType_office": "Kantor Perusahaan", "guard.emgType_other": "Lainnya", "guard.contactType": "Jenis Kontak", "guard.addAnotherContact": "Tambah Kontak Lain", "guard.editContact": "Ubah Kontak Darurat", "guard.contactName": "Nama Kontak / Unit", "guard.multiContactHint": "Tambahkan beberapa kontak sekaligus, misalnya ruang kontrol, pusat layanan pelanggan, dan manajemen."});
+Object.assign(LANG_PACKS["vi"],{"guard.emgType_control": "Phòng điều khiển", "guard.emgType_service": "Trung tâm dịch vụ khách hàng", "guard.emgType_management": "Ban quản lý tòa nhà", "guard.emgType_engineering": "Bộ phận kỹ thuật", "guard.emgType_supervisor": "Giám sát trực ca", "guard.emgType_policeStation": "Đồn cảnh sát", "guard.emgType_fireStation": "Trạm cứu hỏa", "guard.emgType_hospital": "Bệnh viện / Cấp cứu", "guard.emgType_lift": "Bảo trì thang máy", "guard.emgType_cleaning": "Nhà thầu vệ sinh", "guard.emgType_parking": "Quản lý bãi xe", "guard.emgType_office": "Văn phòng công ty", "guard.emgType_other": "Khác", "guard.contactType": "Loại liên hệ", "guard.addAnotherContact": "Thêm người liên hệ", "guard.editContact": "Sửa liên hệ khẩn cấp", "guard.contactName": "Tên người liên hệ / đơn vị", "guard.multiContactHint": "Thêm nhiều người liên hệ cùng lúc, ví dụ phòng điều khiển, trung tâm dịch vụ khách hàng và ban quản lý."});
+Object.assign(LANG_PACKS["hi"],{"guard.emgType_control": "नियंत्रण कक्ष", "guard.emgType_service": "ग्राहक सेवा केंद्र", "guard.emgType_management": "संपत्ति प्रबंधन", "guard.emgType_engineering": "इंजीनियरिंग", "guard.emgType_supervisor": "ड्यूटी सुपरवाइज़र", "guard.emgType_policeStation": "पुलिस थाना", "guard.emgType_fireStation": "दमकल केंद्र", "guard.emgType_hospital": "अस्पताल / एम्बुलेंस", "guard.emgType_lift": "लिफ्ट रखरखाव", "guard.emgType_cleaning": "सफाई ठेकेदार", "guard.emgType_parking": "पार्किंग प्रबंधन", "guard.emgType_office": "कंपनी कार्यालय", "guard.emgType_other": "अन्य", "guard.contactType": "संपर्क प्रकार", "guard.addAnotherContact": "एक और संपर्क जोड़ें", "guard.editContact": "आपातकालीन संपर्क बदलें", "guard.contactName": "संपर्क / इकाई का नाम", "guard.multiContactHint": "एक साथ कई संपर्क जोड़ें, जैसे नियंत्रण कक्ष, ग्राहक सेवा केंद्र और प्रबंधन कार्यालय।"});
+Object.assign(LANG_PACKS["ar"],{"guard.emgType_control": "غرفة التحكم", "guard.emgType_service": "مركز خدمة العملاء", "guard.emgType_management": "إدارة العقار", "guard.emgType_engineering": "الهندسة", "guard.emgType_supervisor": "المشرف المناوب", "guard.emgType_policeStation": "مركز الشرطة", "guard.emgType_fireStation": "مركز الإطفاء", "guard.emgType_hospital": "المستشفى / الإسعاف", "guard.emgType_lift": "صيانة المصاعد", "guard.emgType_cleaning": "مقاول التنظيف", "guard.emgType_parking": "إدارة المواقف", "guard.emgType_office": "مكتب الشركة", "guard.emgType_other": "أخرى", "guard.contactType": "نوع جهة الاتصال", "guard.addAnotherContact": "إضافة جهة اتصال أخرى", "guard.editContact": "تعديل جهة اتصال الطوارئ", "guard.contactName": "اسم جهة الاتصال / الوحدة", "guard.multiContactHint": "أضف عدة جهات اتصال دفعة واحدة، مثل غرفة التحكم ومركز خدمة العملاء وإدارة العقار."});
+Object.assign(LANG_PACKS["ms"],{"guard.emgType_control": "Bilik Kawalan", "guard.emgType_service": "Pusat Khidmat Pelanggan", "guard.emgType_management": "Pengurusan Hartanah", "guard.emgType_engineering": "Kejuruteraan", "guard.emgType_supervisor": "Penyelia Bertugas", "guard.emgType_policeStation": "Balai Polis", "guard.emgType_fireStation": "Balai Bomba", "guard.emgType_hospital": "Hospital / Ambulans", "guard.emgType_lift": "Penyelenggaraan Lif", "guard.emgType_cleaning": "Kontraktor Pembersihan", "guard.emgType_parking": "Pengurusan Parkir", "guard.emgType_office": "Pejabat Syarikat", "guard.emgType_other": "Lain-lain", "guard.contactType": "Jenis Hubungan", "guard.addAnotherContact": "Tambah Hubungan Lain", "guard.editContact": "Ubah Hubungan Kecemasan", "guard.contactName": "Nama Hubungan / Unit", "guard.multiContactHint": "Tambah beberapa hubungan sekali gus, cth. bilik kawalan, pusat khidmat pelanggan dan pengurusan."});
 /* ============================================================
    第二階段：語言 key 化架構（漸進遷移）
    核心介面字用 tr('nav.overview') 形式；長尾繼續用 I18N 字典替換，
@@ -6197,9 +6209,15 @@ function scopedUniformIssues(){
   if(isSiteManagerRole()){ const ids=new Set(myManagedSiteIds()); return list.filter(x=>ids.has(x.siteId)); }
   return list.filter(x=>x.profileId===me().id);
 }
+const EMERGENCY_CONTACT_TYPES=[["control","📟",1],["service","🎧",1],["management","🏢",2],["engineering","🔧",2],["supervisor","🧑‍💼",1],["policeStation","👮",3],["fireStation","🚒",3],["hospital","🏥",3],["lift","🛗",2],["cleaning","🧹",3],["parking","🅿️",2],["office","🏬",2],["other","☎️",2]];
+function emergencyTypeOf(x){ const t=String((x&&x.orgRole)||"")+" "+String((x&&x.name)||"");
+  const hit=EMERGENCY_CONTACT_TYPES.find(v=>v[0]!=="other"&&t.includes(tr('guard.emgType_'+v[0])))||
+    EMERGENCY_CONTACT_TYPES.find(v=>v[0]!=="other"&&t.includes((LANG_PACKS["zh-Hant"]||{})['guard.emgType_'+v[0]]||"\u0000"));
+  return hit||EMERGENCY_CONTACT_TYPES[EMERGENCY_CONTACT_TYPES.length-1]; }
+function emergencyTypeOptions(sel){ return EMERGENCY_CONTACT_TYPES.map(v=>'<option value="'+v[0]+'"'+(sel===v[0]?" selected":"")+'>'+v[1]+" "+esc(tr('guard.emgType_'+v[0]))+'</option>').join(""); }
 function scopedEmergencyContacts(){
   const ids=new Set(visibleSites().map(x=>x.id));
-  return (state.emergencyContacts||[]).filter(x=>!x.siteId||ids.has(x.siteId)).sort((a,b)=>(a.priority||2)-(b.priority||2));
+  return (state.emergencyContacts||[]).filter(x=>!x.siteId||ids.has(x.siteId)).sort((a,b)=>((a.priority||2)-(b.priority||2))||String(a.name||"").localeCompare(String(b.name||"")));
 }
 let guardUI={q:"",site:"",tab:"all",limit:10};
 function setGuardUI(k,v){ guardUI[k]=v; if(k!=="limit") guardUI.limit=10; render();
@@ -6220,7 +6238,7 @@ function exportGuardReport(sel){
   if(selHas(sel,"handover")) scopedBySite(state.handoverLogs||[]).forEach(x=>add("交更記錄",x.siteId,x.shift,x.acknowledgedAt?"已確認":"未確認",x.handoverAt,x.pendingItems));
   if(selHas(sel,"uniform")) scopedUniformIssues().forEach(x=>add("制服裝備",x.siteId,(person(x.profileId)?person(x.profileId).name:"")+" "+x.item,x.status,x.issuedAt,x.conditionNote));
   if(selHas(sel,"license")) scopedGuardLicenses().forEach(x=>add("牌照","",(person(x.profileId)?person(x.profileId).name:"")+" "+x.licenseType,x.expiryDate,x.issueDate,x.note));
-  if(selHas(sel,"emergency")) scopedEmergencyContacts().forEach(x=>add("緊急聯絡",x.siteId,x.name,"優先"+x.priority,"",x.phone+" "+x.note));
+  if(selHas(sel,"emergency")) scopedEmergencyContacts().forEach(x=>add("緊急聯絡",x.siteId,x.name,"優先"+x.priority,"",(x.orgRole?x.orgRole+" · ":"")+x.phone+" "+x.note));
   downloadBlob(rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n"),"text/csv;charset=utf-8","保安報告-"+todayStr()+".csv");
   toast("保安報告已輸出（Excel 可開啟）。");
 }
@@ -6293,14 +6311,14 @@ function viewGuard(){
     '<p class="small">'+tr('guard.shiftNote')+'</p></div>':"");
   /* 緊急聯絡 */
   h+=(guardUI.tab==="all"||guardUI.tab==="emergency"?'<div id="guard-emergency" class="card"><h3>☎️ '+tr('guard.emergencyTitle')+'</h3>'+
-    '<p class="small">🌍 '+esc(countryPack().name)+' · '+tr('guard.emergencyByCountry')+'</p>'+
+    '<p class="small">🌍 '+esc(countryPack().name)+' · '+tr('guard.emergencyByCountry')+'</p><p class="small">☎️ '+tr('guard.multiContactHint')+'</p>'+
     '<div class="btn-row">'+(countryPack().emergency||[['general','999']]).map(e=>'<a class="btn warn" href="tel:'+esc(e[1])+'">🚨 '+tr('guard.emg_'+e[0])+' '+esc(e[1])+'</a>').join("")+
     ((isCompanyRole()||isSiteManagerRole())?'<button class="btn" onclick="openEmergencyContact()">➕ '+tr('guard.addContact')+'</button>':"")+'</div>'+
-    (emergencies.length?emergencies.slice(0,guardUI.limit).map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(x.name)+'</strong>'+
+    (emergencies.length?emergencies.slice(0,guardUI.limit).map(x=>{const _et=emergencyTypeOf(x);return '<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+_et[1]+" "+esc(x.name)+'</strong> <span class="badge">'+esc(tr('guard.emgType_'+_et[0]))+'</span>'+
       (x.priority===1?' <span class="badge pri-urgent">'+tr('guard.firstPriority')+'</span>':"")+
       '<p class="small">'+(x.siteId?"📍 "+esc(site(x.siteId).name)+" · ":tr('guard.wholeCompany')+" · ")+esc(x.orgRole)+(x.note?" · "+esc(x.note):"")+'</p>'+
       '<a class="btn secondary small-btn" href="tel:'+esc(String(x.phone).replace(/[^0-9+]/g,""))+'">📞 '+esc(x.phone)+'</a>'+
-      (isCompanyRole()?' <button class="btn warn small-btn" onclick="deleteGuardRow(\'guard_emergency_contacts\',\''+x.id+'\')">'+tr('guard.delete')+'</button>':"")+'</article>').join("")
+      ((isCompanyRole()||isSiteManagerRole())?' <button class="btn secondary small-btn" onclick="openEmergencyContact(\''+x.id+'\')">✏️ '+tr('guard.editContact')+'</button>':"")+(isCompanyRole()?' <button class="btn warn small-btn" onclick="deleteGuardRow(\'guard_emergency_contacts\',\''+x.id+'\')">'+tr('guard.delete')+'</button>':"")+'</article>';}).join("")
       :emptyState("☎️",tr('guard.noEmergency')))+'</div>':"");
   /* 巡邏路線 */
   h+=(guardUI.tab==="all"||guardUI.tab==="patrol"?'<div id="guard-patrol" class="card"><h3>🚶 '+tr('guard.patrolTitle')+'</h3>'+
@@ -6668,22 +6686,53 @@ async function uniformStatus(id,status){
   const {error}=await sb.from("guard_uniform_issues").update({status,returned_at:status==="returned"?new Date().toISOString():null}).eq("id",id);
   if(error){ cloudFail(error); return; } await refreshCloud(); toast("制服裝備狀態已更新。");
 }
-function openEmergencyContact(){
-  openModal(modalHead("新增緊急聯絡")+'<div class="form-error" id="formError"></div>'+
-    '<label class="field">適用地盤<select id="geSite"><option value="">全公司</option>'+guardSiteOptions("")+'</select></label>'+
-    '<label class="field">名稱 <span class="req">*</span><input id="geName" placeholder="例如：控制室／管理處／警署"></label>'+
-    '<label class="field">機構／職位<input id="geOrg"></label>'+
-    '<label class="field">電話 <span class="req">*</span><input id="gePhone" inputmode="tel"></label>'+
-    '<label class="field">優先次序<select id="gePri"><option value="1">第一優先</option><option value="2" selected>第二優先</option><option value="3">第三優先</option></select></label>'+
-    '<label class="field">備註<textarea id="geNote" placeholder="例如：緊急事故先打控制室，再打當地緊急電話"></textarea></label>'+
-    '<div class="btn-row"><button class="btn" onclick="saveEmergencyContact()">儲存</button>'+
+function emergencyExtraRow(){ const n=document.querySelectorAll(".ge-extra").length+2;
+  return '<div class="ge-extra" style="border-top:1px dashed #bbf7d0;padding-top:.5rem;margin-top:.5rem">'+
+  '<label class="field">'+tr('guard.contactType')+'<select class="ge-x-type">'+emergencyTypeOptions("service")+'</select></label>'+
+  '<label class="field">'+tr('guard.contactName')+'<input class="ge-x-name" placeholder="例如：客戶服務中心"></label>'+
+  '<label class="field">電話<input class="ge-x-phone" inputmode="tel"></label>'+
+  '<button type="button" class="btn secondary small-btn" onclick="this.closest(\'.ge-extra\').remove()">✕</button></div>'; }
+function addEmergencyExtra(){ const box=$("geExtras"); if(box) box.insertAdjacentHTML("beforeend",emergencyExtraRow()); }
+function onEmergencyTypeChange(){ const t=EMERGENCY_CONTACT_TYPES.find(v=>v[0]===$("geType").value); if(!t) return;
+  if(!$("geName").value.trim()) $("geName").value=tr('guard.emgType_'+t[0]);
+  if(!$("geOrg").value.trim()) $("geOrg").value=tr('guard.emgType_'+t[0]);
+  $("gePri").value=String(t[2]); }
+function openEmergencyContact(id){
+  const x=id?(state.emergencyContacts||[]).find(v=>v.id===id):null;
+  const selType=x?emergencyTypeOf(x)[0]:"control";
+  openModal(modalHead(x?tr('guard.editContact'):"新增緊急聯絡")+'<div class="form-error" id="formError"></div>'+
+    '<p class="small">☎️ '+tr('guard.multiContactHint')+'</p>'+
+    '<label class="field">適用地盤<select id="geSite"><option value="">全公司</option>'+guardSiteOptions(x&&x.siteId?x.siteId:"")+'</select></label>'+
+    '<label class="field">'+tr('guard.contactType')+'<select id="geType" onchange="onEmergencyTypeChange()">'+emergencyTypeOptions(selType)+'</select></label>'+
+    '<label class="field">'+tr('guard.contactName')+' <span class="req">*</span><input id="geName" value="'+esc(x?x.name:"")+'" placeholder="例如：控制室／客戶服務中心／管理處"></label>'+
+    '<label class="field">機構／職位<input id="geOrg" value="'+esc(x?x.orgRole:"")+'"></label>'+
+    '<label class="field">電話 <span class="req">*</span><input id="gePhone" inputmode="tel" value="'+esc(x?x.phone:"")+'"></label>'+
+    '<label class="field">優先次序<select id="gePri">'+[1,2,3].map(n=>'<option value="'+n+'"'+(((x?x.priority:1)===n)?" selected":"")+'>'+["","第一優先","第二優先","第三優先"][n]+'</option>').join("")+'</select></label>'+
+    '<label class="field">備註<textarea id="geNote" placeholder="例如：緊急事故先打控制室，再打當地緊急電話">'+esc(x?x.note:"")+'</textarea></label>'+
+    (x?"":'<div id="geExtras"></div><div class="btn-row"><button type="button" class="btn secondary" onclick="addEmergencyExtra()">➕ '+tr('guard.addAnotherContact')+'</button></div>')+
+    '<div class="btn-row"><button class="btn" onclick="saveEmergencyContact('+(x?"'"+x.id+"'":"null")+')">儲存</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+  if(!x) onEmergencyTypeChange();
 }
-async function saveEmergencyContact(){
-  if(!$("geName").value.trim()||!$("gePhone").value.trim()){ formError("請填名稱與電話。"); return; }
-  await guardInsert("guard_emergency_contacts",
-    {site_id:$("geSite").value||null,name:$("geName").value.trim(),org_role:$("geOrg").value.trim(),phone:$("gePhone").value.trim(),priority:parseInt($("gePri").value,10),note:$("geNote").value.trim(),created_by:me().id},
-    "emergencyContacts",{id:"GE"+Date.now(),siteId:$("geSite").value||null,name:$("geName").value.trim(),orgRole:$("geOrg").value.trim(),phone:$("gePhone").value.trim(),priority:parseInt($("gePri").value,10),note:$("geNote").value.trim()});
+async function saveEmergencyContact(id){
+  const typeLabel=tr('guard.emgType_'+$("geType").value);
+  const main={site_id:$("geSite").value||null,name:$("geName").value.trim(),org_role:$("geOrg").value.trim()||typeLabel,phone:$("gePhone").value.trim(),priority:parseInt($("gePri").value,10),note:$("geNote").value.trim(),created_by:me().id};
+  if(!main.name||!main.phone){ formError("請填名稱與電話。"); return; }
+  const extras=[];
+  document.querySelectorAll(".ge-extra").forEach(row=>{
+    const nm=row.querySelector(".ge-x-name").value.trim(), ph=row.querySelector(".ge-x-phone").value.trim(), tp=row.querySelector(".ge-x-type").value;
+    if(nm||ph) extras.push({site_id:main.site_id,name:nm||tr('guard.emgType_'+tp),org_role:tr('guard.emgType_'+tp),phone:ph,priority:(EMERGENCY_CONTACT_TYPES.find(v=>v[0]===tp)||[])[2]||2,note:main.note,created_by:me().id});
+  });
+  if(extras.some(v=>!v.phone)){ formError("請填每位聯絡人的電話。"); return; }
+  const all=[main].concat(extras);
+  if(MODE==="demo"){
+    if(id){ const cur=state.emergencyContacts.find(v=>v.id===id); if(cur) Object.assign(cur,{siteId:main.site_id,name:main.name,orgRole:main.org_role,phone:main.phone,priority:main.priority,note:main.note}); }
+    else all.slice().reverse().forEach((v,i)=>state.emergencyContacts.unshift({id:"GE"+Date.now()+"-"+i,siteId:v.site_id,name:v.name,orgRole:v.org_role,phone:v.phone,priority:v.priority,note:v.note}));
+    closeModal(); guardDemoSave(); toast("緊急聯絡已儲存（示範模式）。"); return;
+  }
+  const q=id?sb.from("guard_emergency_contacts").update(main).eq("id",id):sb.from("guard_emergency_contacts").insert(all);
+  const {error}=await q; if(error){ cloudFail(error); return; }
+  closeModal(); await refreshCloud(); toast("緊急聯絡已儲存。");
 }
 async function deleteGuardRow(table,id){
   if(!confirm("確定刪除這條記錄？")) return;
