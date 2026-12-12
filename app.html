@@ -6184,6 +6184,17 @@ function viewGuard(){
   const expiring=licenses.filter(x=>{const d=licenseDaysLeft(x.expiryDate);return d!==null&&d<=30;});
   const canEditRoute=isCompanyRole()||isSiteManagerRole();
   const canLicense=isCompanyRole()||isHrRole();
+  const canUniform=isCompanyRole()||isHrRole()||isSiteManagerRole();
+  /* 制服裝備 */
+  const uniformHtml=(guardUI.tab==="all"||guardUI.tab==="uniform"?'<div id="guard-uniform" class="card"><h3>👔 制服裝備領還</h3>'+
+    (canUniform?'<div class="btn-row"><button class="btn" onclick="openUniformIssue()">➕ 登記領取</button></div>':"")+
+    (uniforms.length?uniforms.slice(0,guardUI.limit).map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(person(x.profileId)?person(x.profileId).name:"—")+'</strong> · '+esc(x.item)+
+      (x.size?"（"+esc(x.size)+"）":"")+" × "+x.qty+' <span class="badge '+(x.status==="issued"?"pri-high":"st-completed")+'">'+({issued:"已領未還",returned:"已交還",lost:"遺失",damaged:"損壞"}[x.status]||x.status)+'</span>'+
+      '<p class="small">📍 '+esc(site(x.siteId).name)+" · 領取 "+esc(x.issuedAt)+(x.returnedAt?" · 交還 "+esc(x.returnedAt):"")+(x.conditionNote?" · "+esc(x.conditionNote):"")+'</p>'+
+      (canUniform&&x.status==="issued"?'<div class="btn-row"><button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'returned\')">交還</button>'+
+      '<button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'lost\')">遺失</button>'+
+      '<button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'damaged\')">損壞</button></div>':"")+'</article>').join("")
+      :emptyState("👔","暫時冇制服裝備領還記錄。"))+'</div>':"");
   let h='<div class="guard-page"><h1>🛡️ 保安巡邏</h1>'+
     '<p class="small">派更、巡邏路線同巡更點打點、訪客登記、事故報告、交更記錄、制服裝備領還、緊急聯絡、保安員牌照到期提醒。'+
     (MODE==="demo"?'保安版示範數據（巡邏、訪客、事故、交更、牌照、制服、緊急聯絡）。':'')+'</p>'+
@@ -6196,7 +6207,7 @@ function viewGuard(){
     '<label class="field">地盤<select onchange="setGuardUI(\'site\',this.value)"><option value="">全部地盤</option>'+
     visibleSites().map(x=>'<option value="'+x.id+'"'+(guardUI.site===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
     '<div class="btn-row"><button class="btn secondary" onclick="exportGuardReport()">📤 匯出保安報告</button></div>'+
-    ((guardUI.q||guardUI.site)&&!routes.length&&!visitors.length&&!incidents.length&&!handovers.length?emptyState("🔍","冇符合搜尋嘅保安記錄"):"")+'</div>'+
+    ((guardUI.q||guardUI.site)&&!routes.length&&!visitors.length&&!incidents.length&&!handovers.length?emptyState("🔍","冇符合搜尋嘅保安記錄"):"")+'</div>'+uniformHtml+
     (expiring.length?'<div class="alert warn">⚠️ 牌照到期提醒：'+expiring.map(x=>esc(person(x.profileId)?person(x.profileId).name:"—")+" "+esc(x.licenseType)+"（"+(licenseDaysLeft(x.expiryDate)<0?"已逾期":licenseDaysLeft(x.expiryDate)+" 日後到期")+"）").join("、")+"</div>":"")+
     (abnormalToday.length?'<div class="alert warn">⚠️ 今日巡邏異常 '+abnormalToday.length+' 宗：'+abnormalToday.map(x=>esc(x.checkpointName)).join("、")+"</div>":"")+
     (overstay.length?'<div class="alert warn">⚠️ 訪客在場超過 8 小時：'+overstay.map(v=>esc(v.visitorName)).join("、")+"，請核實是否已離場。</div>":"")+
@@ -6274,17 +6285,6 @@ function viewGuard(){
       (x.acknowledgedAt?'<p class="small">✅ 接更已確認 '+esc(x.acknowledgedAt)+(x.acknowledgedBy&&person(x.acknowledgedBy)?" · "+esc(person(x.acknowledgedBy).name):"")+'</p>'
         :'<button class="btn secondary small-btn" onclick="ackHandover(\''+x.id+'\')">✅ 接更確認</button>')+'</article>').join("")
       :emptyState("🔄","暫時冇交更記錄。"))+'</div>':"");
-  /* 制服裝備 */
-  const canUniform=isCompanyRole()||isHrRole()||isSiteManagerRole();
-  h+=(guardUI.tab==="all"||guardUI.tab==="uniform"?'<div id="guard-uniform" class="card"><h3>👔 制服裝備領還</h3>'+
-    (canUniform?'<div class="btn-row"><button class="btn" onclick="openUniformIssue()">➕ 登記領取</button></div>':"")+
-    (uniforms.length?uniforms.slice(0,guardUI.limit).map(x=>'<article style="border-bottom:1px solid #e5e7eb;padding:.5rem 0"><strong>'+esc(person(x.profileId)?person(x.profileId).name:"—")+'</strong> · '+esc(x.item)+
-      (x.size?"（"+esc(x.size)+"）":"")+" × "+x.qty+' <span class="badge '+(x.status==="issued"?"pri-high":"st-completed")+'">'+({issued:"已領未還",returned:"已交還",lost:"遺失",damaged:"損壞"}[x.status]||x.status)+'</span>'+
-      '<p class="small">📍 '+esc(site(x.siteId).name)+" · 領取 "+esc(x.issuedAt)+(x.returnedAt?" · 交還 "+esc(x.returnedAt):"")+(x.conditionNote?" · "+esc(x.conditionNote):"")+'</p>'+
-      (canUniform&&x.status==="issued"?'<div class="btn-row"><button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'returned\')">交還</button>'+
-      '<button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'lost\')">遺失</button>'+
-      '<button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'damaged\')">損壞</button></div>':"")+'</article>').join("")
-      :emptyState("👔","暫時冇制服裝備領還記錄。"))+'</div>':"");
   /* 牌照 */
   h+=(guardUI.tab==="all"||guardUI.tab==="license"?'<div id="guard-license" class="card"><h3>🪪 牌照到期提醒</h3>'+
     (canLicense?'<div class="btn-row"><button class="btn" onclick="openGuardLicense()">➕ 新增牌照</button></div>':"")+
