@@ -1005,6 +1005,8 @@ function setLang(lang){
     }else render();
   }catch(e){ location.reload(); }
 }
+Object.assign(I18N.en,{"公司聯絡電話": "Company contact phone", "公司聯絡電話：": "Company contact phone: ", "例如：+852 9123 4567（連國家碼）": "e.g. +852 9123 4567 (with country code)", "員工忘記密碼時，系統會顯示此電話，讓員工聯絡公司協助重設密碼。": "If staff forget their password, the system shows this number so they can contact the company for a reset.", "請填妥公司聯絡電話（連國家碼，例如 +852 9123 4567）。": "Please enter the company contact phone (with country code, e.g. +852 9123 4567).", "顯示公司聯絡電話": "Show company contact phone", "致電公司": "Call the company", "WhatsApp 聯絡公司": "WhatsApp the company", "未找到所屬公司的聯絡電話。請確認登入手機號碼或電郵正確，或聯絡公司管理層協助重設密碼。": "No company contact phone found. Check your login phone/email, or contact your company management to reset your password.", "登入手機號碼或電郵": "Login phone number or email", "儲存電話": "Save phone", "未填": "Not set"});
+Object.assign(I18N.th,{"公司聯絡電話": "เบอร์โทรติดต่อบริษัท", "公司聯絡電話：": "เบอร์โทรติดต่อบริษัท: ", "例如：+852 9123 4567（連國家碼）": "เช่น +852 9123 4567 (พร้อมรหัสประเทศ)", "員工忘記密碼時，系統會顯示此電話，讓員工聯絡公司協助重設密碼。": "หากพนักงานลืมรหัสผ่าน ระบบจะแสดงเบอร์นี้ให้ติดต่อบริษัทเพื่อรีเซ็ต", "請填妥公司聯絡電話（連國家碼，例如 +852 9123 4567）。": "กรุณากรอกเบอร์โทรติดต่อบริษัท (พร้อมรหัสประเทศ เช่น +852 9123 4567)", "顯示公司聯絡電話": "แสดงเบอร์โทรติดต่อบริษัท", "致電公司": "โทรหาบริษัท", "WhatsApp 聯絡公司": "WhatsApp หาบริษัท", "未找到所屬公司的聯絡電話。請確認登入手機號碼或電郵正確，或聯絡公司管理層協助重設密碼。": "ไม่พบเบอร์โทรติดต่อบริษัท กรุณาตรวจสอบเบอร์โทร/อีเมลที่ใช้เข้าสู่ระบบ หรือติดต่อผู้บริหารบริษัทเพื่อรีเซ็ตรหัสผ่าน", "登入手機號碼或電郵": "เบอร์โทรหรืออีเมลที่ใช้เข้าสู่ระบบ", "儲存電話": "บันทึกเบอร์โทร", "未填": "ยังไม่กรอก"});
 Object.assign(I18N.en,{"剔選要輸出的數據欄位／項目（可多選），輸出只會包含剔了的。":"Tick the data fields/items to export (multiple allowed); only ticked items will be included.","全選":"Select All","取消全選":"Deselect All","✔️ 確認輸出":"✔️ Confirm Export","請至少剔選一項先輸出。":"Please tick at least one item to export.","輸出剔選":"Export Selection",
 "待處理事項":"Pending Items","待處理":"Pending","項待處理":"pending items","數字與下方清單即時一致":"counts match the list below",
 "全部":"All","待分派":"Unassigned","待審核":"Pending Review","逾期":"Overdue","異常":"Abnormal","物料申領":"Material Request",
@@ -7014,6 +7016,8 @@ function companySettingsHtml(){
     Object.keys(COUNTRY_PACKS).map(k=>'<option value="'+k+'"'+((c.country||"HK")===k?" selected":"")+'>'+esc(COUNTRY_PACKS[k].name)+'</option>').join("")+'</select></label>'+
     '<label class="field">'+tr('company.name')+'<input id="coName" value="'+esc(c.name||"")+'"></label>'+
     '<label class="field">'+tr('company.brand')+'<input id="coBrand" value="'+esc(c.brandName||"")+'"></label>'+
+    '<label class="field">公司聯絡電話 <span class="req">*</span><input id="coContactPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="例如：+852 9123 4567（連國家碼）" value="'+esc(c.contactPhone||"")+'"></label>'+
+    '<p class="small">員工忘記密碼時，系統會顯示此電話，讓員工聯絡公司協助重設密碼。</p>'+
     logoPickerHtml("co",ui.coLogoData!==undefined?ui.coLogoData:(c.logoData||""))+
     '<label class="field">'+tr('company.color')+'<input type="color" id="coColor" value="'+esc(c.primaryColor||"#22c55e")+'"></label>'+
     '<label class="field">'+tr('company.currency')+'<select id="coCurrency">'+
@@ -7071,9 +7075,10 @@ function companyCountryChanged(){
 async function saveCompanySettings(){
   const payload={name:$("coName").value.trim(),brand_name:$("coBrand").value.trim(),
     primary_color:$("coColor").value,currency:$("coCurrency").value,
-    timezone:$("coTimezone").value.trim(),default_lang:$("coLang").value,country:$("coCountry").value,industry:$("coIndustry").value,
+    timezone:$("coTimezone").value.trim(),default_lang:$("coLang").value,country:$("coCountry").value,industry:$("coIndustry").value,contact_phone:$("coContactPhone").value.trim(),
     logo_data:ui.coLogoData!==undefined?ui.coLogoData:((currentCompany()||{}).logoData||"")};
   if(!payload.name){ toast("請填公司名稱。","error"); return; }
+  if(!/^[+0-9][0-9 ()-]{7,29}$/.test(payload.contact_phone)){ toast("請填妥公司聯絡電話（連國家碼，例如 +852 9123 4567）。","error"); return; }
   if(MODE==="cloud"){
     const c=currentCompany();
     if(!c||!c.id){ toast("找不到公司記錄，請重新整理。","error"); return; }
@@ -7083,7 +7088,7 @@ async function saveCompanySettings(){
     await refreshCloud(); toast("公司設定已儲存。"); return;
   }
   Object.assign(state.company,{name:payload.name,brandName:payload.brand_name,logoData:payload.logo_data,primaryColor:payload.primary_color,
-    currency:payload.currency,timezone:payload.timezone,defaultLang:payload.default_lang,country:payload.country,industry:payload.industry});
+    currency:payload.currency,timezone:payload.timezone,defaultLang:payload.default_lang,country:payload.country,industry:payload.industry,contactPhone:payload.contact_phone});
   save(); render(); toast("公司設定已儲存（示範模式）。");
 }
 /* ---------- 第三階段：平台管理（平台管理員專用，暫以 admin 角色） ---------- */
@@ -7473,6 +7478,15 @@ async function setTrialLeadStatus(id,status){
   await logAudit("試用登記狀態",id,LEAD_STATUS[status]||status);
   toast("試用登記已更新："+(LEAD_STATUS[status]||status)); platformRefresh();
 }
+async function saveTrialLeadPhone(id){
+  if(!isPlatformAdmin()) return;
+  const phone=($("leadPhone-"+id)||{}).value.trim();
+  if(!/^[+0-9][0-9 ()-]{7,29}$/.test(phone)){ toast("請填妥公司聯絡電話（連國家碼，例如 +852 9123 4567）。","error"); return; }
+  const {error}=await sb.from("trial_leads").update({company_phone:phone}).eq("id",id);
+  if(error){ cloudFail(error); return; }
+  await logAudit("更改試用登記公司電話",id,phone);
+  toast("公司聯絡電話已儲存。"); platformRefresh();
+}
 async function deleteTrialLead(id){
   if(!isPlatformAdmin()) return;
   const lead=(ui.trialLeads||[]).find(x=>x.id===id); if(!lead) return;
@@ -7484,10 +7498,13 @@ async function deleteTrialLead(id){
 }
 function trialLeadsHtml(){
   const all=ui.trialLeads||[], q=String(ui.leadQ||"").toLowerCase(), st=ui.leadStatus||"all";
-  const list=all.filter(l=>(st==="all"||l.status===st)&&(!q||[l.company_name,l.contact_name,l.contact,l.country,l.trial_code,l.modules].join(" ").toLowerCase().includes(q)));
+  const list=all.filter(l=>(st==="all"||l.status===st)&&(!q||[l.company_name,l.contact_name,l.contact,l.company_phone,l.country,l.trial_code,l.modules].join(" ").toLowerCase().includes(q)));
   const counts={}; all.forEach(l=>counts[l.status||"new"]=(counts[l.status||"new"]||0)+1);
   const rows=list.map(l=>'<article style="border-bottom:1px solid #e5e7eb;padding:.6rem 0"><div class="meta"><span>'+(l.logo_data?'<img src="'+l.logo_data+'" alt="公司標誌" loading="lazy" style="height:30px;max-width:90px;object-fit:contain;vertical-align:middle;background:#fff;border-radius:5px;padding:2px"> ':'')+(l.brand_color?'<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+esc(l.brand_color)+';vertical-align:middle"></span> ':'')+'<strong>'+esc(l.company_name||"")+'</strong></span><span>'+esc(l.contact_name||"")+' · '+esc(l.contact||"")+'</span><span>'+esc(l.country||"")+' · '+(l.employees||"?")+' 人</span><span>'+esc(l.trial_code||"")+'</span><span>'+esc(String(l.created_at||"").slice(0,10))+'</span><span class="badge">'+(l.industry==="security"||String(l.modules||"").includes("行業:保安公司")?'🛡️ 保安公司':'🧹 清潔公司')+'</span><span class="badge">'+esc(LEAD_STATUS[l.status]||l.status||"")+'</span></div>'+
     (l.modules?'<div class="small">想試模組：'+esc(l.modules)+'</div>':"")+
+    '<div class="small">公司聯絡電話：'+(l.company_phone?esc(l.company_phone):'未填')+'</div>'+
+    '<div class="toolbar"><input type="tel" id="leadPhone-'+l.id+'" value="'+esc(l.company_phone||"")+'" placeholder="公司聯絡電話（連國家碼）" style="flex:1;min-width:180px">'+
+    '<button class="btn secondary small-btn" onclick="saveTrialLeadPhone(\''+l.id+'\')">💾 儲存電話</button></div>'+
     '<div class="btn-row"><button class="btn secondary small-btn" onclick="setTrialLeadStatus(\''+l.id+'\',\'contacted\')">📞 標記已聯絡</button>'+
     '<button class="btn secondary small-btn" onclick="setTrialLeadStatus(\''+l.id+'\',\'opened\')">✅ 標記已開通</button>'+
     '<button class="btn secondary small-btn" onclick="setTrialLeadStatus(\''+l.id+'\',\'converted\')">💰 標記已轉付費</button>'+
@@ -7820,7 +7837,7 @@ function viewPlatform(){
       '<span>月費估算：'+billingSymbol(c)+fmtBill(monthlyEstimate(c.plan,emp,c))+'</span>'+
       '<span style="'+(exp.expired?"color:#b91c1c;font-weight:700":"")+'">'+exp.text+
       (c.plan==="trial"&&exp.expired?"（過期未付費）":"")+'</span>'+
-      (c.admin_email?'<span>管理員：'+esc(c.admin_email)+'</span>':"")+'</div>'+
+      (c.admin_email?'<span>管理員：'+esc(c.admin_email)+'</span>':"")+(c.contact_phone?'<span>公司聯絡電話：'+esc(c.contact_phone)+'</span>':'<span>公司聯絡電話：未填</span>')+'</div>'+
       (over?'<div class="alert warn">⚠️ 員工數已達/超過計劃上限，請升級計劃或調高上限。</div>'
         :near?'<div class="alert warn">⚠️ 員工數接近計劃上限（90%）。</div>':"")+
       storageBarHtml(storageUsage((ui.platformPhotoCount||{})[c.id]||0,c.plan))+
@@ -7870,6 +7887,8 @@ function openNewCompany(){
     '<label class="field">國家<select id="ncCountry">'+Object.keys(COUNTRY_PACKS).map(k=>'<option value="'+k+'">'+esc(COUNTRY_PACKS[k].name)+'</option>').join("")+'</select></label>'+
     '<label class="field">計劃<select id="ncPlan" onchange="document.getElementById(\'ncMax\').value=planMaxEmployees(this.value)">'+Object.keys(PLAN_LABEL).map(k=>'<option value="'+k+'">'+PLAN_LABEL[k]+'</option>').join("")+'</select></label>'+
     '<label class="field">管理員電郵<input id="ncAdminEmail" type="email" placeholder="正式版會寄邀請連結給他開管理員帳戶"></label>'+
+    '<label class="field">公司聯絡電話 <span class="req">*</span><input id="ncContactPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="例如：+852 9123 4567（連國家碼）"></label>'+
+    '<p class="small">試用登記提供的公司聯絡電話請填在這裡；員工忘記密碼時系統會顯示此電話，之後可在後台更改。</p>'+
     '<label class="field">員工上限<input id="ncMax" type="number" min="1" value="100"></label>'+
     '<label class="field"><input type="checkbox" id="ncDemo" checked style="width:auto"> 🎁 載入模擬數據（每類10條，含圖片/PDF/影片，標明（模擬），可一鍵清除）</label>'+
     '<p class="small">試用開通後即有模擬地盤、員工、工單、打卡、工作記錄、物資、設備、通告、知識庫與請假各10條給客戶看效果。開戶後該公司數據與其他公司完全隔離。管理員帳戶不會即時建立，正式版用邀請電郵流程。</p>'+
@@ -7878,11 +7897,13 @@ function openNewCompany(){
 }
 async function submitNewCompany(){
   const name=$("ncName").value.trim(); if(!name){ formError("請填公司名稱。"); return; }
+  const contactPhone=$("ncContactPhone").value.trim();
+  if(!/^[+0-9][0-9 ()-]{7,29}$/.test(contactPhone)){ formError("請填妥公司聯絡電話（連國家碼，例如 +852 9123 4567）。"); return; }
   const pack=COUNTRY_PACKS[$("ncCountry").value]||COUNTRY_PACKS.HK;
   const plan=$("ncPlan").value;
   const payload={name,brand_name:$("ncBrand").value.trim()||name,logo_data:ui.ncLogoData||"",primary_color:$("ncColor").value,country:$("ncCountry").value,
     currency:pack.currency,timezone:pack.timezone,default_lang:pack.defaultLang,plan,industry:$("ncIndustry").value,
-    admin_email:$("ncAdminEmail").value.trim(),max_employees:Number($("ncMax").value||planMaxEmployees(plan)),
+    admin_email:$("ncAdminEmail").value.trim(),contact_phone:contactPhone,max_employees:Number($("ncMax").value||planMaxEmployees(plan)),
     trial_ends_at:plan==="trial"?new Date(Date.now()+30*86400000).toISOString():null,
     modules:planModulesObject(plan)};
   const {data:newCo,error}=await sb.from("companies").insert(payload).select("id").single();
@@ -7911,6 +7932,7 @@ function openCompanyPlan(id){
     '<label class="field">試用到期日<input type="date" id="cpTrial" value="'+String(c.trial_ends_at||"").slice(0,10)+'"></label>'+
     '<label class="field">訂閱到期日<input type="date" id="cpSub" value="'+String(c.subscription_ends_at||"").slice(0,10)+'"></label>'+
     '<label class="field">員工上限<input type="number" min="1" id="cpMax" value="'+(c.max_employees||50)+'"></label>'+
+    '<label class="field">公司聯絡電話 <span class="req">*</span><input type="tel" id="cpContactPhone" autocomplete="tel" inputmode="tel" placeholder="例如：+852 9123 4567（連國家碼）" value="'+esc(c.contact_phone||"")+'"></label>'+
     '<div class="btn-row"><button class="btn" onclick="saveCompanyPlan(\''+id+'\')">儲存</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
@@ -7920,7 +7942,8 @@ async function saveCompanyPlan(id){
   const payload={plan:planKey,modules:planMods,industry:$("cpIndustry").value,
     trial_ends_at:$("cpTrial").value?$("cpTrial").value+"T23:59:59Z":null,
     subscription_ends_at:$("cpSub").value?$("cpSub").value+"T23:59:59Z":null,
-    max_employees:Number($("cpMax").value||planMaxEmployees(planKey))};
+    max_employees:Number($("cpMax").value||planMaxEmployees(planKey)),contact_phone:$("cpContactPhone").value.trim()};
+  if(!/^[+0-9][0-9 ()-]{7,29}$/.test(payload.contact_phone)){ toast("請填妥公司聯絡電話（連國家碼，例如 +852 9123 4567）。","error"); return; }
   const {error}=await sb.from("companies").update(payload).eq("id",id);
   if(error){ cloudFail(error); return; }
   await logAudit("改公司計劃",id,payload.plan);
@@ -9512,6 +9535,45 @@ function installGuideHtml(){
     '<p class="small">如未見安裝選項，請先更新瀏覽器，再重新整理 https://2519culture.com/app.html 。</p>'+
     '</section>';
 }
+
+/* 公司聯絡電話：登入後記住所屬公司電話，忘記密碼時顯示；未登入亦可按帳戶查詢 */
+function rememberCompanyContact(c){
+  try{
+    if(c && c.contactPhone) localStorage.setItem("xinfa-company-contact",JSON.stringify({name:c.brandName||c.name||"",phone:c.contactPhone}));
+  }catch(e){}
+}
+function knownCompanyContact(){
+  if(inviteCompany && inviteCompany.contact_phone)
+    return {name:inviteCompany.brand_name||inviteCompany.name||"",phone:inviteCompany.contact_phone};
+  try{
+    const c=JSON.parse(localStorage.getItem("xinfa-company-contact")||"null");
+    if(c && c.phone) return c;
+    const t=JSON.parse(localStorage.getItem("xinfa-trial-registration")||"null");
+    if(t && t.companyPhone) return {name:t.company||"",phone:t.companyPhone};
+  }catch(e){}
+  return null;
+}
+function companyContactHtml(c){
+  if(!c || !c.phone) return "";
+  const digits=String(c.phone).replace(/[^0-9]/g,"");
+  return '<p class="small"><strong>'+esc(c.name||"公司")+'</strong> 公司聯絡電話：<strong>'+esc(c.phone)+'</strong></p>'+
+    '<div class="btn-row"><a class="btn secondary" href="tel:'+esc(String(c.phone).replace(/[^+0-9]/g,""))+'">📞 致電公司 '+esc(c.phone)+'</a>'+
+    (digits.length>=8?'<a class="btn secondary" href="https://wa.me/'+digits+'" target="_blank" rel="noopener">💬 WhatsApp 聯絡公司</a>':"")+'</div>';
+}
+async function lookupCompanyContact(){
+  const login=($("forgotLogin")||{}).value.trim(), box=$("companyContactResult");
+  if(!login){ formError("請輸入你的登入手機號碼或電郵，以顯示所屬公司聯絡電話。"); return; }
+  if(!sb){ formError("登入元件未載入，請重新整理再試。"); return; }
+  if(box) box.innerHTML='<p class="small">查詢中…</p>';
+  const {data,error}=await sb.rpc("get_company_contact_for_login",{p_login:login});
+  if(error){ if(box) box.innerHTML=""; cloudFail(error); return; }
+  const row=data&&data[0];
+  if(box){
+    box.innerHTML=row?companyContactHtml({name:row.company_name,phone:row.contact_phone})
+      :'<p class="small">未找到所屬公司的聯絡電話。請確認登入手機號碼或電郵正確，或聯絡公司管理層協助重設密碼。</p>';
+    try{ applyI18n(); }catch(e){}
+  }
+}
 function showAuth(tab, msg){
   MODE = "auth"; authTab = tab || "login";
   $("modeBadge").textContent = "正式模式登入";
@@ -9543,9 +9605,10 @@ function showAuth(tab, msg){
     form = '<p class="small"><strong>方法一：電郵找回密碼</strong><br>請輸入註冊時使用的電郵地址，我們會寄出重設密碼連結到該電郵。</p>'+
       '<label class="field">電郵地址 <span class="req">*</span><input type="email" id="authEmail" name="email" autocomplete="email" inputmode="email" placeholder="例如：you@example.com"></label>'+
       '<div class="btn-row"><button type="submit" class="btn" id="authBtn">寄出重設連結</button></div>'+
-      '<p class="small"><strong>方法二：聯絡公司協助</strong><br>如以手機號碼註冊、沒有電郵，或收不到重設連結，請聯絡公司或管理層協助重設密碼。</p>'+
-      '<div class="btn-row"><a class="btn secondary" href="tel:+85267672229">📞 致電公司 +852 6767 2229</a>'+
-      '<a class="btn secondary" href="https://wa.me/85267672229" target="_blank" rel="noopener">💬 WhatsApp 聯絡公司</a></div>';
+      '<p class="small"><strong>方法二：聯絡公司協助</strong><br>如以手機號碼註冊、沒有電郵，或收不到重設連結，請聯絡你所屬公司協助重設密碼。</p>'+
+      '<div id="companyContactResult">'+companyContactHtml(knownCompanyContact())+'</div>'+
+      '<label class="field">登入手機號碼或電郵<input type="text" id="forgotLogin" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com" value="'+esc(rememberedLoginId())+'"></label>'+
+      '<div class="btn-row"><button type="button" class="btn secondary" onclick="lookupCompanyContact()">📞 顯示公司聯絡電話</button></div>';
   }
   $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card">'+
     '<div class="auth-logo"><img src="logo.png" alt="2519 Culture" width="260" height="63" decoding="async"></div>'+
@@ -9725,10 +9788,10 @@ async function loadCloudData(){
       logoText:myCompanyRow.logo_text||"",logoData:myCompanyRow.logo_data||"",primaryColor:myCompanyRow.primary_color||"#22c55e",
       currency:myCompanyRow.currency||"HKD",timezone:myCompanyRow.timezone||"Asia/Hong_Kong",
       defaultLang:myCompanyRow.default_lang||"zh-Hant",country:myCompanyRow.country||"HK",plan:myCompanyRow.plan||"trial",industry:myCompanyRow.industry||"cleaning",
-      isActive:myCompanyRow.is_active!==false,adminEmail:myCompanyRow.admin_email||"",
+      isActive:myCompanyRow.is_active!==false,adminEmail:myCompanyRow.admin_email||"",contactPhone:myCompanyRow.contact_phone||"",
       trialEndsAt:myCompanyRow.trial_ends_at||null,subscriptionEndsAt:myCompanyRow.subscription_ends_at||null,
       maxEmployees:myCompanyRow.max_employees||50,modules:myCompanyRow.modules||null,inviteCode:myCompanyRow.invite_code||""}
-      : {id:null,name:"2519 Culture",brandName:"2519 Culture",logoText:"2519 Culture",logoData:"",primaryColor:"#22c55e",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial",industry:"cleaning",isActive:true,maxEmployees:100,modules:null},
+      : {id:null,name:"2519 Culture",brandName:"2519 Culture",logoText:"2519 Culture",logoData:"",primaryColor:"#22c55e",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial",industry:"cleaning",isActive:true,maxEmployees:100,modules:null,contactPhone:"+852 6767 2229"},
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
       latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null, supervisorId:s.supervisor_id||null,contractFee:Number(s.contract_monthly_fee||0)})),
     clients: (rows.clients||[]).map(c=>({id:c.id,name:c.name,contactName:c.contact_name||"",contactPhone:c.contact_phone||"",isActive:c.is_active})),
@@ -9812,6 +9875,7 @@ async function loadCloudData(){
     permissions,
     counters:{task:0, notif:0, req:0, sched:0, person:0}
   };
+  rememberCompanyContact(state.company);
 }
 
 /* ---------- 登入安全：閒置自動登出 + 最後登入記錄 ---------- */
@@ -10052,7 +10116,7 @@ var KB=[
 {k:['派工','工單','派單','work order','任務'],a:'派工：主管以上去工單頁點擊新增／派工，選地盤、員工、優先級，可影派工相。員工接受→開始→完成時影施工前後相交報告，主管審批或退回。'},
 {k:['薪資計算','人工','payroll','薪資單','強積金','mpf','散工'],a:'薪資計算：HR／管理層去「👥 人事」頁頂 HR 專區，選月份生成薪資計算；散工日薪×日數、支票、不計 MPF 都支援；一個員工多工種／多時段分開計算，合併薪資單可列印 PDF。員工在人事頁看自己薪資單。'},
 {k:['加員工','新增員工','new employee','註冊員工'],a:'加員工：管理層／主管／隊長／HR 去「👥 人事」點擊「➕ 新增員工」，填名、電話、角色、地盤、人工與發薪方式，可影身份證／住址／銀行證明上傳。系統會給臨時密碼，員工用電話號碼登入。'},
-{k:['忘記密碼','忘記密碼','password','重設密碼','forgot'],a:'忘記密碼：登入頁點擊「忘記密碼」，輸入註冊電郵即可收到重設連結；如以手機號碼註冊或收不到電郵，請致電或 WhatsApp +852 6767 2229 聯絡公司協助重設。'},
+{k:['忘記密碼','忘記密碼','password','重設密碼','forgot'],a:function(){var c=null;try{c=(typeof currentCompany==='function'&&currentCompany()&&currentCompany().contactPhone)?{name:currentCompany().brandName||currentCompany().name,phone:currentCompany().contactPhone}:(typeof knownCompanyContact==='function'?knownCompanyContact():null);}catch(e){}return '忘記密碼：登入頁點擊「忘記密碼」，輸入註冊電郵即可收到重設連結；如以手機號碼註冊或收不到電郵，請聯絡你所屬公司協助重設'+(c&&c.phone?'，公司聯絡電話：'+c.phone:'（在忘記密碼頁輸入登入手機號碼或電郵，可顯示公司聯絡電話）')+'。';}},
 {k:['登入','login','入不到','登入不到'],a:'登入：用手機號碼或電郵＋密碼。如果顯示舊版面或錯誤，關閉所有分頁重新開 https://2519culture.com/app.html ，系統會自動取得最新版。'},
 {k:['物資','申請物資','庫存','低存量'],a:'物資：去「🧴 物資」頁看地盤存貨、出入記錄；每月申請用表格一次勾選多種產品，主管／隊長只可申請自己地盤，管理層審批。清潔員與外圍隊員沒有物資功能。'},
 {k:['工作記錄','記錄','拍照','相片'],a:'工作記錄：去「📚 工作記錄」新增，填項目、地點、內容，點擊 📷 直接拍照或選相，可用 🎙️ 語音輸入。隊長可改／刪團隊記錄，可按日／星期／月匯出報告。'},
