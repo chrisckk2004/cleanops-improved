@@ -6023,7 +6023,7 @@ async function saveCompanySettings(){
 /* PLAN_PRICE 已改為可編輯收費計劃表 PRICING */
 const PLAN_LABEL = {trial:"試用", basic:"基本版", pro:"專業版", enterprise:"企業版"};
 const MODULE_LABEL = {hr:"👥 人事/HR",materials:"🧴 物資",equipment:"🔧 設備",tender:"📑 投標",cost:"💰 成本分析",safety:"🦺 安全巡查",analytics:"📈 數據分析"};
-const DEFAULT_PRICING={stripePk:"pk_live_51Ulhci8UdkHe1OFu73T3IJQtHOqhhBsK25fFOQ4xwGO5bT795jMdFfk75snv7gCo8zarH3iXVi0ZqMzZA3b0qpQa00FIktWYMS",stripeLink:"https://buy.stripe.com/4gM28l6JAc2gg3r6XXdAk00",fpsId:"135153765",annualDiscount:0.8,fx:{HKD:1,THB:4.4,SGD:0.17,MYR:0.57,CNY:0.92,USD:0.13,IDR:2050,VND:3250,EUR:0.12,AED:0.47,SAR:0.48},backend:{plan:"free",photoGB:1,dataMB:500},plans:{
+const DEFAULT_PRICING={stripePk:"pk_live_51Ulhci8UdkHe1OFu73T3IJQtHOqhhBsK25fFOQ4xwGO5bT795jMdFfk75snv7gCo8zarH3iXVi0ZqMzZA3b0qpQa00FIktWYMS",stripeLinks:{basic:"https://buy.stripe.com/6oU8wJfg6d6kg3reqpdAk01",pro:"https://buy.stripe.com/4gM4gt0lc7M018xbeddAk02",enterprise:"https://buy.stripe.com/3cI9ANgkac2g8AZfutdAk03"},stripeLink:"https://buy.stripe.com/4gM4gt0lc7M018xbeddAk02",fpsId:"135153765",annualDiscount:0.8,fx:{HKD:1,THB:4.4,SGD:0.17,MYR:0.57,CNY:0.92,USD:0.13,IDR:2050,VND:3250,EUR:0.12,AED:0.47,SAR:0.48},backend:{plan:"free",photoGB:1,dataMB:500},plans:{
  trial:{price:0,priceUSD:0,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"30天免費試用（全模組）"},
  basic:{price:30,priceUSD:4,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","safety","analytics"],desc:"打卡、工單、人事、物資"},
  pro:{price:50,priceUSD:6.5,maxEmployees:300,storageGB:20,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"全模組連成本分析同投標"},
@@ -6165,14 +6165,14 @@ function planPriceUSD(plan){ const x=PRICING.plans[plan];
 function planPriceFor(plan,c){ return isHKCompany(c)?planPrice(plan):planPriceUSD(plan); }
 function fmtBill(n){ return (Math.round(Number(n||0)*100)/100).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2}); }
 function fpsId(){ return String((PRICING&&PRICING.fpsId)||DEFAULT_PRICING.fpsId||"135153765"); }
-function stripeLink(){ const u=String((PRICING&&PRICING.stripeLink)||DEFAULT_PRICING.stripeLink||""); return u==="https://buy.stripe.com/test_3cI00cbx9f2dgVd0Vc0Jq01"?DEFAULT_PRICING.stripeLink:u; }
+function stripeLink(plan){ const links=Object.assign({},DEFAULT_PRICING.stripeLinks,(PRICING&&PRICING.stripeLinks)||{}); let u=String(links[plan]||links.pro||""); if(!u||u==="https://buy.stripe.com/test_3cI00cbx9f2dgVd0Vc0Jq01") u=DEFAULT_PRICING.stripeLinks[plan]||DEFAULT_PRICING.stripeLinks.pro; return u; }
 function stripePk(){ return String((PRICING&&PRICING.stripePk)||DEFAULT_PRICING.stripePk||""); }
 function stripePkMasked(){ const k=stripePk(); return k?k.slice(0,12)+"••••••••"+k.slice(-4):"未設定"; }
-function stripeIsTest(){ return /buy\.stripe\.com\/test_|\/test_/.test(stripeLink()); }
-function stripePaymentHtml(){ const u=stripeLink(); if(!u) return "";
+function stripeIsTest(plan){ return /buy\.stripe\.com\/test_|\/test_/.test(stripeLink(plan)); }
+function stripePaymentHtml(plan,emp){ const u=stripeLink(plan); if(!u) return ""; const planLabel=PLAN_LABEL[plan]||plan||"專業版"; const planPrice={basic:"HK$30",pro:"HK$50",enterprise:"HK$80"}[plan]||"";
   return '<div class="small" style="margin-top:10px"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span style="background:#1a1f71;color:#fff;font-style:italic;font-weight:800;padding:5px 10px;border-radius:7px">VISA</span><span style="background:#fff;color:#231f20;font-weight:800;padding:5px 10px;border-radius:7px;box-shadow:inset 0 0 0 1px #ddd"><span style="color:#eb001b">●</span><span style="color:#f79e1b;margin-left:-6px">●</span> Mastercard</span><span style="background:#635bff;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">Stripe</span><span style="background:#5b2d90;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">FPS 轉數快</span><span style="background:#db0011;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">PayMe</span><span style="background:#1677ff;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">AlipayHK</span><span style="background:#07c160;color:#fff;font-weight:800;padding:5px 10px;border-radius:7px">WeChat Pay</span></div><a class="btn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">💳 信用卡付款（Stripe）</a>'+
-   (stripeIsTest()?' <span class="small" style="color:#b45309">測試模式（唔會真扣款）</span>':'')+
-   '<div style="margin-top:6px">撳按鈕去 Stripe 安全付款頁（新分頁），Visa／Mastercard 都得。⚠️ 付款前請先確認計劃同員工賬戶數目：應付金額＝計劃單價（香港 HK$30／50／80、其他國家 US$4／6.5／10，每位用戶／月；年付 8 折）× 員工賬戶數目。Stripe 連結頁金額如與月結單唔一致，請勿付款，先聯絡我哋核對；未確認方案前唔使付款。最終以 Stripe 結帳頁每期總額、貨幣同週期為準。付款後請截圖通知，註明公司名同月份。</div></div>'; }
+   (stripeIsTest(plan)?' <span class="small" style="color:#b45309">測試模式（唔會真扣款）</span>':'')+
+   '<div style="margin-top:6px">撳按鈕去 Stripe 安全付款頁（新分頁），Visa／Mastercard 都得。數量請按員工賬戶數目填寫（本結單員工賬戶："+(emp!=null?emp:"—")+"，客人／管理員唔計）；去到 Stripe 連結頁請核對計劃、數量同總額。⚠️ 付款前請先確認計劃同員工賬戶數目：應付金額＝計劃單價（香港 HK$30／50／80、其他國家 US$4／6.5／10，每位用戶／月；年付 8 折）× 員工賬戶數目。Stripe 連結頁金額如與月結單唔一致，請勿付款，先聯絡我哋核對；未確認方案前唔使付款。最終以 Stripe 結帳頁每期總額、貨幣同週期為準。付款後請截圖通知，註明公司名同月份。</div></div>'; }
 function fpsPaymentHtml(){
   return '<div class="small" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px">'+
    '<img src="fps-qr.png" alt="轉數快 FPS 收款二維碼" style="width:120px;height:120px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:#fff">'+
@@ -6202,9 +6202,11 @@ function pricingAdminHtml(){
   return '<div class="card"><h3>💰 收費計劃表</h3><p class="small">平台管理員設定客戶費用：香港公司以港幣、其他國家以美金，按每位用戶計月費（只計員工賬戶，客人／管理員唔計），年付 8 折。儲存到雲端，所有客戶公司即時跟新價。</p>'+
     '<label class="field">年付折扣（0.8 = 8折）<input type="number" min="0.1" max="1" step="0.05" id="annualDiscount" value="'+Number(PRICING.annualDiscount||0.8)+'"></label>'+
     '<label class="field">轉數快 FPS 賬戶識別碼<input id="fpsId" value="'+esc(fpsId())+'" placeholder="例如 135153765"></label>'+
-    '<label class="field">Stripe Payment Link（信用卡付款連結）<input id="stripeLink" value="'+esc(stripeLink())+'" placeholder="https://buy.stripe.com/..."></label>'+
+    '<label class="field">Stripe 基本版 HK$30 付款連結<input id="stripeLink-basic" value="'+esc(stripeLink("basic"))+'" placeholder="https://buy.stripe.com/..."></label>'+
+    '<label class="field">Stripe 專業版 HK$50 付款連結<input id="stripeLink-pro" value="'+esc(stripeLink("pro"))+'" placeholder="https://buy.stripe.com/..."></label>'+
+    '<label class="field">Stripe 企業版 HK$80 付款連結<input id="stripeLink-enterprise" value="'+esc(stripeLink("enterprise"))+'" placeholder="https://buy.stripe.com/..."></label>'+
     '<label class="field">Stripe Publishable Key（公開金鑰 pk_live_）<input id="stripePk" value="'+esc(stripePk())+'" placeholder="pk_live_..."></label>'+
-    '<p class="small">目前公開金鑰：'+esc(stripePkMasked())+'（公開金鑰可安全放前端；Secret Key 切勿放入系統）。現已使用正式 Payment Link 收款；如日後換連結，貼上新連結儲存即可，測試連結會自動顯示測試標示。</p>'+
+    '<p class="small">目前公開金鑰：'+esc(stripePkMasked())+'（公開金鑰可安全放前端；Secret Key 切勿放入系統）。現已按計劃使用正式 Payment Link 收款（基本 HK$30／專業 HK$50／企業 HK$80 每用戶每月）；如日後換連結，貼上對應計劃新連結儲存即可。數量按員工賬戶數目，連結頁核對金額。</p>'+
     rows+'<div class="btn-row"><button class="btn" onclick="savePricing()">💾 儲存收費計劃表</button></div></div>';
 }
 async function savePricing(){
@@ -6214,7 +6216,7 @@ async function savePricing(){
     storageGB:Number(document.getElementById("pstore-"+k).value||DEFAULT_STORAGE_GB[k]||5),
     desc:document.getElementById("pdesc-"+k).value.trim(),
     modules:Object.keys(MODULE_LABEL).filter(m=>document.getElementById("pmod-"+k+"-"+m).checked)}; });
-  PRICING={stripePk:document.getElementById("stripePk").value.trim()||DEFAULT_PRICING.stripePk,stripeLink:document.getElementById("stripeLink").value.trim()||DEFAULT_PRICING.stripeLink,fpsId:document.getElementById("fpsId").value.trim()||DEFAULT_PRICING.fpsId,annualDiscount:Number(document.getElementById("annualDiscount").value||0.8),fx:PRICING.fx||DEFAULT_PRICING.fx,backend:PRICING.backend||DEFAULT_PRICING.backend,plans};
+  PRICING={stripePk:document.getElementById("stripePk").value.trim()||DEFAULT_PRICING.stripePk,stripeLinks:{basic:document.getElementById("stripeLink-basic").value.trim()||DEFAULT_PRICING.stripeLinks.basic,pro:document.getElementById("stripeLink-pro").value.trim()||DEFAULT_PRICING.stripeLinks.pro,enterprise:document.getElementById("stripeLink-enterprise").value.trim()||DEFAULT_PRICING.stripeLinks.enterprise},stripeLink:document.getElementById("stripeLink-pro").value.trim()||DEFAULT_PRICING.stripeLinks.pro,fpsId:document.getElementById("fpsId").value.trim()||DEFAULT_PRICING.fpsId,annualDiscount:Number(document.getElementById("annualDiscount").value||0.8),fx:PRICING.fx||DEFAULT_PRICING.fx,backend:PRICING.backend||DEFAULT_PRICING.backend,plans};
   localStorage.setItem("xinfa-pricing",JSON.stringify(PRICING));
   if(MODE==="cloud"){
     const {error}=await sb.from("platform_settings").upsert({id:1,pricing:PRICING,updated_at:new Date().toISOString()});
@@ -6265,7 +6267,7 @@ function billingStatementHtml(c,emp,period,record){
    '<tr><td>到期日</td><td>'+esc(exp.text)+'</td></tr>'+
    '<tr><td>付款狀態</td><td>'+statusLabel(st.status)+(st.paidAt?"（"+String(st.paidAt).slice(0,10)+"）":"")+'</td></tr>'+
    '<tr><td>付款方式</td><td>'+esc(st.method||(st.currency==="HKD"?"信用卡（Stripe）／轉數快 FPS（識別碼 "+fpsId()+"）／銀行轉賬／PayMe／支付寶香港／微信支付":"信用卡（Stripe）／銀行轉賬（美金 USD）"))+'</td></tr>'+
-   '</tbody></table>'+(st.currency==="HKD"?fpsPaymentHtml():"")+stripePaymentHtml();
+   '</tbody></table>'+(st.currency==="HKD"?fpsPaymentHtml():"")+stripePaymentHtml(st.plan,st.emp);
 }
 function billableCount(people){ return (people||state.people||[]).filter(p=>p.isActive!==false&&p.is_active!==false&&!["client","admin"].includes(p.role)).length; }
 function billingHtml(c){
