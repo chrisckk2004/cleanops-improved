@@ -563,7 +563,12 @@ document.addEventListener('DOMContentLoaded',function(){
   collectI18n();
   var saved=null;
   try{saved=localStorage.getItem('xinfa-landing-lang');}catch(e){}
-  applyLang(saved||'en');
+  var nav=(navigator.language||'en').toLowerCase(),det='en';
+  if(nav.indexOf('zh')===0)det=(nav.indexOf('cn')>-1||nav.indexOf('hans')>-1||nav.indexOf('sg')>-1)?'zh-Hans':'zh-Hant';
+  else if(nav.indexOf('th')===0)det='th';else if(nav.indexOf('es')===0)det='es';else if(nav.indexOf('fr')===0)det='fr';
+  else if(nav.indexOf('id')===0||nav.indexOf('in')===0)det='id';else if(nav.indexOf('vi')===0)det='vi';
+  else if(nav.indexOf('hi')===0)det='hi';else if(nav.indexOf('ar')===0)det='ar';else if(nav.indexOf('ms')===0)det='ms';
+  applyLang(saved||det);
 });
 
 renderTrial();
