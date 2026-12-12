@@ -1077,6 +1077,9 @@ Object.assign(I18N.th,{
 "撳「安裝」，之後可由桌面或開始選單開啟。":"แตะ “ติดตั้ง” จากนั้นเปิดได้จากเดสก์ท็อปหรือเมนูเริ่ม",
 "如未見安裝選項，請先更新瀏覽器，再重新整理呢一頁。":"หากไม่เห็นตัวเลือกติดตั้ง โปรดอัปเดตเบราว์เซอร์แล้วรีเฟรชหน้านี้"
 });
+/* 聯絡電話／WhatsApp 英泰詞條 */
+Object.assign(I18N.en,{"聯絡我哋：電話 +852 6767 2229，WhatsApp https://wa.me/85267672229 。亦可填網站試用登記表，我哋會盡快聯絡你示範同解答。":"Contact us: phone +852 6767 2229, WhatsApp https://wa.me/85267672229 . Or fill in the trial registration form on our website and we will contact you for a demo and answers."});
+Object.assign(I18N.th,{"聯絡我哋：電話 +852 6767 2229，WhatsApp https://wa.me/85267672229 。亦可填網站試用登記表，我哋會盡快聯絡你示範同解答。":"ติดต่อเรา: โทร +852 6767 2229, WhatsApp https://wa.me/85267672229 หรือกรอกแบบฟอร์มลงทะเบียนทดลองใช้บนเว็บไซต์ แล้วเราจะติดต่อกลับเพื่อสาธิตและตอบคำถาม"});
 /* demo 數據語言同步 2026-12-12：模擬/示範內容跟使用者顯示語言。
    只譯已知模擬詞彙：示範模式全部可譯；雲端模式只譯含（模擬）/示範標記、
    長度>=4 嘅獨特示範短語（地盤名/工單標題等）或全句完全吻合嘅詞，
@@ -8574,6 +8577,7 @@ var KB=[
 {k:['語言','language','英文','泰文','english'],a:'轉語言：頁首 🌐 選擇器揀語言，11 種語言即時切換，記喺你部手機。'},
 {k:['安裝','install','主畫面','app'],a:'安裝到主畫面：Android Chrome 選單「安裝應用程式／加入主畫面」；iPhone Safari 分享→「加入主畫面」；鴻蒙瀏覽器選單「加入主畫面」。之後撳圖示全屏開。'},
 {k:['更新','新版本','update','舊版'],a:'系統會自動檢查新版本，有更新會彈「有新版本，撳此更新」提示，撳一下就更新，唔會喺填表途中強制刷新。'},
+{k:['聯絡','contact','電話','whatsapp','客服','email','電郵'],a:'聯絡我哋：電話 +852 6767 2229，WhatsApp https://wa.me/85267672229 。亦可填網站試用登記表，我哋會盡快聯絡你示範同解答。'},
 {k:['你好','hello','hi'],a:function(){var r='';try{r=(typeof state!=='undefined'&&state&&state.profile&&state.profile.role)?'你而家係「'+state.profile.role+'」角色，':'';}catch(e){}return '你好 👋 '+r+'我係 AI 客服，可以問我點打卡、請假、派工、計糧、加員工、忘記密碼等問題。';}}
 ];
 var QUICK=['點打卡？','點請假？','點派工？','點計糧？','點加員工？','忘記密碼點算？'];
@@ -8591,7 +8595,7 @@ function add(text,who){var d=document.createElement('div');d.className='aiMsg '+
 function answer(q){var s=q.toLowerCase();var best=null,bestScore=0;
  KB.forEach(function(item){var score=0;item.k.forEach(function(w){if(s.indexOf(w.toLowerCase())>=0)score+=w.length;});if(score>bestScore){bestScore=score;best=item;}});
  if(best)return typeof best.a==='function'?best.a():best.a;
- return '唔好意思，我暫時未識答呢條問題 🙏\n你可以撳上面常見問題，或者登記免費試用 30 天，專人會聯絡你詳細解答；亦可留低聯絡資料喺登記表。';}
+ return '唔好意思，我暫時未識答呢條問題 🙏\n你可以撳上面常見問題，或者登記免費試用 30 天，專人會聯絡你詳細解答；亦可打電話／WhatsApp +852 6767 2229（https://wa.me/85267672229），或者留低聯絡資料喺登記表。';}
 function ask(q){if(!q.trim())return;add(q,'me');setTimeout(function(){add(answer(q),'bot');},350);}
 var quickBox=box.querySelector('#aiChatQuick');
 QUICK.forEach(function(q){var b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=function(){ask(q);};quickBox.appendChild(b);});
