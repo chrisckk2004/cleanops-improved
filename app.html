@@ -665,10 +665,12 @@ function me(){
 }
 function myScope(){ return ROLES[state.currentRole].scope; }
 function navOrderKey(){ try{ return "xinfa-nav-"+(me()?me().id:state.currentRole); }catch(e){ return "xinfa-nav-"+state.currentRole; } }
-const MODULE_PAGES = {hr:"hr",materials:"materials",equipment:"equipment",tenders:"tender",cost:"cost",safety:"safety",analytics:"analytics",guard:"guard",visitor:"guard"};
+const MODULE_PAGES = {materials:"materials",equipment:"equipment",tenders:"tender",cost:"cost",safety:"safety",analytics:"analytics",guard:"guard",visitor:"guard"};
+const MODULE_KEYS = ["hr","materials","equipment","tender","cost","safety","analytics","guard"];
 function moduleEnabled(page){
-  if(state.currentRole==="admin") return true; /* 公司系統管理員不受模組開關限制（平台管理另以 isPlatformAdmin 把關） */
-  const key = MODULE_PAGES[page]; if(!key) return true;
+  /* 人事頁本身是核心功能（個人資料/請假/新增員工）不封鎖；HR 薪資專區另以 moduleEnabled("hr") 把關。
+     公司系統管理員同樣跟計劃模組（平台管理另以 isPlatformAdmin 把關），付費計劃以外功能不會因 admin 角色繞過。 */
+  const key = MODULE_PAGES[page] || (MODULE_KEYS.includes(page) ? page : null); if(!key) return true;
   const mods = (state.company && state.company.modules) || null;
   if(!mods) return true;
   return mods[key] !== false;
@@ -1054,6 +1056,8 @@ Object.assign(I18N.th,{"類別": "ประเภท", "選擇": "เลือ�
 
 Object.assign(ZH_HANS,{"繁": "繁", "語": "语", "言": "言", "贏": "赢", "寫": "写", "聽": "听", "詞": "词", "彙": "汇", "顧": "顾", "載": "载", "輸": "输", "轉": "转", "運": "运", "動": "动", "邊": "边", "達": "达", "選": "选", "適": "适", "邏": "逻", "輯": "辑", "總": "总", "論": "论", "議": "议", "劃": "划", "預": "预", "測": "测", "價": "价", "錢": "钱", "幣": "币", "費": "费", "稅": "税", "務": "务", "財": "财", "濟": "济", "貿": "贸", "銷": "销", "產": "产", "業": "业", "農": "农", "礦": "矿", "廠": "厂", "倉": "仓", "郵": "邮", "訊": "讯", "絡": "络", "軟": "软", "硬": "硬", "據": "据", "雲": "云", "瀏": "浏", "覽": "览", "搜": "搜", "索": "索", "引": "引", "擎": "擎", "社": "社", "交": "交", "媒": "媒", "視": "视", "頻": "频", "樂": "乐", "戲": "戏", "購": "购", "物": "物", "支": "支", "付": "付", "銀": "银", "險": "险", "證": "证", "券": "券", "基": "基", "金": "金", "股": "股", "票": "票", "債": "债", "匯": "汇", "脹": "胀", "增": "增", "長": "长", "衰": "衰", "退": "退", "失": "失", "就": "就", "資": "资", "福": "福", "利": "利", "會": "会", "障": "障", "醫": "医", "療": "疗", "養": "养", "老": "老", "教": "教", "育": "育", "學": "学", "校": "校", "研": "研", "究": "究", "科": "科", "技": "技", "術": "术", "創": "创", "新": "新", "發": "发", "專": "专", "識": "识", "權": "权", "版": "版", "標": "标", "品": "品", "牌": "牌", "場": "场", "營": "营", "廣": "广", "告": "告", "關": "关", "客": "客", "戶": "户", "服": "服", "售": "售", "後": "后", "維": "维", "修": "修", "保": "保", "質": "质", "量": "量", "檢": "检", "認": "认", "準": "准", "規": "规", "範": "范", "流": "流", "程": "程", "管": "管", "理": "理", "領": "领", "導": "导", "團": "团", "隊": "队", "協": "协", "作": "作", "溝": "沟", "通": "通", "培": "培", "訓": "训", "考": "考", "核": "核", "績": "绩", "效": "效", "獎": "奖", "勵": "励", "懲": "惩", "罰": "罚", "晉": "晋", "升": "升", "降": "降", "職": "职", "離": "离", "招": "招", "聘": "聘", "面": "面", "試": "试", "入": "入", "合": "合", "與": "與", "勞": "劳", "法": "法", "政": "政", "策": "策", "監": "监", "審": "审", "計": "计", "風": "风", "控": "控", "制": "制", "內": "内", "部": "部", "外": "外", "獨": "独", "立": "立", "透": "透", "明": "明", "公": "公", "開": "开", "平": "平", "正": "正", "廉": "廉", "潔": "洁", "誠": "诚", "信": "信", "責": "责", "任": "任", "擔": "担", "當": "当", "承": "承", "諾": "诺", "履": "履", "行": "行", "義": "义", "護": "护", "隱": "隐", "私": "私", "安": "安", "全": "全", "密": "密", "洩": "泄", "漏": "漏", "侵": "侵", "犯": "犯", "違": "违", "罪": "罪", "刑": "刑", "訴": "诉", "訟": "讼", "院": "院", "律": "律", "師": "师", "調": "调", "查": "查", "判": "判", "決": "决", "執": "执", "強": "强"});
 Object.assign(I18N.th,{"數據總覽":"ภาพรวมข้อมูล","數據":"ข้อมูล","總覽":"ภาพรวม","權限":"สิทธิ์","維護":"บำรุงรักษา","通知":"การแจ้งเตือน","後台管理":"จัดการหลังบ้าน","工作地點":"สถานที่ทำงาน","工作報告":"รายงานงาน","數據分析":"วิเคราะห์ข้อมูล","數據輸出":"ส่งออกข้อมูล","輸出中心":"ศูนย์ส่งออก","權限矩陣":"ตารางสิทธิ์","客戶管理":"จัดการลูกค้า","地盤管理":"จัดการสถานที่","系統狀態":"สถานะระบบ","備份數據":"สำรองข้อมูล"});
+Object.assign(I18N.en,{"此功能包括在專業版及企業版；目前計劃未包括 HR 薪資計算。個人資料、請假申請與審批仍可正常使用。升級計劃後即時開通。":"This feature is included in Professional and Enterprise plans; your current plan does not include HR payroll. Profile, leave applications and approvals still work. It activates immediately after upgrading."});
+Object.assign(I18N.th,{"此功能包括在專業版及企業版；目前計劃未包括 HR 薪資計算。個人資料、請假申請與審批仍可正常使用。升級計劃後即時開通。":"ฟีเจอร์นี้รวมอยู่ในแผน Professional และ Enterprise แผนปัจจุบันของคุณไม่รวมการคำนวณเงินเดือน HR ข้อมูลส่วนตัว การขอลาและการอนุมัติยังใช้งานได้ตามปกติ และจะเปิดใช้ทันทีหลังอัปเกรดแผน"});
 Object.assign(I18N.en,{"數據總覽":"Data Overview","數據":"Data","總覽":"Overview","權限":"Permissions","維護":"Maintenance","後台管理":"Admin","工作地點":"Work Location","工作報告":"Work Report","數據輸出":"Data Export","輸出中心":"Export Centre","權限矩陣":"Permission Matrix","客戶管理":"Client Management","地盤管理":"Site Management","系統狀態":"System Status"});
 Object.assign(I18N.en,{"超級管理人後台":"Super Admin Console","網站運作":"Website Operations","客戶登記":"Client Registration","客戶付費":"Client Billing","帳戶使用":"Account Usage","系統健康":"System Health","整體狀態":"Overall Status","帳戶使用情況":"Account Usage","總帳戶":"Total Accounts","近7日活躍":"Active (7d)","近30日活躍":"Active (30d)","近7日新登記":"New (7d)","90日未登入":"Inactive 90d","按角色分佈":"By Role","最近登入":"Recent Logins","啟用中公司":"Active Companies","儲存用量":"Storage Usage","7日內到期":"Expiring in 7 Days"});
 Object.assign(I18N.th,{"超級管理人後台":"คอนโซลผู้ดูแลสูงสุด","網站運作":"การทำงานของเว็บไซต์","客戶登記":"การลงทะเบียนลูกค้า","客戶付費":"การชำระเงินของลูกค้า","帳戶使用":"การใช้งานบัญชี","系統健康":"สุขภาพระบบ","整體狀態":"สถานะรวม","帳戶使用情況":"การใช้งานบัญชี","總帳戶":"บัญชีทั้งหมด","近7日活躍":"ใช้งาน 7 วัน","近30日活躍":"ใช้งาน 30 วัน","近7日新登記":"สมัครใหม่ 7 วัน","90日未登入":"ไม่เข้าใช้ 90 วัน","按角色分佈":"ตามบทบาท","最近登入":"เข้าสู่ระบบล่าสุด","啟用中公司":"บริษัทที่ใช้งาน","儲存用量":"พื้นที่จัดเก็บ","7日內到期":"หมดอายุใน 7 วัน"});
@@ -2699,6 +2703,7 @@ function maskBank(a){ if(!a) return "—"; return a.length<=4?a:"****"+a.slice(-
 function money(n){ const pack=countryPack(); const cur=(currentCompany()||{}).currency||pack.currency; try{return new Intl.NumberFormat(pack.locale||"en",{style:"currency",currency:cur,maximumFractionDigits:["IDR","VND"].includes(cur)?0:2}).format(Number(n||0));}catch(e){return currencySymbol()+Number(n||0).toLocaleString();} }
 function payrollFor(period){ return (state.payroll||[]).filter(r=>r.period===period); }
 function viewHRPayroll(){
+  if(!moduleEnabled("hr")) return '<div class="card"><h2>💼 HR 專區 — 薪資計算、薪資單、福利</h2><p class="small">此功能包括在專業版及企業版；目前計劃未包括 HR 薪資計算。個人資料、請假申請與審批仍可正常使用。升級計劃後即時開通。</p></div>';
   const m=me();
   const period=ui.payPeriod||todayStr().slice(0,7);
   let h='<h2>💼 HR 專區 — 薪資計算、薪資單、福利</h2>';
@@ -4398,7 +4403,7 @@ function viewAnalytics(){
     kpi("工作記錄",records.length,"涉及員工 "+new Set(records.map(r=>r.personId)).size+" 人")+
     kpi("假期申請",leaves.length,"待批 "+leaves.filter(r=>r.status==="pending").length+" 宗")+
     kpi("物資/維修申請",reqs.length,"待處理 "+reqs.filter(r=>r.status==="pending").length+" 宗")+
-    kpi("低庫存物資",lowStock,"物資總數 "+scopedMaterials().length+" 項")+
+    (moduleEnabled("materials")?kpi("低庫存物資",lowStock,"物資總數 "+scopedMaterials().length+" 項"):"")+
     kpi("知識庫教材",kbTotal,"有人已讀 "+kbRead+" 篇 · "+pct(kbRead,kbTotal))+
     kpi(isSiteManagerRole()?"團隊人數":"員工總數",scopedPeople().filter(p=>p.isActive!==false).length,"站點 "+visibleSites().length+" 個")+
     "</div>"+
@@ -4408,7 +4413,7 @@ function viewAnalytics(){
     '<div class="card">'+barChart("員工工作記錄排行",countBy(records,r=>{const p=person(r.personId);return p?p.name:"—";}))+"</div>"+
     '<div class="card">'+barChart("假期類型分佈",countBy(leaves,r=>({annual:"大假",rest:"例假",personal:"事假",sick:"病假",other:"其他"}[r.type]||r.type)))+"</div>"+
     '<div class="card">'+barChart("申請類型分佈",countBy(reqs,r=>({material:"物資",repair:"維修",makeup:"補打卡",other:"其他"}[r.kind]||r.kind)))+"</div>"+
-    (isHrAdmin()?viewLabourAnalysis(ui.payPeriod||todayStr().slice(0,7)):"")+
+    ((isHrAdmin()&&moduleEnabled("hr"))?viewLabourAnalysis(ui.payPeriod||todayStr().slice(0,7)):"")+
     viewExportCenter();
 }
 const EXPORT_SETS = {
@@ -4464,7 +4469,10 @@ const EXPORT_SETS = {
     row:n=>[n.at,(person(n.toPersonId)||{}).name||"",n.title,n.body,n.read?"是":"否"],
     list:()=>isCompanyRole()?state.notifications:myNotifications()}
 };
+const EXPORT_SET_MODULE={resources:"materials",movements:"materials",equipment:"equipment",tenders:"tender"};
+function exportSetAllowed(k){ const m=EXPORT_SET_MODULE[k]; return !m || moduleEnabled(m); }
 function exportRows(){
+  if(!exportSetAllowed(ui.exportSet||"tasks")) ui.exportSet="tasks";
   const set = EXPORT_SETS[ui.exportSet||"tasks"];
   const range = periodRange(ui.exportMode||"month", ui.exportDate||todayStr());
   const list = set.list().filter(x=>{ const d=set.date(x); return !d || inPeriod(d,range); });
@@ -4475,7 +4483,7 @@ function viewExportCenter(){
   return "<h2>📤 數據輸出中心</h2>"+
     '<div class="card"><p class="small">所有功能數據都可以按日、星期、月輸出 PDF、Word、Excel。</p>'+
     '<div class="toolbar"><select onchange="ui.exportSet=this.value;render()" aria-label="選擇數據">'+
-    Object.entries(EXPORT_SETS).map(([k,v])=>'<option value="'+k+'"'+((ui.exportSet||"tasks")===k?" selected":"")+">"+v.label+"</option>").join("")+"</select>"+
+    Object.entries(EXPORT_SETS).filter(([k])=>exportSetAllowed(k)).map(([k,v])=>'<option value="'+k+'"'+((ui.exportSet||"tasks")===k?" selected":"")+">"+v.label+"</option>").join("")+"</select>"+
     '<select onchange="ui.exportMode=this.value;render()" aria-label="輸出期間">'+
     [["date","按日"],["week","按星期"],["month","按月"],["all","全部"]].map(o=>
       '<option value="'+o[0]+'"'+((ui.exportMode||"month")===o[0]?" selected":"")+">"+o[1]+"</option>").join("")+"</select>"+
@@ -5463,15 +5471,15 @@ function systemAlerts(){
   const alerts=[];const today=todayStr();
   const overdue=scopedTasks().filter(t=>isOverdue(t)).length;
   if(overdue)alerts.push("⏰ "+overdue+" 張工單逾期");
-  const low=scopedMaterials().filter(x=>x.stock<=x.safety).length;
+  const low=moduleEnabled("materials")?scopedMaterials().filter(x=>x.stock<=x.safety).length:0;
   if(low)alerts.push("🧴 "+low+" 項物資低庫存");
-  const exp=scopedMaterials().filter(x=>x.expiryDate&&x.expiryDate<=new Date(Date.now()+30*864e5).toISOString().slice(0,10)).length;
+  const exp=moduleEnabled("materials")?scopedMaterials().filter(x=>x.expiryDate&&x.expiryDate<=new Date(Date.now()+30*864e5).toISOString().slice(0,10)).length:0;
   if(exp)alerts.push("⏳ "+exp+" 項物資 30 日內到期");
-  const maint=scopedEquipment().filter(x=>x.nextMaint&&x.nextMaint<=new Date(Date.now()+14*864e5).toISOString().slice(0,10)).length;
+  const maint=moduleEnabled("equipment")?scopedEquipment().filter(x=>x.nextMaint&&x.nextMaint<=new Date(Date.now()+14*864e5).toISOString().slice(0,10)).length:0;
   if(maint)alerts.push("🔧 "+maint+" 部設備 14 日內要保養/已逾期");
-  const tender=(isCompanyRole()?(state.tenders||[]):[]).filter(t=>t.deadline&&t.deadline>=today&&t.deadline<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)).length;
+  const tender=(moduleEnabled("tender")&&isCompanyRole()?(state.tenders||[]):[]).filter(t=>t.deadline&&t.deadline>=today&&t.deadline<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)).length;
   if(tender)alerts.push("📑 "+tender+" 個投標 7 日內截止");
-  const safety=scopedSafetyActions().filter(a=>a.status!=="done"&&a.dueDate&&a.dueDate<today).length;
+  const safety=moduleEnabled("safety")?scopedSafetyActions().filter(a=>a.status!=="done"&&a.dueDate&&a.dueDate<today).length:0;
   if(safety)alerts.push("🦺 "+safety+" 項安全跟進逾期");
   return alerts;
 }
@@ -5596,8 +5604,8 @@ function viewBossCockpit(){
   if(pendingReview) alerts.push(["✔️ "+pendingReview+" 張工單待審核","workbench"]);
   if(leavePending) alerts.push(["🌴 "+leavePending+" 宗假期申請待批","hr"]);
   if(reqPending) alerts.push(["📥 "+reqPending+" 宗物資/維修申請待處理","workbench"]);
-  if(lowStock.length) alerts.push(["🧴 "+lowStock.length+" 項物資低庫存","materials"]);
-  if(equipBad.length) alerts.push(["🔧 "+equipBad.length+" 部設備待維修/異常","equipment"]);
+  if(moduleEnabled("materials")&&lowStock.length) alerts.push(["🧴 "+lowStock.length+" 項物資低庫存","materials"]);
+  if(moduleEnabled("equipment")&&equipBad.length) alerts.push(["🔧 "+equipBad.length+" 部設備待維修/異常","equipment"]);
   if(absent.length) alerts.push(["🕘 "+absent.length+" 位員工今天未打卡","attendance"]);
   if(late) alerts.push(["⏰ 今天 "+late+" 人遲到","analytics"]);
   const siteRows = state.sites.map(s=>{
@@ -5610,9 +5618,9 @@ function viewBossCockpit(){
     '</div><div class="kpi-num">'+value+'</div><div class="small">'+sub+"</div></article>";
   const cd=costData(today.slice(0,7));
   return "<h2>👑 老闆駕駛艙</h2>"+
-    '<div class="card"><h3>💰 本月成本摘要</h3><p>總成本 <strong>'+money(cd.total)+'</strong> · 人工 '+money(cd.labourTotal)+
+    (moduleEnabled("cost")?'<div class="card"><h3>💰 本月成本摘要</h3><p>總成本 <strong>'+money(cd.total)+'</strong> · 人工 '+money(cd.labourTotal)+
     '（'+pctOf(cd.labourTotal,cd.total)+'）· 物資 '+money(cd.materialTotal)+'（'+pctOf(cd.materialTotal,cd.total)+'）</p>'+
-    '<button class="btn secondary small-btn" onclick="go(\'cost\')">看成本分析月報</button></div>'+
+    '<button class="btn secondary small-btn" onclick="go(\'cost\')">看成本分析月報</button></div>':"")+
     '<div class="grid cards">'+
     kpi("今天完成率", tasksToday.length?Math.round(doneToday/tasksToday.length*100)+"%":"—",
       doneToday+" / "+tasksToday.length+" 張工單")+
@@ -7010,10 +7018,21 @@ const MODULE_LABEL = {hr:"👥 人事/HR",materials:"🧴 物資",equipment:"�
 const SHOW_ALT_PAYMENTS=false;
 const DEFAULT_PRICING={stripePk:"pk_live_51Ulhci8UdkHe1OFu73T3IJQtHOqhhBsK25fFOQ4xwGO5bT795jMdFfk75snv7gCo8zarH3iXVi0ZqMzZA3b0qpQa00FIktWYMS",stripeLinks:{basic:"https://buy.stripe.com/6oU8wJfg6d6kg3reqpdAk01",pro:"https://buy.stripe.com/4gM4gt0lc7M018xbeddAk02",enterprise:"https://buy.stripe.com/3cI9ANgkac2g8AZfutdAk03"},stripeLink:"https://buy.stripe.com/4gM4gt0lc7M018xbeddAk02",fpsId:"135153765",annualDiscount:0.8,fx:{HKD:1,THB:4.4,SGD:0.17,MYR:0.57,CNY:0.92,USD:0.13,IDR:2050,VND:3250,EUR:0.12,AED:0.47,SAR:0.48},backend:{plan:"free",photoGB:1,dataMB:500},plans:{
  trial:{price:0,priceUSD:0,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","tender","cost","safety","analytics","guard"],desc:"30天免費試用（全模組）"},
- basic:{price:30,priceUSD:4,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","safety","guard","analytics"],desc:"打卡、工單、人事、物資"},
- pro:{price:50,priceUSD:6.5,maxEmployees:300,storageGB:20,modules:["hr","materials","equipment","tender","cost","safety","analytics","guard"],desc:"全模組連成本分析與投標"},
- enterprise:{price:80,priceUSD:10,maxEmployees:1000,storageGB:100,modules:["hr","materials","equipment","tender","cost","safety","analytics","guard"],desc:"全模組、優先支援、自訂品牌"}}};
+ basic:{price:30,priceUSD:4,maxEmployees:100,storageGB:5,modules:["analytics","guard"],desc:"工單、打卡、排程、工作記錄、客人專區"},
+ pro:{price:50,priceUSD:6.5,maxEmployees:300,storageGB:20,modules:["hr","materials","equipment","cost","safety","analytics","guard"],desc:"基本版全部功能＋HR薪資、物資設備、安全巡查、成本分析"},
+ enterprise:{price:80,priceUSD:10,maxEmployees:1000,storageGB:100,modules:["hr","materials","equipment","tender","cost","safety","analytics","guard"],desc:"專業版全部功能＋投標系統、自訂品牌、優先支援"}}};
 const DEFAULT_STORAGE_GB={trial:1,basic:5,pro:20,enterprise:100};
+/* 按計劃產生公司模組開關（開新公司/改計劃共用，確保付費後即時開通該計劃功能、不多不少） */
+function planModulesObject(plan){
+  const mods={hr:false,materials:false,equipment:false,tender:false,cost:false,safety:false,analytics:false,guard:false};
+  const list=((PRICING.plans[plan]||DEFAULT_PRICING.plans[plan]||{}).modules)||[];
+  list.forEach(k=>{ if(k in mods) mods[k]=true; });
+  return mods;
+}
+function planMaxEmployees(plan){
+  const v=Number(((PRICING.plans[plan]||DEFAULT_PRICING.plans[plan]||{}).maxEmployees)||0);
+  return v>0?v:100;
+}
 function planStorageGB(plan){ const x=PRICING.plans[plan];
   const v=x?Number(x.storageGB):NaN;
   return (isFinite(v)&&v>0)?v:(DEFAULT_STORAGE_GB[plan]||5); }
@@ -7773,9 +7792,9 @@ function openNewCompany(){
     '<label class="field">品牌顏色<input type="color" id="ncColor" value="#22c55e"></label>'+
     '<label class="field">公司行業<select id="ncIndustry"><option value="cleaning">🧹 清潔公司</option><option value="security">🛡️ 保安公司（巡邏／訪客／事故／交更／牌照）</option></select></label>'+
     '<label class="field">國家<select id="ncCountry">'+Object.keys(COUNTRY_PACKS).map(k=>'<option value="'+k+'">'+esc(COUNTRY_PACKS[k].name)+'</option>').join("")+'</select></label>'+
-    '<label class="field">計劃<select id="ncPlan">'+Object.keys(PLAN_LABEL).map(k=>'<option value="'+k+'">'+PLAN_LABEL[k]+'</option>').join("")+'</select></label>'+
+    '<label class="field">計劃<select id="ncPlan" onchange="document.getElementById(\'ncMax\').value=planMaxEmployees(this.value)">'+Object.keys(PLAN_LABEL).map(k=>'<option value="'+k+'">'+PLAN_LABEL[k]+'</option>').join("")+'</select></label>'+
     '<label class="field">管理員電郵<input id="ncAdminEmail" type="email" placeholder="正式版會寄邀請連結給他開管理員帳戶"></label>'+
-    '<label class="field">員工上限<input id="ncMax" type="number" min="1" value="50"></label>'+
+    '<label class="field">員工上限<input id="ncMax" type="number" min="1" value="100"></label>'+
     '<label class="field"><input type="checkbox" id="ncDemo" checked style="width:auto"> 🎁 載入模擬數據（每類10條，含圖片/PDF/影片，標明（模擬），可一鍵清除）</label>'+
     '<p class="small">試用開通後即有模擬地盤、員工、工單、打卡、工作記錄、物資、設備、通告、知識庫與請假各10條給客戶看效果。開戶後該公司數據與其他公司完全隔離。管理員帳戶不會即時建立，正式版用邀請電郵流程。</p>'+
     '<div class="btn-row"><button class="btn" onclick="submitNewCompany()">建立公司</button>'+
@@ -7787,9 +7806,9 @@ async function submitNewCompany(){
   const plan=$("ncPlan").value;
   const payload={name,brand_name:$("ncBrand").value.trim()||name,logo_data:ui.ncLogoData||"",primary_color:$("ncColor").value,country:$("ncCountry").value,
     currency:pack.currency,timezone:pack.timezone,default_lang:pack.defaultLang,plan,industry:$("ncIndustry").value,
-    admin_email:$("ncAdminEmail").value.trim(),max_employees:Number($("ncMax").value||50),
+    admin_email:$("ncAdminEmail").value.trim(),max_employees:Number($("ncMax").value||planMaxEmployees(plan)),
     trial_ends_at:plan==="trial"?new Date(Date.now()+30*86400000).toISOString():null,
-    modules:{hr:true,materials:true,equipment:true,tender:true,cost:true,safety:true,analytics:true,guard:true}};
+    modules:planModulesObject(plan)};
   const {data:newCo,error}=await sb.from("companies").insert(payload).select("id").single();
   if(error){ cloudFail(error); return; }
   if(plan==="trial" && $("ncDemo") && $("ncDemo").checked && newCo){
@@ -7811,7 +7830,7 @@ async function toggleCompanyActive(id,active){
 function openCompanyPlan(id){
   const c=(ui.platformCompanies||[]).find(x=>x.id===id); if(!c) return;
   openModal(modalHead("計劃設定 — "+esc(c.name))+
-    '<label class="field">計劃<select id="cpPlan">'+Object.keys(PLAN_LABEL).map(k=>'<option value="'+k+'"'+(c.plan===k?" selected":"")+'>'+PLAN_LABEL[k]+'</option>').join("")+'</select></label>'+
+    '<label class="field">計劃<select id="cpPlan" onchange="document.getElementById(\'cpMax\').value=planMaxEmployees(this.value)">'+Object.keys(PLAN_LABEL).map(k=>'<option value="'+k+'"'+(c.plan===k?" selected":"")+'>'+PLAN_LABEL[k]+'</option>').join("")+'</select></label>'+
     '<label class="field">公司行業<select id="cpIndustry"><option value="cleaning"'+(c.industry!=="security"?" selected":"")+'>🧹 清潔公司</option><option value="security"'+(c.industry==="security"?" selected":"")+'>🛡️ 保安公司</option></select></label>'+
     '<label class="field">試用到期日<input type="date" id="cpTrial" value="'+String(c.trial_ends_at||"").slice(0,10)+'"></label>'+
     '<label class="field">訂閱到期日<input type="date" id="cpSub" value="'+String(c.subscription_ends_at||"").slice(0,10)+'"></label>'+
@@ -7821,12 +7840,11 @@ function openCompanyPlan(id){
 }
 async function saveCompanyPlan(id){
   const planKey=$("cpPlan").value;
-  const planMods={hr:false,materials:false,equipment:false,tender:false,cost:false,safety:false,analytics:false,guard:false};
-  ((PRICING.plans[planKey]||{}).modules||[]).forEach(k=>planMods[k]=true);
+  const planMods=planModulesObject(planKey);
   const payload={plan:planKey,modules:planMods,industry:$("cpIndustry").value,
     trial_ends_at:$("cpTrial").value?$("cpTrial").value+"T23:59:59Z":null,
     subscription_ends_at:$("cpSub").value?$("cpSub").value+"T23:59:59Z":null,
-    max_employees:Number($("cpMax").value||50)};
+    max_employees:Number($("cpMax").value||planMaxEmployees(planKey))};
   const {error}=await sb.from("companies").update(payload).eq("id",id);
   if(error){ cloudFail(error); return; }
   await logAudit("改公司計劃",id,payload.plan);
