@@ -5402,7 +5402,7 @@ function exportSafetyReport(){
 const BACKUP_TABLES = ["companies","profiles","clients","sites","locations","work_orders","order_events","attendance",
   "schedules","queue_items","resources","inventory_movements","kb_articles","kb_reads","documents",
   "notifications","permissions","leave_requests","work_records","company_posts","tenders",
-  "safety_inspections","safety_actions","employee_private","payroll_records","payroll_shifts","audit_logs"];
+  "safety_inspections","safety_actions","employee_private","payroll_records","payroll_shifts","audit_logs","platform_settings","billing_records"];
 /* ---------- 公司設定（多公司品牌/國家包） ---------- */
 function companySettingsHtml(){
   const c=currentCompany()||{name:"新發清潔",brandName:"新發清潔",primaryColor:"#0f3b4c",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial"};
@@ -5425,7 +5425,7 @@ function companySettingsHtml(){
     '<label class="field">'+t('company.timezone')+'<input id="coTimezone" value="'+esc(c.timezone||"Asia/Hong_Kong")+'"></label>'+
     '<label class="field">'+t('company.default_lang')+'<select id="coLang">'+
     [["zh-Hant","繁體中文"],["zh-Hans","简体中文"],["en","English"],["th","ไทย"]].map(x=>'<option value="'+x[0]+'"'+(c.defaultLang===x[0]?" selected":"")+'>'+x[1]+'</option>').join("")+'</select></label>'+
-    '<div class="btn-row"><button class="btn" onclick="saveCompanySettings()">'+t('common.save')+'</button></div></div>';
+    '<div class="btn-row"><button class="btn" onclick="saveCompanySettings()">'+t('common.save')+'</button></div></div>'+billingHtml(c);
 }
 function companyCountryChanged(){
   const pack=COUNTRY_PACKS[$("coCountry").value]; if(!pack) return;
@@ -5452,10 +5452,130 @@ async function saveCompanySettings(){
   save(); render(); toast("公司設定已儲存（示範模式）。");
 }
 /* ---------- 第三階段：平台管理（平台管理員專用，暫以 admin 角色） ---------- */
-const PLAN_PRICE = {trial:0, basic:30, pro:50, enterprise:80};
+/* PLAN_PRICE 已改為可編輯收費計劃表 PRICING */
 const PLAN_LABEL = {trial:"試用", basic:"基本版", pro:"專業版", enterprise:"企業版"};
 const MODULE_LABEL = {hr:"👥 人事/HR",materials:"🧴 物資",equipment:"🔧 設備",tender:"📑 投標",cost:"💰 成本分析",safety:"🦺 安全巡查",analytics:"📈 數據分析"};
-function monthlyEstimate(plan, employees){ return (PLAN_PRICE[plan]||0) * (employees||0); }
+const DEFAULT_PRICING={annualDiscount:0.8,plans:{
+ trial:{price:0,maxEmployees:20,modules:["hr","materials","equipment","safety","analytics"],desc:"30天免費試用"},
+ basic:{price:30,maxEmployees:50,modules:["hr","materials","equipment","safety","analytics"],desc:"打卡、工單、人事、物資"},
+ pro:{price:50,maxEmployees:200,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"全模組連成本分析同投標"},
+ enterprise:{price:80,maxEmployees:1000,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"全模組、優先支援、自訂品牌"}}};
+let PRICING=(()=>{ try{ const v=JSON.parse(localStorage.getItem("xinfa-pricing")||"null"); return v&&v.plans?Object.assign({},DEFAULT_PRICING,v):JSON.parse(JSON.stringify(DEFAULT_PRICING)); }catch(e){ return JSON.parse(JSON.stringify(DEFAULT_PRICING)); } })();
+function planPrice(plan){ const x=PRICING.plans[plan]; return x?Number(x.price||0):0; }
+function monthlyEstimate(plan, employees){ return planPrice(plan) * (employees||0); }
+async function loadPricing(){
+  if(MODE!=="cloud"||ui.pricingLoaded) return; ui.pricingLoaded=true;
+  try{ const {data,error}=await sb.from("platform_settings").select("pricing").eq("id",1).maybeSingle();
+    if(!error&&data&&data.pricing&&data.pricing.plans){ PRICING=Object.assign({},DEFAULT_PRICING,data.pricing);
+      localStorage.setItem("xinfa-pricing",JSON.stringify(PRICING));
+      if(currentPage==="platform"||currentPage==="sysadmin") render(); }
+  }catch(e){}
+}
+function pricingAdminHtml(){
+  loadPricing();
+  const rows=Object.keys(PLAN_LABEL).map(k=>{ const x=PRICING.plans[k]||{price:0,maxEmployees:50,modules:[],desc:""};
+    return '<div class="card"><strong>'+PLAN_LABEL[k]+'</strong>'+
+    '<label class="field">每員工月費 HK$<input type="number" min="0" step="1" id="price-'+k+'" value="'+Number(x.price||0)+'"></label>'+
+    '<label class="field">員工上限<input type="number" min="1" id="pmax-'+k+'" value="'+Number(x.maxEmployees||50)+'"></label>'+
+    '<label class="field">說明<input id="pdesc-'+k+'" value="'+esc(x.desc||"")+'"></label>'+
+    '<div class="small">包括模組：'+Object.keys(MODULE_LABEL).map(m=>'<label style="margin-right:8px"><input type="checkbox" id="pmod-'+k+'-'+m+'"'+((x.modules||[]).includes(m)?" checked":"")+'> '+MODULE_LABEL[m]+'</label>').join("")+'</div></div>';
+  }).join("");
+  return '<div class="card"><h3>💰 收費計劃表</h3><p class="small">平台管理員設定客戶費用：每員工月費、年付折扣、包括模組、員工上限。儲存到雲端，所有客戶公司即時跟新價。</p>'+
+    '<label class="field">年付折扣（0.8 = 8折）<input type="number" min="0.1" max="1" step="0.05" id="annualDiscount" value="'+Number(PRICING.annualDiscount||0.8)+'"></label>'+
+    rows+'<div class="btn-row"><button class="btn" onclick="savePricing()">💾 儲存收費計劃表</button></div></div>';
+}
+async function savePricing(){
+  const plans={};
+  Object.keys(PLAN_LABEL).forEach(k=>{ plans[k]={price:Number(document.getElementById("price-"+k).value||0),
+    maxEmployees:Number(document.getElementById("pmax-"+k).value||50),
+    desc:document.getElementById("pdesc-"+k).value.trim(),
+    modules:Object.keys(MODULE_LABEL).filter(m=>document.getElementById("pmod-"+k+"-"+m).checked)}; });
+  PRICING={annualDiscount:Number(document.getElementById("annualDiscount").value||0.8),plans};
+  localStorage.setItem("xinfa-pricing",JSON.stringify(PRICING));
+  if(MODE==="cloud"){
+    const {error}=await sb.from("platform_settings").upsert({id:1,pricing:PRICING,updated_at:new Date().toISOString()});
+    if(error){ cloudFail(error); return; }
+    await logAudit("收費計劃表更新","pricing",JSON.stringify(plans));
+  }
+  toast("收費計劃表已儲存 ✅"); render();
+}
+/* ---------- 月結單 ---------- */
+function billPeriod(offset){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()+(offset||0));
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
+function statementFor(plan,emp,period,record){
+  const price=planPrice(plan), subtotal=price*(emp||0);
+  const annual=Math.round(subtotal*12*Number(PRICING.annualDiscount||0.8));
+  const status=record?record.status:(plan==="trial"?"trial":"unpaid");
+  return {plan,emp:emp||0,price,subtotal,annual,period,status,
+    amount:record?Number(record.amount):subtotal,estimated:!record,
+    method:record?(record.method||""):"",paidAt:record?(record.paid_at||""):""};
+}
+function statusLabel(st){ return st==="paid"?"✅ 已付":st==="trial"?"🎁 試用免費":"⏳ 未付"; }
+async function loadMyBilling(){
+  if(MODE!=="cloud"||ui.myBillingLoaded) return; ui.myBillingLoaded=true;
+  try{ const c=currentCompany(); if(!c||!c.id) return;
+    const {data}=await sb.from("billing_records").select("*").eq("company_id",c.id).order("period",{ascending:false});
+    ui.myBilling=data||[]; if(currentPage==="sysadmin") render();
+  }catch(e){}
+}
+function billingStatementHtml(c,emp,period,record){
+  const st=statementFor(c.plan,emp,period,record);
+  const exp=expiryInfo({plan:c.plan,trial_ends_at:c.trialEndsAt||c.trial_ends_at,subscription_ends_at:c.subscriptionEndsAt||c.subscription_ends_at});
+  return '<table class="tbl"><tbody>'+
+   '<tr><td>公司</td><td>'+esc(c.brandName||c.brand_name||c.name||"")+'</td></tr>'+
+   '<tr><td>結單月份</td><td>'+esc(period)+(st.estimated?"（估算）":"")+'</td></tr>'+
+   '<tr><td>計劃</td><td>'+(PLAN_LABEL[st.plan]||st.plan)+'</td></tr>'+
+   '<tr><td>員工數 × 單價</td><td>'+st.emp+' × HK$'+st.price+'</td></tr>'+
+   '<tr><td>小計（月費）</td><td>HK$'+st.subtotal.toLocaleString()+'</td></tr>'+
+   '<tr><td>年付價（'+Math.round(Number(PRICING.annualDiscount||0.8)*100)/10+'折）</td><td>HK$'+st.annual.toLocaleString()+' / 年</td></tr>'+
+   '<tr><td><strong>總額</strong></td><td><strong>HK$'+st.amount.toLocaleString()+'</strong></td></tr>'+
+   '<tr><td>到期日</td><td>'+esc(exp.text)+'</td></tr>'+
+   '<tr><td>付款狀態</td><td>'+statusLabel(st.status)+(st.paidAt?"（"+String(st.paidAt).slice(0,10)+"）":"")+'</td></tr>'+
+   '<tr><td>付款方式</td><td>'+esc(st.method||"信用卡（Stripe）／轉數快 FPS／銀行轉賬／PayMe／支付寶香港／微信支付")+'</td></tr>'+
+   '</tbody></table>';
+}
+function billingHtml(c){
+  loadPricing(); loadMyBilling();
+  const period=ui.billMonth||billPeriod(0);
+  const record=(ui.myBilling||[]).find(r=>r.period===period);
+  return '<div class="card"><h3>🧾 月結單及收費詳情</h3>'+
+   '<label class="field">結單月份<input type="month" id="billMonth" value="'+period+'" onchange="ui.billMonth=this.value;render()"></label>'+
+   billingStatementHtml(c,state.people.length,period,record)+
+   '<p class="small">冇正式付款記錄嘅月份按計劃×員工數估算，標明「估算」。</p>'+
+   '<div class="btn-row"><button class="btn secondary" onclick="printStatement()">🖨️ 列印／PDF</button>'+
+   '<button class="btn secondary" onclick="exportStatementCsv()">📊 匯出 Excel</button></div></div>';
+}
+function myStatement(){ const c=currentCompany(); const period=ui.billMonth||billPeriod(0);
+  const record=(ui.myBilling||[]).find(r=>r.period===period);
+  return {c,period,st:statementFor(c.plan,state.people.length,period,record),record}; }
+function printStatement(){ const {c,period,record}=myStatement();
+  const w=window.open("","_blank"); if(!w){ toast("請容許彈出視窗先列印到。","error"); return; }
+  w.document.write("<html><head><meta charset='utf-8'><title>月結單 "+period+"</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td{padding:8px;border:1px solid #ccc}</style></head><body><h2>新發清潔 — 月結單 "+period+"</h2>"+billingStatementHtml(c,state.people.length,period,record)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close(); }
+function exportStatementCsv(){ const {c,period,st}=myStatement();
+  const rows=[["公司","月份","計劃","員工數","單價","小計","年付價","總額","付款狀態","估算"],
+   [c.name||"",period,PLAN_LABEL[st.plan]||st.plan,st.emp,st.price,st.subtotal,st.annual,st.amount,statusLabel(st.status),st.estimated?"估算":""]];
+  downloadBlob("\ufeff"+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n"),
+   "text/csv;charset=utf-8","月結單-"+period+".csv"); toast("月結單已匯出（Excel 可開啟）。"); }
+function platformBillingHtml(c,emp){
+  const recs=(ui.billingRecords||[]).filter(r=>r.company_id===c.id);
+  const rows=[0,-1,-2,-3,-4,-5].map(off=>{ const period=billPeriod(off);
+    const record=recs.find(r=>r.period===period);
+    const st=statementFor(c.plan,emp,period,record);
+    return '<div class="meta"><span>'+period+(st.estimated?"（估算）":"")+'</span><span>HK$'+st.amount.toLocaleString()+'</span><span>'+statusLabel(st.status)+'</span>'+
+     '<button class="btn secondary small-btn" onclick="markBilling(\''+c.id+'\',\''+period+'\',\'paid\','+st.amount+')">標記已付</button>'+
+     '<button class="btn secondary small-btn" onclick="markBilling(\''+c.id+'\',\''+period+'\',\'unpaid\','+st.amount+')">標記未付</button></div>';
+  }).join("");
+  return '<div class="small"><strong>🧾 月結單（最近6個月）</strong>'+rows+'</div>';
+}
+async function markBilling(companyId,period,status,amount){
+  const payload={company_id:companyId,period,amount,status,
+    paid_at:status==="paid"?new Date().toISOString():null,updated_at:new Date().toISOString()};
+  const {error}=await sb.from("billing_records").upsert(payload,{onConflict:"company_id,period"});
+  if(error){ cloudFail(error); return; }
+  await logAudit("月結單標記",period,status+" HK$"+amount);
+  ui.platformCompanies=null; ui.myBillingLoaded=false; render(); toast("月結單已標記"+(status==="paid"?"已付":"未付")+"。");
+}
 function expiryInfo(c){
   const end = c.plan==="trial" ? c.trial_ends_at : c.subscription_ends_at;
   if(!end) return {text:"未設定到期日", expired:false, days:null};
@@ -5472,6 +5592,8 @@ async function loadPlatformData(){
   if(comp.error){ cloudFail(comp.error); return; }
   const countBy = rows => { const m={}; (rows||[]).forEach(r=>{ if(r.company_id) m[r.company_id]=(m[r.company_id]||0)+1; }); return m; };
   ui.platformCompanies = comp.data||[];
+  try{ const b=await sb.from("billing_records").select("*").order("period",{ascending:false}); ui.billingRecords=b.data||[]; }catch(e){ ui.billingRecords=[]; }
+  loadPricing();
   ui.platformEmpCount = countBy(prof.data);
   ui.platformSiteCount = countBy(sites.data);
   if(currentPage==="platform") render();
@@ -5498,6 +5620,7 @@ function viewPlatform(){
         const on = !c.modules || c.modules[k]!==false;
         return '<button class="btn '+(on?"":"secondary")+' small-btn" onclick="toggleCompanyModule(\''+c.id+'\',\''+k+'\')">'+MODULE_LABEL[k]+(on?" ✅":" ⛔")+'</button>';
       }).join(" ")+'</div>'+
+      platformBillingHtml(c,emp)+
       '<div class="btn-row"><button class="btn secondary" onclick="openCompanyPlan(\''+c.id+'\')">✏️ 計劃/到期/上限</button>'+
       '<button class="btn '+(c.is_active?"warn":"")+'" onclick="toggleCompanyActive(\''+c.id+'\','+(c.is_active?"false":"true")+')">'+
       (c.is_active?"⛔ 停用公司":"✅ 啟用公司")+'</button></div></article>';
@@ -5505,7 +5628,7 @@ function viewPlatform(){
   const totalMonthly = ui.platformCompanies.reduce((sum,c)=>sum+monthlyEstimate(c.plan, ui.platformEmpCount[c.id]||0),0);
   return "<h1>🏢 平台管理</h1>"+
     '<p class="small">平台管理員專用（暫以系統管理員角色，正式賣畀客戶前會拆分獨立平台帳戶）。'+
-    '收費估算按員工數×計劃單價（基本 HK$30／專業 HK$50／企業 HK$80，試用免費），未接真實付款。</p>'+
+    '收費估算按下面收費計劃表單價×員工數，未接真實付款。</p>'+pricingAdminHtml()+
     '<div class="grid kpi">'+kpiCard(ui.platformCompanies.length,"公司總數","")+
     kpiCard(ui.platformCompanies.filter(c=>c.is_active).length,"啟用中","")+
     kpiCard("HK$"+totalMonthly.toLocaleString(),"月費估算總額","")+"</div>"+
