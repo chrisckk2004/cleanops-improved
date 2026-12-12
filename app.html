@@ -1407,6 +1407,8 @@ Object.assign(I18N.th,{"一鍵安裝按鈕只會在瀏覽器支援時出現；�
 /* 聯絡電話／WhatsApp 英泰詞條 */
 Object.assign(I18N.en,{"聯絡我們：電話 +852 6767 2229，WhatsApp https://wa.me/85267672229 。亦可填網站試用登記表，我們會盡快聯絡你示範與解答。":"Contact us: phone +852 6767 2229, WhatsApp https://wa.me/85267672229 . Or fill in the trial registration form on our website and we will contact you for a demo and answers."});
 Object.assign(I18N.th,{"聯絡我們：電話 +852 6767 2229，WhatsApp https://wa.me/85267672229 。亦可填網站試用登記表，我們會盡快聯絡你示範與解答。":"ติดต่อเรา: โทร +852 6767 2229, WhatsApp https://wa.me/85267672229 หรือกรอกแบบฟอร์มลงทะเบียนทดลองใช้บนเว็บไซต์ แล้วเราจะติดต่อกลับเพื่อสาธิตและตอบคำถาม"});
+Object.assign(I18N.en,{"清潔與保安工作管理系統（正式模式）":"Cleaning & Security Work Management System (Live Mode)"});
+Object.assign(I18N.th,{"清潔與保安工作管理系統（正式模式）":"ระบบจัดการงานทำความสะอาดและความปลอดภัย (โหมดใช้งานจริง)"});
 /* demo 數據語言同步 2026-12-12：模擬/示範內容跟使用者顯示語言。
    只譯已知模擬詞彙：示範模式全部可譯；雲端模式只譯含（模擬）/示範標記、
    長度>=4 的獨特示範短語（地盤名/工單標題等）或全句完全吻合的詞，
@@ -9544,7 +9546,7 @@ function showAuth(tab, msg){
   }
   $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card">'+
     '<div class="auth-logo"><img src="logo.png" alt="2519 Culture" width="260" height="63" decoding="async"></div>'+
-    '<p style="text-align:center" class="muted">清潔及外圍隊工作管理系統（正式模式）</p>'+
+    '<p style="text-align:center" class="muted">清潔與保安工作管理系統（正式模式）</p>'+
     (msg?'<div class="alert info">'+esc(msg)+"</div>":"")+
     (cdnOk?"":'<div class="alert warn">登入元件載入失敗（網絡或 CDN 問題），正式登入暫時用不到；你可以先用下面示範模式，或者重新整理再試。</div>')+
     '<div class="form-error" id="formError"></div>'+
