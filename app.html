@@ -334,7 +334,8 @@ const PAGES = {
   equipment:    {label:"設備管理", ico:"🔧"},
   tenders:      {label:"投標系統", ico:"📑"},
   safety:       {label:"安全巡查", ico:"🦺"},
-  guard:        {label:"保安巡邏", ico:"🛡️"},
+  guard:        {label:"保安巡邏", ico:"🚶"},
+  visitor:      {label:"訪客登記", ico:"🧑‍🤝‍🧑"},
   sysadmin:     {label:"系統管理", ico:"🛠️"},
   platform:     {label:"平台管理", ico:"🏢"},
   security:     {label:"安全中心", ico:"🔐"},
@@ -348,8 +349,8 @@ const ROLE_PAGES = {
   management:  ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","guard","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
   supervisor:  ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","safety","guard","analytics","company","notifications","hr"],
   leader:      ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","guard","company","notifications","hr"],
-  cleaner:     ["tasks","records","attendance","overview","knowledge","documents","guard","company","notifications","hr"],
-  worker:      ["tasks","records","attendance","overview","knowledge","documents","guard","company","notifications","hr"],
+  cleaner:     ["tasks","records","attendance","overview","knowledge","documents","guard","visitor","company","notifications","hr"],
+  worker:      ["tasks","records","attendance","overview","knowledge","documents","guard","visitor","company","notifications","hr"],
   technician:  ["tasks","records","attendance","overview","resources","knowledge","documents","materials","equipment","guard","company","notifications","hr"],
   client:     ["overview","client","tasks","company","notifications"],
   hr:         ["overview","hr","guard","company","notifications"],
@@ -664,14 +665,17 @@ function isSecurityIndustry(){ return companyIndustry()==="security"; }
 function visiblePages(){
   const base = ROLE_PAGES[state.currentRole].filter(p=>{
     if(p==="platform" && !isPlatformAdmin()) return false; /* 平台管理只限指定平台管理員帳戶 */
-    if(p==="guard" && !isSecurityIndustry()) return false; /* 保安模組只限保安版：正式保安公司／保安版示範先顯示 */
+    if((p==="guard"||p==="visitor") && !isSecurityIndustry()) return false; /* 保安模組只限保安版：正式保安公司／保安版示範先顯示 */
     if(!moduleEnabled(p)) return false;
     if(MATRIX_PAGES.includes(p)) return state.permissions[state.currentRole][p] !== false;
     return true;
   });
   let saved=[]; try{ saved=JSON.parse(localStorage.getItem(navOrderKey())||"[]"); }catch(e){}
-  if(!Array.isArray(saved)||!saved.length) return base;
-  return [...saved.filter(p=>base.includes(p)), ...base.filter(p=>!saved.includes(p))];
+  const ordered=(!Array.isArray(saved)||!saved.length)?base:[...saved.filter(p=>base.includes(p)), ...base.filter(p=>!saved.includes(p))];
+  /* 保安版前線（保安員／隊員／隊長／主管／維修員）：巡邏工作入口固定放底部導覽最前，唔好俾自訂排序或橫向捲動遮住 */
+  if(isSecurityIndustry() && ["cleaner","worker","leader","supervisor","technician"].includes(state.currentRole) && ordered.includes("guard"))
+    return ["guard", ...(ordered.includes("visitor")?["visitor"]:[]), ...ordered.filter(p=>p!=="guard"&&p!=="visitor")];
+  return ordered;
 }
 function openNavOrder(){
   const pages=visiblePages();
@@ -850,8 +854,14 @@ function updateNavArrows(){
 }
 window.addEventListener("resize",function(){try{updateNavArrows();}catch(e){}});
 function go(page){
+  if(page==="visitor"){ goGuardVisitor(); return; }
   if(!can(page)){ toast("你目前的角色沒有此功能的權限","error"); return; }
   currentPage = page; render();
+  window.scrollTo({top:0});
+}
+function goGuardVisitor(){
+  if(!can("guard")){ toast("你目前的角色沒有此功能的權限","error"); return; }
+  guardUI.tab="visitor"; guardUI.limit=10; currentPage="guard"; render();
   window.scrollTo({top:0});
 }
 function switchRole(role){
@@ -1130,6 +1140,17 @@ Object.assign(LANG_PACKS.vi,{'nav.guard':'Tuần tra an ninh'});
 Object.assign(LANG_PACKS.hi,{'nav.guard':'सुरक्षा गश्त'});
 Object.assign(LANG_PACKS.ar,{'nav.guard':'دورية الأمن'});
 Object.assign(LANG_PACKS.ms,{'nav.guard':'Rondaan keselamatan'});
+Object.assign(LANG_PACKS['zh-Hant'],{'nav.visitor':'訪客登記'});
+Object.assign(LANG_PACKS['zh-Hans'],{'nav.visitor':'访客登记'});
+Object.assign(LANG_PACKS.en,{'nav.visitor':'Visitors'});
+Object.assign(LANG_PACKS.th,{'nav.visitor':'ลงทะเบียนผู้เยี่ยมชม'});
+Object.assign(LANG_PACKS.es,{'nav.visitor':'Visitantes'});
+Object.assign(LANG_PACKS.fr,{'nav.visitor':'Visiteurs'});
+Object.assign(LANG_PACKS.id,{'nav.visitor':'Pengunjung'});
+Object.assign(LANG_PACKS.vi,{'nav.visitor':'Khách thăm'});
+Object.assign(LANG_PACKS.hi,{'nav.visitor':'आगंतुक'});
+Object.assign(LANG_PACKS.ar,{'nav.visitor':'الزوار'});
+Object.assign(LANG_PACKS.ms,{'nav.visitor':'Pelawat'});
 /* 安全中心 nav key（11 語言） */
 Object.assign(LANG_PACKS['zh-Hant'],{'nav.security':'安全中心'});
 Object.assign(LANG_PACKS['zh-Hans'],{'nav.security':'安全中心'});
@@ -1686,7 +1707,8 @@ function render(){
   $("bellBtn").style.display = can("notifications") ? "flex" : "none";
   $("bottomNav").innerHTML = visiblePages().map(p=>{
     const badge = (p==="notifications" && unread) ? "（"+unread+"）" : "";
-    return '<button class="'+(p===currentPage?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+tr('nav.'+p)+'">'+
+    const _active=(p===currentPage)||(p==="visitor"&&currentPage==="guard"&&typeof guardUI!=="undefined"&&guardUI.tab==="visitor");
+    return '<button class="'+(_active?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+tr('nav.'+p)+'">'+
       '<span class="ico" aria-hidden="true">'+(PAGES[p].ico||'•')+'</span>'+tr('nav.'+p)+badge+'</button>';
   }).join("")+
     '<button onclick="openNavOrder()" aria-label="自訂排序"><span class="ico" aria-hidden="true">⚙️</span>'+tr('nav.sort')+'</button>';
