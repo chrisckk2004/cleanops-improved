@@ -543,7 +543,7 @@ dialog.legal ul{padding-left:20px}
     <div class="grid">
       <div class="card"><div class="pay-badges"><span class="pay-badge pb-visa">VISA</span><span class="pay-badge pb-mc"><i></i><i></i>Mastercard</span><span class="pay-badge pb-stripe">Stripe</span></div><h3>信用卡</h3><p>Visa／Mastercard，經 Stripe 安全付款平台處理，支援自動續費，唔使每月人手過數。</p><p style="margin-top:12px"><a class="btn" href="https://buy.stripe.com/6oU8wJfg6d6kg3reqpdAk01" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 14px;border-radius:10px;background:#bbf7d0;color:#166534;border:1.5px solid #4ade80;font-weight:700;margin:4px 4px 4px 0">💳 基本版 HK$30／用戶／月</a><a class="btn" href="https://buy.stripe.com/4gM4gt0lc7M018xbeddAk02" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 14px;border-radius:10px;background:#bbf7d0;color:#166534;border:1.5px solid #4ade80;font-weight:700;margin:4px 4px 4px 0">💳 專業版 HK$50／用戶／月</a><a class="btn" href="https://buy.stripe.com/3cI9ANgkac2g8AZfutdAk03" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 14px;border-radius:10px;background:#bbf7d0;color:#166534;border:1.5px solid #4ade80;font-weight:700;margin:4px 4px 4px 0">💳 企業版 HK$80／用戶／月</a></p><p style="margin-top:10px;font-size:13px">⚠️ 付款前請先確認計劃同員工賬戶數目：應付金額＝所選計劃單價（香港 HK$30／50／80、其他國家 US$4／6.5／10，每位用戶／月；年付 8 折）× 員工賬戶數目。數量請按員工賬戶數目填寫；Stripe 連結頁請核對計劃、數量同總額，如與你確認嘅計劃／人數唔一致，請勿付款，先聯絡我哋核對；未確認方案前唔使付款。最終以 Stripe 結帳頁顯示嘅每期總額、貨幣同週期為準。</p></div>
       <div class="card alt-pay-hidden"><div class="pay-badges"><span class="pay-badge pb-fps">FPS 轉數快</span></div><h3>轉數快 FPS</h3><p>香港銀行即時轉賬，免手續費。</p>
-      <img src="fps-qr.png" alt="轉數快 FPS 收款二維碼" style="width:140px;height:140px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:#fff;margin:10px auto;display:block">
+      <img src="fps-qr.png" loading="lazy" alt="轉數快 FPS 收款二維碼" style="width:140px;height:140px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:#fff;margin:10px auto;display:block">
       <p>賬戶識別碼：<b>135153765</b>（中國銀行香港）<br>付款後請截圖通知，註明公司名同月份。</p></div>
       <div class="card alt-pay-hidden"><div class="pay-badges"><span class="pay-badge pb-bank">🏦 銀行轉賬</span></div><h3>銀行轉賬</h3><p>適合公司戶口月結／年結，可配合你公司財務流程同審批。</p></div>
       <div class="card alt-pay-hidden"><div class="pay-badges"><span class="pay-badge pb-payme">PayMe</span></div><h3>PayMe</h3><p>手機即時付款，方便中小企老闆快速處理。</p></div>
@@ -821,7 +821,7 @@ function renderTrial(){
   }else{
     box.className='msg ok';
     box.innerHTML='<h3>'+LT('✅ 試用進行中')+'</h3>'
-      +(t.logoData?'<p><img src="'+t.logoData+'" style="height:64px;max-width:200px;object-fit:contain;background:#fff;border-radius:8px;padding:4px"></p>':'')
+      +(t.logoData?'<p><img src="'+t.logoData+'" alt="公司標誌" style="height:64px;max-width:200px;object-fit:contain;background:#fff;border-radius:8px;padding:4px"></p>':'')
       +'<p>'+(t.brandColor?'<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+escapeHtml(t.brandColor)+';vertical-align:middle"></span> ':'')+escapeHtml(t.company)+' '+LT('· 試用編號')+'</p>'
       +'<div class="code">'+escapeHtml(t.code)+'</div>'
       +'<p>'+LT('試用剩餘')+' <b>'+t.daysLeft+' '+LT('天')+'</b>'+LT('（登記日期：')+escapeHtml(t.registeredAt.slice(0,10))+'）</p>'
@@ -847,7 +847,7 @@ function pickTrialLogo(input){
     var ctx=cv.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);
     ctx.drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
     trialLogoData=cv.toDataURL('image/png');
-    document.getElementById('fLogoPreview').innerHTML='<img src="'+trialLogoData+'" style="height:64px;max-width:200px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:#fff;padding:4px">';};
+    document.getElementById('fLogoPreview').innerHTML='<img src="'+trialLogoData+'" alt="公司標誌" style="height:64px;max-width:200px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:#fff;padding:4px">';};
   img.onerror=function(){URL.revokeObjectURL(url);alert(LT('標誌圖片讀取失敗，請再試'));};
   img.src=url;
 }
