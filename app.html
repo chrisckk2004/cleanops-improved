@@ -274,6 +274,7 @@ const PAGES = {
   safety:       {label:"安全巡查", ico:"🦺"},
   sysadmin:     {label:"系統管理", ico:"🛠️"},
   platform:     {label:"平台管理", ico:"🏢"},
+  security:     {label:"安全中心", ico:"🔐"},
   client:       {label:"客人專區", ico:"🧑‍💼"},
   tenders:{label:"投標項目", date:t=>t.deadline||null, cols:["投標項目","客戶","地點","截止","狀態","人數","每月投標價","合約總價"],
     row:t=>{const c=tenderCalc(t);return [t.title,t.client,t.location,t.deadline||"",TENDER_STATUS[t.status]||t.status,t.headcount,Math.round(c.monthly),Math.round(c.contract)];},
@@ -285,9 +286,9 @@ const PAGES = {
 };
 /* 每個角色預設可見頁面（無權限入口不顯示，不做死按鈕） */
 const ROLE_PAGES = {
-  admin:       ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","platform"],
-  director:    ["workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin"],
-  management:  ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin"],
+  admin:       ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","platform","security"],
+  director:    ["workbench","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
+  management:  ["workbench","schedule","resources","reports","admin","knowledge","documents","materials","equipment","tenders","safety","analytics","cost","company","notifications","hr","records","attendance","overview","sysadmin","security"],
   supervisor:  ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","safety","analytics","company","notifications","hr"],
   leader:      ["tasks","records","attendance","overview","workbench","schedule","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
   cleaner:     ["tasks","records","attendance","overview","knowledge","documents","company","notifications","hr"],
@@ -863,6 +864,18 @@ Object.assign(LANG_PACKS.hi,{'nav.platform':'प्लेटफ़ॉर्म'}
 Object.assign(LANG_PACKS.ar,{'nav.platform':'المنصة'});
 LANG_PACKS.ms={"nav.overview": "Ringkasan", "nav.tasks": "Tugas", "nav.attendance": "Absensi", "nav.workbench": "Meja kerja", "nav.schedule": "Jadwal", "nav.resources": "Sumber daya", "nav.knowledge": "Pangkalan pengetahuan", "nav.documents": "Dokumen", "nav.reports": "Laporan", "nav.admin": "Admin", "nav.records": "Rekod kerja", "nav.hr": "SDM", "nav.company": "Perusahaan", "nav.analytics": "Analitik", "nav.cost": "Analisis kos", "nav.materials": "Bahan", "nav.equipment": "Peralatan", "nav.tenders": "Tender", "nav.safety": "Keselamatan", "nav.sysadmin": "Pentadbir sistem", "nav.client": "Kawasan pelanggan", "nav.notifications": "Pemberitahuan", "nav.sort": "Susun", "role.admin": "Pentadbir sistem", "role.director": "Pengarah", "role.management": "Pengurusan", "role.hr": "Sumber Daya Manusia", "role.supervisor": "Penyelia", "role.leader": "Ketua pasukan", "role.cleaner": "Pekerja pembersihan", "role.worker": "Ahli pasukan", "role.technician": "Juruteknik", "role.client": "Pelanggan tapak", "role.storekeeper": "Penjaga stor", "status.unassigned": "Belum ditugaskan", "status.pending_accept": "Menunggu penerimaan", "status.accepted": "Diterima", "status.in_progress": "Sedang berjalan", "status.pending_review": "Menunggu semakan", "status.completed": "Selesai", "status.abnormal": "Abnormal", "status.cancelled": "Dibatalkan", "priority.urgent": "Segera", "priority.high": "Tinggi", "priority.normal": "Biasa", "common.save": "Simpan", "common.cancel": "Batal", "common.approve": "Luluskan", "common.reject": "Tolak", "common.add": "Tambah", "common.close": "Tutup", "common.submit": "Hantar", "common.search": "Cari", "common.export": "Eksport", "common.delete": "Padam", "common.edit": "Edit", "common.logout": "Log keluar", "common.login": "Log masuk", "common.register": "Daftar", "clock.in": "Log masuk kerja", "clock.out": "Balik kerja", "clock.makeup": "Permintaan kehadiran susulan", "clock.title": "Kehadiran", "auth.id": "Telefon atau email", "auth.password": "Kata laluan", "auth.forgot": "Lupa kata laluan", "auth.current_user": "Pengguna semasa", "company.settings": "Tetapan syarikat", "company.name": "Nama syarikat", "company.brand": "Nama merek", "company.country": "Negara", "company.currency": "Mata wang", "company.timezone": "Zon masa", "company.default_lang": "Bahasa lalai", "company.color": "Warna utama"};
 Object.assign(LANG_PACKS.ms,{'nav.platform':'Platform'});
+/* 安全中心 nav key（11 語言） */
+Object.assign(LANG_PACKS['zh-Hant'],{'nav.security':'安全中心'});
+Object.assign(LANG_PACKS['zh-Hans'],{'nav.security':'安全中心'});
+Object.assign(LANG_PACKS.en,{'nav.security':'Security'});
+Object.assign(LANG_PACKS.th,{'nav.security':'ความปลอดภัย'});
+Object.assign(LANG_PACKS.es,{'nav.security':'Seguridad'});
+Object.assign(LANG_PACKS.fr,{'nav.security':'Sécurité'});
+Object.assign(LANG_PACKS.id,{'nav.security':'Keamanan'});
+Object.assign(LANG_PACKS.vi,{'nav.security':'Bảo mật'});
+Object.assign(LANG_PACKS.hi,{'nav.security':'सुरक्षा'});
+Object.assign(LANG_PACKS.ar,{'nav.security':'الأمان'});
+Object.assign(LANG_PACKS.ms,{'nav.security':'Keselamatan'});
 function t(key){
   const pack = LANG_PACKS[LANG] || LANG_PACKS['zh-Hant'];
   return pack[key] || (LANG_PACKS.en&&LANG_PACKS.en[key]) || LANG_PACKS['zh-Hant'][key] || key;
@@ -1012,7 +1025,7 @@ function render(){
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
     knowledge:viewKnowledge, documents:viewDocuments, reports:viewReports,
-    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, cost:viewCostAnalysis, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, safety:viewSafety, sysadmin:viewSysAdmin, platform:viewPlatform, client:viewClient, notifications:viewNotifications };
+    admin:viewAdmin, hr:viewHR, records:viewRecords, company:viewCompany, analytics:viewAnalytics, cost:viewCostAnalysis, materials:viewMaterials, equipment:viewEquipment, tenders:viewTenders, safety:viewSafety, sysadmin:viewSysAdmin, platform:viewPlatform, security:viewSecurity, client:viewClient, notifications:viewNotifications };
   if(!can(currentPage)) currentPage = firstPage();
   app.innerHTML = (views[currentPage] || viewHR)();
   applyI18n();
@@ -1243,6 +1256,7 @@ async function openReport(id){
     if(urls[1]) reportPhotos.after = urls[1];
   }
   openModal(modalHead("完成回報 — "+t.title)+
+    (inviteCompany?'<div class="alert info" style="text-align:center">'+(inviteCompany.logo_data?'<img src="'+inviteCompany.logo_data+'" alt="" style="height:44px;width:auto;max-width:200px;object-fit:contain;background:#fff;border-radius:8px;padding:4px"><br>':"")+'👋 歡迎加入 <strong>'+esc(inviteCompany.brand_name||inviteCompany.name)+'</strong><br><span class="small">註冊後自動成為呢間公司員工（預設清潔員）</span></div>':(inviteCode?'<div class="alert warn">邀請連結可能已失效，請聯絡公司管理層拎新連結；你仍可註冊，之後由管理層指派公司。</div>':""))+
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">完成描述 <span class="req">*</span>'+
     '<textarea id="rDesc" placeholder="例如：已完成大堂地面濕拖及消毒，門把已抹淨。">'+esc(t.reportDesc)+"</textarea></label>"+
@@ -2810,6 +2824,8 @@ async function saveEmployee(id){
     formError("人力資源不可設定或更改董事/管理層/系統管理員/人力資源階級，請聯絡董事或管理層。"); return;
   }
   if(MODE==="cloud"){
+    const oldP=person(id);
+    if(oldP&&(oldP.role!==patch.role||patch.isActive===false)&&!confirmSensitive((patch.isActive===false?"停用員工「":"改員工角色「")+patch.name+"」")) return;
     const {error} = await sb.from("profiles").update({
       name:patch.name, code:patch.code, phone:patch.phone, role:patch.role,
       site_id:patch.siteId, client_id:patch.clientId, support_site_ids:patch.supportSiteIds, hire_date:patch.hireDate, work_location_id:patch.workLocationId,
@@ -2978,6 +2994,7 @@ async function fillRecordPhotos(){
   const imgs = document.querySelectorAll("[data-record-photo]");
   for(const img of imgs){
     if(img.src) continue;
+    if(/^(https?:|data:)/.test(img.dataset.recordPhoto)){ img.src=img.dataset.recordPhoto; continue; }
     const {data, error} = await sb.storage.from("work-records")
       .createSignedUrl(img.dataset.recordPhoto, 3600);
     if(!error && data) img.src = data.signedUrl;
@@ -3380,7 +3397,7 @@ function viewCompany(){
         (p.isPinned?'<span class="badge pri-high">📌 置頂</span>':"")+
         (p.isActive===false?'<span class="badge st-cancelled">已停用</span>':"")+
         '<span class="small">'+esc(String(p.createdAt||"").slice(0,10))+"</span></div>"+
-        '<div class="task-title">'+esc(p.title)+"</div><p>"+esc(p.body)+"</p>"+
+        '<div class="task-title">'+esc(p.title)+"</div><p>"+esc(p.body)+"</p>"+postMediaHtml(p.body)+
         (isCompanyRole()?'<div class="btn-row"><button class="btn secondary" onclick="openCompanyPost(\''+kind+'\',\''+p.id+'\')">✏️ 更改</button>'+
           '<button class="btn warn" onclick="deleteCompanyPost(\''+p.id+'\')">刪除</button></div>':"")+
         "</article>").join("")+"</div>"
@@ -3398,6 +3415,12 @@ function viewCompany(){
     "</tbody></table></div>";
   return "<h1>公司</h1>"+section("notice","公司通告","📢")+
     section("regulation","公司條例","📜")+staffHtml;
+}
+function postMediaHtml(body){
+  const urls=String(body||"").match(/https?:\/\/[^\s]+/g)||[];
+  return urls.map(u=>/\.(png|jpe?g|webp|gif)(\?|$)/i.test(u)||u.includes("picsum.photos")
+    ? '<div class="photo-preview"><figure><img src="'+esc(u)+'" alt="通告附件圖片" loading="lazy"></figure></div>'
+    : '<div class="btn-row"><a class="btn secondary" target="_blank" rel="noopener" href="'+esc(u)+'">📎 通告附件</a></div>').join("");
 }
 function openCompanyPost(kind,id){
   const p = id ? (state.companyPosts||[]).find(x=>x.id===id) : null;
@@ -4077,6 +4100,7 @@ async function fillMaterialPhotos(){
   if(MODE!=="cloud") return;
   for(const img of document.querySelectorAll("[data-material-photo]")){
     if(img.src) continue;
+    if(/^(https?:|data:)/.test(img.dataset.materialPhoto)){ img.src=img.dataset.materialPhoto; continue; }
     const {data,error}=await sb.storage.from("material-photos").createSignedUrl(img.dataset.materialPhoto,3600);
     if(!error && data) img.src=data.signedUrl;
   }
@@ -4181,6 +4205,7 @@ async function fillEquipPhotos(){
   if(MODE!=="cloud")return;
   for(const img of document.querySelectorAll("img[data-equip-photo]")){
     if(img.dataset.done)continue; img.dataset.done="1";
+    if(/^(https?:|data:)/.test(img.dataset.equipPhoto)){ img.src=img.dataset.equipPhoto; continue; }
     const {data}=await sb.storage.from("equipment-photos").createSignedUrl(img.dataset.equipPhoto,3600);
     if(data)img.src=data.signedUrl;
   }
@@ -5494,7 +5519,45 @@ function companySettingsHtml(){
     '<label class="field">'+t('company.timezone')+'<input id="coTimezone" value="'+esc(c.timezone||"Asia/Hong_Kong")+'"></label>'+
     '<label class="field">'+t('company.default_lang')+'<select id="coLang">'+
     [["zh-Hant","繁體中文"],["zh-Hans","简体中文"],["en","English"],["th","ไทย"],["es","Español"],["fr","Français"],["id","Bahasa Indonesia"],["ms","Bahasa Melayu"],["vi","Tiếng Việt"],["hi","हिन्दी"],["ar","العربية"]].map(x=>'<option value="'+x[0]+'"'+(c.defaultLang===x[0]?" selected":"")+'>'+x[1]+'</option>').join("")+'</select></label>'+
-    '<div class="btn-row"><button class="btn" onclick="saveCompanySettings()">'+t('common.save')+'</button></div></div>'+billingHtml(c);
+    '<div class="btn-row"><button class="btn" onclick="saveCompanySettings()">'+t('common.save')+'</button></div>'+(c.plan==="trial"?trialDemoHtml(c.id):"")+inviteHtml(c)+'</div>'+billingHtml(c);
+}
+
+/* ---------- 邀請員工連結 ---------- */
+function inviteLink(code){ return location.origin+location.pathname+"?invite="+encodeURIComponent(code); }
+function inviteHtml(c){
+  if(MODE!=="cloud") return '<div class="alert" style="margin:.6rem 0">🔗 邀請員工連結喺正式模式公司設定生成，員工開連結註冊自動加入你公司。</div>';
+  const code=c.inviteCode||"";
+  if(!code) return '<div class="alert" style="margin:.6rem 0">🔗 <strong>邀請員工</strong><p class="small">生成邀請連結畀員工，佢哋開連結註冊會自動加入你公司（預設清潔員，之後主管可調角色/站點）。</p><div class="btn-row"><button class="btn" onclick="genInviteCode()">🔗 生成邀請連結</button></div></div>';
+  const link=inviteLink(code);
+  const wa="https://wa.me/?text="+encodeURIComponent("邀請你加入 "+(c.name||"")+" 使用 2519 Culture App，請開連結註冊："+link);
+  return '<div class="alert" style="margin:.6rem 0">🔗 <strong>邀請員工連結</strong>'+
+    '<p class="small">員工開連結註冊自動加入你公司（預設清潔員）。邀請碼：<strong>'+esc(code)+'</strong></p>'+
+    '<input readonly value="'+esc(link)+'" onclick="this.select()" style="width:100%;padding:.5rem;border:1px solid #bae6fd;border-radius:8px">'+
+    '<div style="text-align:center;margin:.6rem 0"><img alt="邀請 QR 碼" width="180" height="180" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data='+encodeURIComponent(link)+'"></div>'+
+    '<div class="btn-row"><button class="btn" onclick="copyInviteLink()">📋 複製連結</button>'+
+    '<a class="btn secondary" target="_blank" rel="noopener" href="'+wa+'">💬 WhatsApp 分享</a>'+
+    '<button class="btn warn" onclick="resetInviteCode()">♻️ 重設邀請碼（舊連結失效）</button></div></div>';
+}
+function newInviteCode(){
+  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let out="";
+  const buf=new Uint32Array(10); (window.crypto||{}).getRandomValues?crypto.getRandomValues(buf):buf.forEach((_,i)=>buf[i]=Math.random()*1e9);
+  buf.forEach(n=>out+=chars[n%chars.length]); return out;
+}
+async function genInviteCode(){
+  const c=currentCompany(); if(!c||!c.id){ toast("搵唔到公司記錄。","error"); return; }
+  const code=newInviteCode();
+  const {error}=await sb.from("companies").update({invite_code:code}).eq("id",c.id);
+  if(error){ cloudFail(error); return; }
+  await logAudit("生成邀請連結",c.name,code); await refreshCloud(); toast("邀請連結已生成 ✅");
+}
+async function resetInviteCode(){
+  if(!confirm("重設邀請碼？舊邀請連結即時失效，已註冊員工不受影響。")) return;
+  await genInviteCode();
+}
+async function copyInviteLink(){
+  const c=currentCompany(); const link=inviteLink((c&&c.inviteCode)||"");
+  try{ await navigator.clipboard.writeText(link); toast("邀請連結已複製 📋"); }
+  catch(e){ prompt("複製邀請連結：",link); }
 }
 function companyCountryChanged(){
   const pack=COUNTRY_PACKS[$("coCountry").value]; if(!pack) return;
@@ -5863,6 +5926,26 @@ function trialLeadsHtml(){
   const rows=(ui.trialLeads||[]).map(l=>'<div class="meta"><span>'+(l.logo_data?'<img src="'+l.logo_data+'" style="height:30px;max-width:90px;object-fit:contain;vertical-align:middle;background:#fff;border-radius:5px;padding:2px"> ':'')+(l.brand_color?'<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+esc(l.brand_color)+';vertical-align:middle"></span> ':'')+'<strong>'+esc(l.company_name)+'</strong></span><span>'+esc(l.contact_name||"")+' · '+esc(l.contact)+'</span><span>'+esc(l.country||"")+' · '+(l.employees||"?")+' 人</span><span>'+esc(l.trial_code||"")+'</span><span>'+esc(String(l.created_at||"").slice(0,10))+'</span><span>'+esc(l.status)+'</span></div>').join("");
   return '<div class="card"><h3>📝 試用登記（宣傳網站）</h3>'+(rows||'<p class="muted">暫時冇新登記。客戶喺宣傳網站填表後會出現喺度，跟進開通公司同管理員帳戶。</p>')+'</div>';
 }
+function trialDemoHtml(companyId){
+  return '<div class="alert" style="margin:.6rem 0">🎁 試用模擬數據：地盤/客戶、員工、工單、打卡、工作記錄、物資、設備、通告、知識庫、請假每類10條，含模擬圖片、PDF、影片，全部標明（模擬），只入呢間公司。'+
+  '<div class="btn-row"><button class="btn" onclick="seedTrialDemo(\''+companyId+'\')">🧪 載入模擬數據（每類10條）</button>'+
+  '<button class="btn warn" onclick="clearTrialDemo(\''+companyId+'\')">🗑️ 清除模擬數據</button></div></div>';
+}
+async function seedTrialDemo(companyId){
+  if(!confirm("載入每類10條模擬數據（含圖片/PDF/影片）畀呢間試用公司？")) return;
+  const {data,error}=await sb.rpc("seed_trial_demo",{p_company:companyId});
+  if(error){ cloudFail(error); return; }
+  await logAudit("載入試用模擬數據",companyId,"每類10條");
+  toast(data&&data.already?"模擬數據已存在，唔重複載入。":"模擬數據已載入 ✅ 每類10條。");
+  ui.platformCompanies=null; await refreshCloud(); render();
+}
+async function clearTrialDemo(companyId){
+  if(!confirmSensitive("清除試用模擬數據")) return;
+  const {error}=await sb.rpc("clear_trial_demo",{p_company:companyId});
+  if(error){ cloudFail(error); return; }
+  await logAudit("清除試用模擬數據",companyId,"");
+  toast("模擬數據已清除。"); ui.platformCompanies=null; await refreshCloud(); render();
+}
 function viewPlatform(){
   if(state.currentRole!=="admin") return emptyState("🔒","平台管理只限平台管理員（系統管理員）。");
   if(MODE!=="cloud") return emptyState("🏢","平台管理請用正式模式。");
@@ -5890,7 +5973,7 @@ function viewPlatform(){
         return '<button class="btn '+(on?"":"secondary")+' small-btn" onclick="toggleCompanyModule(\''+c.id+'\',\''+k+'\')">'+MODULE_LABEL[k]+(on?" ✅":" ⛔")+'</button>';
       }).join(" ")+'</div>'+
       platformBillingHtml(c,emp)+
-      trialCleanupHtml(c)+
+      trialCleanupHtml(c)+(c.plan==="trial"?trialDemoHtml(c.id):"")+
       '<div class="btn-row"><button class="btn secondary" onclick="openCompanyPlan(\''+c.id+'\')">✏️ 計劃/到期/上限</button>'+
       '<button class="btn '+(c.is_active?"warn":"")+'" onclick="toggleCompanyActive(\''+c.id+'\','+(c.is_active?"false":"true")+')">'+
       (c.is_active?"⛔ 停用公司":"✅ 啟用公司")+'</button></div></article>';
@@ -5916,7 +5999,8 @@ function openNewCompany(){
     '<label class="field">計劃<select id="ncPlan">'+Object.keys(PLAN_LABEL).map(k=>'<option value="'+k+'">'+PLAN_LABEL[k]+'</option>').join("")+'</select></label>'+
     '<label class="field">管理員電郵<input id="ncAdminEmail" type="email" placeholder="正式版會寄邀請連結畀佢開管理員帳戶"></label>'+
     '<label class="field">員工上限<input id="ncMax" type="number" min="1" value="50"></label>'+
-    '<p class="small">開戶後該公司數據同其他公司完全隔離。管理員帳戶唔會即時建立，正式版用邀請電郵流程。</p>'+
+    '<label class="field"><input type="checkbox" id="ncDemo" checked style="width:auto"> 🎁 載入模擬數據（每類10條，含圖片/PDF/影片，標明（模擬），可一鍵清除）</label>'+
+    '<p class="small">試用開通後即有模擬地盤、員工、工單、打卡、工作記錄、物資、設備、通告、知識庫同請假各10條畀客戶睇效果。開戶後該公司數據同其他公司完全隔離。管理員帳戶唔會即時建立，正式版用邀請電郵流程。</p>'+
     '<div class="btn-row"><button class="btn" onclick="submitNewCompany()">建立公司</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
@@ -5929,14 +6013,19 @@ async function submitNewCompany(){
     admin_email:$("ncAdminEmail").value.trim(),max_employees:Number($("ncMax").value||50),
     trial_ends_at:plan==="trial"?new Date(Date.now()+14*86400000).toISOString():null,
     modules:{hr:true,materials:true,equipment:true,tender:true,cost:true,safety:true,analytics:true}};
-  const {error}=await sb.from("companies").insert(payload);
+  const {data:newCo,error}=await sb.from("companies").insert(payload).select("id").single();
   if(error){ cloudFail(error); return; }
+  if(plan==="trial" && $("ncDemo") && $("ncDemo").checked && newCo){
+    const {error:demoErr}=await sb.rpc("seed_trial_demo",{p_company:newCo.id});
+    if(demoErr) toast("公司已建立，但模擬數據載入失敗："+sbErrorMsg(demoErr),"error");
+  }
   await logAudit("開新公司",name,"計劃 "+plan+"，國家 "+payload.country);
   ui.ncLogoData=undefined; closeModal(); ui.platformCompanies=null; render(); toast("公司已建立 ✅");
 }
 async function toggleCompanyActive(id,active){
   const c=(ui.platformCompanies||[]).find(x=>x.id===id);
-  if(!confirm((active?"啟用":"停用")+"公司「"+(c?c.name:id)+"」？"+(active?"":"停用後該公司員工登入會被封鎖（平台管理員除外）。"))) return;
+  if(!active){ if(!confirmSensitive("停用公司「"+(c?c.name:id)+"」（員工登入會被封鎖）",c?c.name:"")) return; }
+  else if(!confirm("啟用公司「"+(c?c.name:id)+"」？")) return;
   const {error}=await sb.from("companies").update({is_active:active}).eq("id",id);
   if(error){ cloudFail(error); return; }
   await logAudit(active?"啟用公司":"停用公司",c?c.name:id,"");
@@ -5986,7 +6075,7 @@ async function loadAuditLogs(){
   if(MODE!=="cloud") return;
   const {data,error}=await sb.from("audit_logs").select("*").order("created_at",{ascending:false}).limit(100);
   if(error){ cloudFail(error); return; }
-  ui.auditLogs=data||[]; if(currentPage==="sysadmin") render();
+  ui.auditLogs=data||[]; if(currentPage==="sysadmin"||currentPage==="security") render();
 }
 function auditHtml(){
   if(!ui.auditLogs){ loadAuditLogs(); return '<div class="card"><h3>📜 審計記錄</h3><p class="muted">載入中…</p></div>'; }
@@ -5997,6 +6086,172 @@ function auditHtml(){
       (a.detail?" · "+esc(a.detail):"")+'</div></div>').join("")
       :'<p class="muted">暫時冇審計記錄。新增/停用員工、改角色、批假、計糧、公司設定等關鍵操作會記錄喺度。</p>')+
     '<div class="btn-row"><button class="btn secondary" onclick="ui.auditLogs=null;render()">🔄 重新載入</button></div></div>';
+}
+
+/* ---------- 🔐 安全中心 ---------- */
+function idleMinutes(){ const v=Number(localStorage.getItem("xinfa-idle-min")||30); return [10,15,30,60,120].includes(v)?v:30; }
+function passwordPolicyError(pw){
+  if(!pw||pw.length<10) return "密碼要至少 10 位。";
+  if(!/[A-Za-z]/.test(pw)||!/[0-9]/.test(pw)) return "密碼要同時包含字母同數字。";
+  if(!/[A-Z]/.test(pw)&&!/[!@#$%^&*_\-.]/.test(pw)) return "密碼要包含大寫字母或符號（例如 ! @ #）。";
+  if(/^(123456|password|qwerty|111111)/i.test(pw)) return "密碼太常見，請換一個。";
+  return "";
+}
+function confirmSensitive(label,companyName){
+  const name=companyName||((currentCompany()||{}).name)||"";
+  if(!name) return confirm("⚠️ 敏感操作："+label+"，確定繼續？");
+  const typed=prompt("⚠️ 敏感操作二次確認："+label+"\n請輸入公司名稱「"+name+"」確認：");
+  if(typed===null) return false;
+  if(typed.trim()!==name){ toast("公司名唔正確，已取消。","error"); return false; }
+  return true;
+}
+function pwdReminderHtml(){
+  const key="xinfa-pwd-set-"+(me()?me().id:"");
+  const setAt=localStorage.getItem(key);
+  if(!setAt) return '<div class="alert warn">🔑 未記錄你上次改密碼日期。建議而家改一次強密碼，之後每 90 日系統會提示。</div>';
+  const days=Math.floor((Date.now()-new Date(setAt).getTime())/86400000);
+  if(days>=90) return '<div class="alert warn">🔑 你已經 '+days+' 日未改密碼，建議即刻更改。</div>';
+  return '<p class="small">🔑 上次改密碼：'+esc(String(setAt).slice(0,10))+'（'+days+' 日前），90 日後會再提示。</p>';
+}
+async function loadMfaFactors(){
+  if(MODE!=="cloud"||!sb||!sb.auth.mfa){ ui.mfaFactors=[]; return; }
+  try{ const {data,error}=await sb.auth.mfa.listFactors();
+    ui.mfaFactors=error?[]:((data&&data.totp)||[]);
+  }catch(e){ ui.mfaFactors=[]; }
+  if(currentPage==="security") render();
+}
+async function enrollMfa(){
+  if(MODE!=="cloud"||!sb.auth.mfa){ toast("2FA 請用正式模式。","error"); return; }
+  const {data,error}=await sb.auth.mfa.enroll({factorType:"totp",friendlyName:"2519 Culture "+me().name});
+  if(error){ toast("啟用 2FA 失敗："+error.message+"（可能 Supabase 未開 MFA，請按下面步驟喺 Dashboard 開啟）","error"); return; }
+  ui.mfaEnroll=data; render();
+  toast("請用驗證器 App 掃 QR，再輸入 6 位驗證碼確認。");
+}
+async function verifyMfa(){
+  const en=ui.mfaEnroll; if(!en) return;
+  const code=($("mfaCode").value||"").trim();
+  const ch=await sb.auth.mfa.challenge({factorId:en.id});
+  if(ch.error){ toast(ch.error.message,"error"); return; }
+  const v=await sb.auth.mfa.verify({factorId:en.id,challengeId:ch.data.id,code});
+  if(v.error){ toast("驗證碼唔正確："+v.error.message,"error"); return; }
+  ui.mfaEnroll=null; ui.mfaFactors=null;
+  await logAudit("啟用2FA",me().name,"TOTP");
+  toast("✅ 兩步驗證已啟用。下次登入需要驗證器 6 位碼。"); loadMfaFactors();
+}
+async function unenrollMfa(id){
+  if(!confirmSensitive("停用兩步驗證 2FA")) return;
+  const {error}=await sb.auth.mfa.unenroll({factorId:id});
+  if(error){ toast(error.message,"error"); return; }
+  ui.mfaFactors=null; await logAudit("停用2FA",me().name,""); toast("2FA 已停用。"); loadMfaFactors();
+}
+async function changeMyPassword(){
+  const pw=$("secNewPw").value, pw2=$("secNewPw2").value;
+  const err=passwordPolicyError(pw);
+  if(err){ toast(err,"error"); return; }
+  if(pw!==pw2){ toast("兩次密碼唔一致。","error"); return; }
+  if(MODE!=="cloud"){ toast("改密碼請用正式模式。","error"); return; }
+  const {error}=await sb.auth.updateUser({password:pw});
+  if(error){ toast("改密碼失敗："+error.message,"error"); return; }
+  localStorage.setItem("xinfa-pwd-set-"+me().id,new Date().toISOString());
+  await logAudit("更改密碼",me().name,"");
+  toast("✅ 密碼已更改。"); render();
+}
+function saveIdleSetting(){
+  localStorage.setItem("xinfa-idle-min",$("secIdle").value);
+  if(MODE==="cloud") startIdleWatch();
+  toast("閒置自動登出已設定為 "+$("secIdle").value+" 分鐘。");
+}
+function markBackupDone(){ try{ localStorage.setItem("xinfa-last-backup",new Date().toISOString()); }catch(e){} }
+async function deactivatePerson(id){
+  const p=person(id); if(!p) return;
+  if(p.id===me().id){ toast("唔可以停用自己帳戶。","error"); return; }
+  if(!confirmSensitive("停用員工「"+p.name+"」（離職停用）")) return;
+  if(MODE==="cloud"){
+    const {error}=await sb.from("profiles").update({is_active:false}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    await logAudit("停用員工（離職）",p.name,ROLES[p.role].label);
+    await refreshCloud(); toast("已停用 "+p.name+"，佢唔可以再登入使用。"); return;
+  }
+  p.isActive=false; save(); render(); toast("已停用（示範模式）。");
+}
+function viewSecurity(){
+  if(!isCompanyRole()) return emptyState("🔒","安全中心只限系統管理員、董事及管理層。");
+  if(ui.mfaFactors===undefined) loadMfaFactors();
+  const people=state.people||[];
+  const privileged=people.filter(p=>["admin","director","management","hr"].includes(p.role)&&p.isActive!==false);
+  const admins=people.filter(p=>p.role==="admin"&&p.isActive!==false);
+  const neverLogin=people.filter(p=>p.isActive!==false&&!p.lastLoginAt);
+  const stale=people.filter(p=>p.isActive!==false&&p.lastLoginAt&&(Date.now()-new Date(p.lastLoginAt).getTime())>90*86400000);
+  const inactive=people.filter(p=>p.isActive===false);
+  const lastBackup=localStorage.getItem("xinfa-last-backup");
+  const backupDays=lastBackup?Math.floor((Date.now()-new Date(lastBackup).getTime())/86400000):null;
+  const cap=(typeof capacityStatus==="function")?capacityStatus():null;
+  const mfaOn=Array.isArray(ui.mfaFactors)&&ui.mfaFactors.some(f=>f.status==="verified");
+  const checks=[
+    [mfaOn,"兩步驗證 2FA（你自己帳戶）",mfaOn?"已啟用":"未啟用，管理層強烈建議啟用"],
+    [admins.length<=2,"平台管理員分開帳戶","現有系統管理員 "+admins.length+" 人"+(admins.length>2?"，太多，請檢視":"，賣畀客戶前平台管理員要同客戶管理層分開，唔好共用")],
+    [backupDays!==null&&backupDays<=7,"定期備份",lastBackup?("上次備份 "+String(lastBackup).slice(0,10)+"（"+backupDays+" 日前）"):"未記錄備份，請即刻備份一次"],
+    [!stale.length&&!neverLogin.length,"權限定期檢視","90 日未登入 "+stale.length+" 人 · 從未登入 "+neverLogin.length+" 人 · 已停用 "+inactive.length+" 人"],
+    [!(cap&&cap.pct>=80),"後台容量 / Supabase Pro",cap?("相片儲存估算用咗 "+cap.pct.toFixed(1)+"%（"+cap.cap.plan+" 計劃）"):"—"],
+    [true,"閒置自動登出","現時 "+idleMinutes()+" 分鐘，可喺下面調整"],
+    [true,"登入異常通知","新裝置登入會通知管理層＋寫入審計記錄"],
+    [true,"敏感操作二次確認","清除數據、還原、改角色、停用員工/公司要輸入公司名確認"]
+  ];
+  const score=Math.round(checks.filter(c=>c[0]).length/checks.length*100);
+  const loginRows=[...people].sort((a,b)=>String(b.lastLoginAt||"").localeCompare(String(a.lastLoginAt||""))).slice(0,30)
+    .map(p=>'<div style="border-bottom:1px solid #e5e7eb;padding:.35rem 0"><strong>'+esc(p.name)+'</strong> · '+ROLES[p.role].label+(p.isActive===false?' · <span class="badge pri-urgent">已停用</span>':"")+
+      '<div class="small">'+(p.lastLoginAt?("最後登入 "+esc(String(p.lastLoginAt).replace("T"," ").slice(0,16))+" · "+esc(p.lastLoginDevice||"裝置不明")):"從未登入")+'</div></div>').join("");
+  const reviewRows=privileged.concat(stale.filter(p=>!privileged.includes(p))).map(p=>
+    '<div style="border-bottom:1px solid #e5e7eb;padding:.35rem 0"><strong>'+esc(p.name)+'</strong> · '+ROLES[p.role].label+
+    ' <span class="small">'+(p.lastLoginAt?("最後登入 "+esc(String(p.lastLoginAt).slice(0,10))):"從未登入")+'</span>'+
+    (p.id!==me().id?' <button class="btn warn small-btn" onclick="deactivatePerson(\''+p.id+'\')">停用（離職）</button>':"")+'</div>').join("");
+  let h="<h1>🔐 安全中心</h1><p class=\"small\">客戶數據加密傳輸（HTTPS）、公司數據隔離、角色權限、審計記錄。以下項目可即時操作跟進。</p>"+
+    '<div class="grid cards"><article class="card kpi"><div class="small">安全評分</div><div class="kpi-num">'+score+'%</div></article>'+
+    '<article class="card kpi"><div class="small">高權限帳戶</div><div class="kpi-num">'+privileged.length+'</div></article>'+
+    '<article class="card kpi"><div class="small">閒置登出</div><div class="kpi-num">'+idleMinutes()+' 分鐘</div></article></div>'+
+    '<div class="card"><h3>✅ 安全檢查清單（6 項跟進）</h3>'+
+    checks.map(c=>'<div style="border-bottom:1px solid #e5e7eb;padding:.4rem 0">'+(c[0]?"✅":"⚠️")+' <strong>'+c[1]+'</strong><div class="small">'+esc(c[2])+'</div></div>').join("")+'</div>';
+  /* 1) 2FA */
+  h+='<div class="card"><h3>📱 1. 兩步驗證 2FA（TOTP）</h3>';
+  if(MODE!=="cloud") h+='<p class="small">示範模式唔可以啟用，請用正式模式登入後啟用。</p>';
+  else if(ui.mfaFactors===undefined) h+='<p class="muted">檢查 2FA 狀態中…</p>';
+  else if(mfaOn) h+='<p>✅ 你已啟用 2FA。</p>'+ui.mfaFactors.filter(f=>f.status==="verified").map(f=>'<div class="btn-row"><span>'+esc(f.friendly_name||"驗證器")+'</span><button class="btn warn small-btn" onclick="unenrollMfa(\''+f.id+'\')">停用</button></div>').join("");
+  else if(ui.mfaEnroll){
+    const qr=ui.mfaEnroll.totp&&ui.mfaEnroll.totp.qr_code;
+    h+='<p class="small">用 Google Authenticator / Microsoft Authenticator 掃下面 QR（或手動輸入密鑰），再輸入 6 位驗證碼：</p>'+
+      (qr?'<div style="background:#fff;padding:8px;max-width:220px">'+qr+'</div>':"")+
+      '<p class="small">手動密鑰：<strong>'+esc((ui.mfaEnroll.totp&&ui.mfaEnroll.totp.secret)||"")+'</strong></p>'+
+      '<label class="field">6 位驗證碼<input id="mfaCode" inputmode="numeric" maxlength="6" placeholder="123456"></label>'+
+      '<div class="btn-row"><button class="btn" onclick="verifyMfa()">確認啟用 2FA</button></div>';
+  } else h+='<p class="small">管理層帳戶建議啟用：登入除密碼外，仲要手機驗證器 6 位碼，密碼外洩都入唔到。</p><div class="btn-row"><button class="btn" onclick="enrollMfa()">啟用 2FA</button></div>';
+  h+='<p class="small">如啟用失敗（MFA 未開啟）：Supabase Dashboard → Authentication → Multi-Factor → 開啟 TOTP，再返嚟啟用。正式賣畀客戶前，管理層同平台管理員都要開 2FA。</p></div>';
+  /* 密碼 + 會話 */
+  h+='<div class="card"><h3>🔑 密碼政策＋會話安全</h3>'+pwdReminderHtml()+
+    '<p class="small">新密碼政策：至少 10 位、字母＋數字、大寫字母或符號，唔可以用常見密碼。</p>'+
+    '<label class="field">新密碼<input type="password" id="secNewPw" autocomplete="new-password"></label>'+
+    '<label class="field">再輸入新密碼<input type="password" id="secNewPw2" autocomplete="new-password"></label>'+
+    '<div class="btn-row"><button class="btn" onclick="changeMyPassword()">更改密碼</button></div>'+
+    '<label class="field">閒置自動登出<select id="secIdle">'+[10,15,30,60,120].map(m=>'<option value="'+m+'"'+(idleMinutes()===m?" selected":"")+'>'+m+' 分鐘</option>').join("")+'</select></label>'+
+    '<div class="btn-row"><button class="btn secondary" onclick="saveIdleSetting()">儲存會話設定</button></div></div>';
+  /* 2) 平台管理員分開 + 6) 權限檢視/離職 */
+  h+='<div class="card"><h3>👑 2. 平台管理員分開帳戶</h3><p class="small">現時系統管理員：'+(admins.map(p=>esc(p.name)).join("、")||"無")+
+    '。正式賣畀第一間客戶前：平台管理員用獨立帳戶（唔好用客戶公司管理層帳戶），客戶公司只畀董事/管理層；平台管理員開 2FA；唔好多人共用同一管理員帳戶。</p></div>'+
+    '<div class="card"><h3>🧑‍💼 6. 權限定期檢視＋離職停用</h3><p class="small">每月檢視一次高權限同耐未登入帳戶；員工離職即刻停用，佢唔可以再登入，歷史記錄保留。</p>'+
+    (reviewRows||'<p class="muted">暫時冇要檢視帳戶。</p>')+
+    '<div class="btn-row"><button class="btn secondary" onclick="go(\'hr\')">👥 去人事管理改角色</button></div></div>';
+  /* 3) 備份 + 5) Pro */
+  h+='<div class="card"><h3>💾 3. 定期自動備份提示＋備份狀態</h3><p class="small">'+
+    (lastBackup?("上次備份："+esc(String(lastBackup).replace("T"," ").slice(0,16))+"（"+backupDays+" 日前）"+(backupDays>7?" ⚠️ 超過 7 日，請即刻備份。":" ✅")):"⚠️ 未記錄備份，請即刻備份一次。")+
+    '<br>建議：每星期備份一次 JSON 存自己手機/電腦；大改動同正式上線前必做。備份檔含個人資料，妥善保管。</p>'+
+    '<div class="btn-row"><button class="btn" onclick="backupAllData()">💾 即刻備份全部數據</button><button class="btn secondary" onclick="go(\'sysadmin\')">♻️ 備份還原</button></div></div>'+
+    '<div class="card"><h3>🚀 5. Supabase Pro 升級提示</h3><p class="small">'+
+    (cap?("現時後台："+cap.cap.plan+" 計劃，相片儲存估算用咗 "+cap.pct.toFixed(1)+"%（約 "+fmtMB(cap.mb)+" / "+cap.cap.photoGB+" GB）。"):"")+
+    '免費版容量細、備份有限；正式收客戶前建議升級 Supabase Pro（約 US$25/月）：8GB 數據、100GB 相片、每日自動備份。步驟：Supabase Dashboard → Project Settings → Billing → Upgrade to Pro，升級後喺平台管理更新後台容量設定。</p>'+
+    (state.currentRole==="admin"?'<div class="btn-row"><button class="btn secondary" onclick="go(\'platform\')">🏢 平台管理睇容量</button></div>':"")+'</div>';
+  /* 4) 登入記錄 + 審計 */
+  h+='<div class="card"><h3>🕘 4. 登入記錄（最近登入 30 人）</h3><p class="small">新裝置登入會即時通知董事/管理層/系統管理員，並寫入審計記錄。</p>'+loginRows+'</div>';
+  h+=auditHtml();
+  return h;
 }
 /* ---------- 備份還原（只 upsert，唔刪現有數據） ---------- */
 let restorePreviewData=null;
@@ -6021,7 +6276,7 @@ async function previewRestore(input){
 async function confirmRestore(){
   if(MODE!=="cloud"){ toast("還原請用正式模式。","error"); return; }
   if(!restorePreviewData) return;
-  if(!confirm("確認還原？同 ID 記錄會被備份內容覆蓋，現有其他數據唔會刪除。")) return;
+  if(!confirmSensitive("備份還原（覆蓋同 ID 記錄）")) return;
   /* 外鍵次序：公司→客戶→地盤→地點→員工→其餘 */
   const order=["companies","clients","sites","locations","profiles","employee_private",
     "work_orders","order_events","attendance","schedules","queue_items","resources",
@@ -6099,7 +6354,7 @@ async function backupAllData(){
     downloadBlob(JSON.stringify(backup,null,2),"application/json",
       "2519備份-"+todayStr()+".json");
     const total = Object.values(backup.tables).reduce((s,r)=>s+r.length,0);
-    await logAudit("備份下載","",total+" 條記錄");
+    markBackupDone(); await logAudit("備份下載","",total+" 條記錄");
     toast("備份完成 ✅ 共 "+BACKUP_TABLES.length+" 張表、"+total+" 條記錄。");
   }catch(e){ console.error(e); toast("備份失敗："+e.message,"error"); }
 }
@@ -6632,6 +6887,7 @@ function openAddPerson(){
 }
 async function saveProfileAssign(id){
   const role = $("role-"+id).value, siteId = $("site-"+id).value || null;
+  if(!confirmSensitive("改角色/站點指派")) return;
   const {error} = await sb.from("profiles").update({role, site_id:siteId}).eq("id",id);
   if(error){ cloudFail(error); return; }
   await logAudit("改角色/站點指派",id,"角色 "+role);
@@ -7165,6 +7421,8 @@ function enterDemo(){
   toast("已進入示範模式：虛構資料，只存呢部裝置，唔會影響正式數據。");
 }
 let authTab = "login";
+let inviteCode = ""; let inviteCompany = null;
+try{ const q=new URLSearchParams(location.search).get("invite"); if(q){ inviteCode=q.trim(); localStorage.setItem("xinfa-invite",inviteCode); } else inviteCode=localStorage.getItem("xinfa-invite")||""; }catch(e){}
 function showAuth(tab, msg){
   MODE = "auth"; authTab = tab || "login";
   $("modeBadge").textContent = "正式模式登入";
@@ -7235,16 +7493,16 @@ async function authLogin(){
 async function authRegister(){
   const name = $("authName").value.trim(), id = normalizeLoginId($("authEmail").value), password = $("authPassword").value;
   if(!name || !id){ formError("請填寫姓名同正確手機號碼（至少 8 位）或電郵。"); return; }
-  if(password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)){
-    formError("密碼要至少 8 位，同時包含字母同數字。"); return; }
+  if(passwordPolicyError(password)){
+    formError(passwordPolicyError(password)); return; }
   const email = id.email;
   if(!sb){ formError("登入元件未載入，請重新整理再試。"); return; }
   authBusy(true);
   const {data, error} = await sb.auth.signUp({email, password,
-    options:{data:{name, phone:id.phone}, emailRedirectTo: location.origin + location.pathname}});
+    options:{data:{name, phone:id.phone, invite_code:inviteCode||undefined}, emailRedirectTo: location.origin + location.pathname}});
   authBusy(false);
   if(error){ cloudFail(error); return; }
-  if(data.session && data.user){ enterCloud(data.user); }
+  if(data.session && data.user){ try{localStorage.removeItem("xinfa-invite");}catch(e){} enterCloud(data.user); }
   else showAuth("login","註冊成功！如果系統要求電郵確認，請先㩒確認電郵連結，然後登入；登入後記得通知管理層指派角色同站點。");
 }
 async function authForgot(){
@@ -7350,7 +7608,7 @@ async function loadCloudData(){
       defaultLang:myCompanyRow.default_lang||"zh-Hant",country:myCompanyRow.country||"HK",plan:myCompanyRow.plan||"trial",
       isActive:myCompanyRow.is_active!==false,adminEmail:myCompanyRow.admin_email||"",
       trialEndsAt:myCompanyRow.trial_ends_at||null,subscriptionEndsAt:myCompanyRow.subscription_ends_at||null,
-      maxEmployees:myCompanyRow.max_employees||50,modules:myCompanyRow.modules||null}
+      maxEmployees:myCompanyRow.max_employees||50,modules:myCompanyRow.modules||null,inviteCode:myCompanyRow.invite_code||""}
       : {id:null,name:"2519 Culture",brandName:"2519 Culture",logoText:"2519 Culture",logoData:"",primaryColor:"#0ea5e9",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial",isActive:true,maxEmployees:100,modules:null},
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
       latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null, supervisorId:s.supervisor_id||null,contractFee:Number(s.contract_monthly_fee||0)})),
@@ -7433,15 +7691,33 @@ async function loadCloudData(){
 let idleTimer=null;
 function startIdleWatch(){
   const reset=()=>{ clearTimeout(idleTimer);
-    idleTimer=setTimeout(()=>{ toast("閒置太耐，為保安自動登出。","error"); logoutCloud(); },30*60*1000); };
+    idleTimer=setTimeout(()=>{ toast("閒置太耐，為保安自動登出。","error"); logoutCloud(); },idleMinutes()*60*1000); };
   ["click","keydown","touchstart","scroll"].forEach(ev=>document.addEventListener(ev,reset,{passive:true}));
   reset();
 }
 async function recordLastLogin(){
   try{
     const ua=navigator.userAgent||"";
-    const device=/iPhone|iPad/.test(ua)?"iPhone/iPad":/Android/.test(ua)?"Android":/Windows/.test(ua)?"Windows":/Mac/.test(ua)?"Mac":"其他裝置";
+    const device=(/iPhone|iPad/.test(ua)?"iPhone/iPad":/Android/.test(ua)?"Android":/Windows/.test(ua)?"Windows":/Mac/.test(ua)?"Mac":"其他裝置")+" · "+(/Edg\//.test(ua)?"Edge":/Chrome\//.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":/Firefox\//.test(ua)?"Firefox":"瀏覽器");
+    const prev=(state.people||[]).find(p=>p.id===cloudUser.id);
+    const fp=device+"|"+(navigator.language||"")+"|"+screen.width+"x"+screen.height;
+    const knownKey="xinfa-known-devices-"+cloudUser.id;
+    let known=[]; try{ known=JSON.parse(localStorage.getItem(knownKey)||"[]"); }catch(e){}
+    const isNewDevice=prev&&prev.lastLoginAt&&prev.lastLoginDevice&&prev.lastLoginDevice!==device;
     await sb.from("profiles").update({last_login_at:new Date().toISOString(),last_login_device:device}).eq("id",cloudUser.id);
+    await logAudit("登入",me().name,device+(isNewDevice?"（新裝置）":""));
+    if(isNewDevice){
+      const managers=(state.people||[]).filter(p=>["admin","director","management"].includes(p.role)&&p.isActive!==false);
+      for(const mgr of managers){
+        try{ await sb.from("notifications").insert({recipient_id:mgr.id,page:"security",
+          title:"⚠️ 新裝置登入提示",body:me().name+" 喺新裝置（"+device+"）登入，如唔係本人請即刻改密碼同停用帳戶。"}); }catch(e){}
+      }
+      toast("⚠️ 偵測到新裝置登入，已通知管理層。","error");
+    }
+    if(!known.includes(fp)){ known.push(fp); try{ localStorage.setItem(knownKey,JSON.stringify(known.slice(-5))); }catch(e){} }
+    const pwdSet=localStorage.getItem("xinfa-pwd-set-"+cloudUser.id);
+    if(pwdSet&&(Date.now()-new Date(pwdSet).getTime())>90*86400000)
+      setTimeout(()=>toast("🔑 你超過 90 日未改密碼，請去安全中心更改。","error"),1500);
   }catch(e){ console.error(e); }
 }
 async function enterCloud(user){
@@ -7517,6 +7793,7 @@ function unsubscribeRealtime(){
 /* 相片：signed URL 顯示私有 bucket 相片 */
 async function signedPhotoUrl(path){
   if(!path) return "";
+  if(/^(https?:|data:)/.test(path)) return path;
   const {data, error} = await sb.storage.from("work-photos").createSignedUrl(path, 3600);
   if(error){ console.error(error); return ""; }
   return data.signedUrl;
@@ -7537,13 +7814,14 @@ async function initApp(){
   document.addEventListener("visibilitychange", ()=>{
     if(!document.hidden && MODE==="cloud") refreshCloudSoon();
   });
-  if(!sb){ showAuth("login"); return; }
+  if(!sb){ showAuth(inviteCode?"register":"login"); return; }
+  if(inviteCode){ try{ const r=await sb.rpc("get_invite_company",{p_code:inviteCode}); if(!r.error&&r.data&&r.data.length) inviteCompany=r.data[0]; }catch(e){} }
   try{
     const {data, error} = await sb.auth.getSession();
     if(error) throw error;
     if(data.session && data.session.user){ enterCloud(data.session.user); return; }
   }catch(e){ console.error(e); }
-  showAuth("login");
+  showAuth(inviteCode?"register":"login");
 }
 initApp();
 </script>
