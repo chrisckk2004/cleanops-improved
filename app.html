@@ -195,6 +195,12 @@ th{background:var(--teal-light);color:var(--navy)}
 .auth-tabs{display:flex;gap:.5rem;margin:1rem 0}
 .auth-tabs button{flex:1}
 .demo-entry{border:2px dashed #f2b705;background:#fffbe6;border-radius:14px;padding:1rem;margin-top:1.2rem;text-align:center}
+.install-entry{border:1px solid #86efac;background:#f0fdf4;border-radius:14px;padding:1rem;margin-top:1rem;text-align:left}
+.install-entry h2{font-size:1.05rem;margin:0 0 .35rem;color:#166534}
+.install-entry h3{font-size:.95rem;margin:.85rem 0 .25rem;color:#166534}
+.install-entry p{margin:.25rem 0}
+.install-entry ol{margin:.2rem 0 .35rem;padding-left:1.35rem;line-height:1.65}
+.install-entry .btn{margin:.45rem 0 .2rem}
 input[type=email],input[type=password]{width:100%;border:1px solid var(--border);border-radius:10px;padding:.58rem .7rem;background:#fff;color:var(--text)}
 footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);font-size:.82rem}
 [dir="rtl"] body{text-align:right}[dir="rtl"] .tbl th,[dir="rtl"] .tbl td{text-align:right}[dir="rtl"] input,[dir="rtl"] select,[dir="rtl"] textarea{text-align:right}[dir="rtl"] input[type="tel"],[dir="rtl"] input[type="email"],[dir="rtl"] input[type="number"]{direction:ltr;text-align:left}
@@ -764,7 +770,14 @@ function setLang(lang){
   LANG = lang; localStorage.setItem("xinfa-lang",lang);
   document.documentElement.lang = lang==="zh-Hant"?"zh-HK":lang==="zh-Hans"?"zh-CN":lang;
   document.documentElement.dir = lang==="ar"?"rtl":"ltr";
-  try{ render(); }catch(e){ location.reload(); }
+  try{
+    if(MODE==="auth"){
+      const keep = {};
+      ["authName","authEmail"].forEach(id=>{ const el=$(id); if(el) keep[id]=el.value; });
+      showAuth(authTab);
+      Object.keys(keep).forEach(id=>{ const el=$(id); if(el) el.value=keep[id]; });
+    }else render();
+  }catch(e){ location.reload(); }
 }
 Object.assign(I18N.en,{
 "待處理事項":"Pending Items","待處理":"Pending","項待處理":"pending items","數字與下方清單即時一致":"counts match the list below",
@@ -1024,6 +1037,45 @@ Object.assign(ZH_HANS,{"採": "采", "購": "购", "單": "单", "跟": "跟", "
 /* i18n sync 2026-12-12: 安全中心/邀請/模擬數據/平台新功能字 */
 Object.assign(I18N.en,{"總管理儀表板":"Master Dashboard","登記帳戶":"Registered Accounts","試用申請":"Trial Applications","公司總數":"Total Companies","帳單總額":"Billing Total","最近試用申請":"Recent Trial Applications","最近登記帳戶":"Recent Registrations","付費":"Paid plan","訪問統計":"Visitor Stats","今日訪問":"Visits Today","近 7 日":"Last 7 Days","近 30 日":"Last 30 Days","總訪問":"Total Visits","公司首頁":"Homepage","宣傳頁":"Landing Page","系統登入頁":"App Login","安全中心":"Security Centre","兩步驗證":"Two-Factor Authentication","啟用 2FA":"Enable 2FA","停用 2FA":"Disable 2FA","登入記錄":"Login Records","登入異常":"Login Alerts","新裝置登入":"New device login","新裝置":"New device","權限檢視":"Permission Review","離職停用":"Deactivate leaver","停用帳戶":"Deactivate account","敏感操作":"Sensitive action","二次確認":"second confirmation","輸入公司名確認":"type the company name to confirm","邀請員工":"Invite Staff","邀請連結":"Invite Link","生成邀請連結":"Generate invite link","複製連結":"Copy link","重設邀請碼":"Reset invite code","邀請碼":"Invite code","歡迎加入":"Welcome to","註冊後自動成為呢間公司員工":"register to automatically join this company","模擬數據":"Demo Data","載入模擬數據":"Load demo data","清除模擬數據":"Clear demo data","每類10條":"10 per category","平台管理":"Platform Admin","試用登記":"Trial Registrations","試用公司":"Trial company","公司標誌":"Company Logo","品牌顏色":"Brand Colour","白牌":"White-label","帳戶":"Account","聯絡":"Contact","計劃":"Plan","清除":"Clear","載入":"Load","平台":"Platform","指派":"Assign","容量":"Capacity","檢查":"Check","付款":"Payment","更新":"Update","系統":"System","邀請":"Invite","試用":"Trial","登記":"Register","開通":"Activate","專屬":"Dedicated","即時":"Instant","通知管理層":"notify management","審計記錄":"Audit Log","備份狀態":"Backup Status","上次備份":"Last backup","即刻備份":"Back up now","閒置自動登出":"Idle auto-logout","密碼政策":"Password Policy","改密碼":"Change password","高權限":"High privilege","未登入":"not logged in"});
 Object.assign(I18N.th,{"總管理儀表板":"แดชบอร์ดรวม","登記帳戶":"บัญชีที่ลงทะเบียน","試用申請":"คำขอทดลอง","公司總數":"บริษัททั้งหมด","帳單總額":"ยอดบิลรวม","最近試用申請":"คำขอทดลองล่าสุด","最近登記帳戶":"การลงทะเบียนล่าสุด","付費":"แพ็กเกจชำระเงิน","訪問統計":"สถิติผู้เข้าชม","今日訪問":"เข้าชมวันนี้","近 7 日":"7 วันล่าสุด","近 30 日":"30 วันล่าสุด","總訪問":"เข้าชมทั้งหมด","公司首頁":"หน้าแรกบริษัท","宣傳頁":"หน้าโปรโมชัน","系統登入頁":"หน้าเข้าสู่ระบบ","安全中心":"ศูนย์ความปลอดภัย","兩步驗證":"การยืนยันตัวตนสองขั้นตอน","啟用 2FA":"เปิดใช้ 2FA","停用 2FA":"ปิดใช้ 2FA","登入記錄":"ประวัติการเข้าสู่ระบบ","登入異常":"แจ้งเตือนการเข้าสู่ระบบ","新裝置登入":"เข้าสู่ระบบจากอุปกรณ์ใหม่","新裝置":"อุปกรณ์ใหม่","權限檢視":"ตรวจสิทธิ์","離職停用":"ปิดบัญชีผู้ลาออก","停用帳戶":"ปิดบัญชี","敏感操作":"การกระทำสำคัญ","二次確認":"ยืนยันครั้งที่สอง","輸入公司名確認":"พิมพ์ชื่อบริษัทเพื่อยืนยัน","邀請員工":"เชิญพนักงาน","邀請連結":"ลิงก์เชิญ","生成邀請連結":"สร้างลิงก์เชิญ","複製連結":"คัดลอกลิงก์","重設邀請碼":"รีเซ็ตรหัสเชิญ","邀請碼":"รหัสเชิญ","歡迎加入":"ยินดีต้อนรับสู่","註冊後自動成為呢間公司員工":"สมัครแล้วเข้าร่วมบริษัทนี้อัตโนมัติ","模擬數據":"ข้อมูลตัวอย่าง","載入模擬數據":"โหลดข้อมูลตัวอย่าง","清除模擬數據":"ล้างข้อมูลตัวอย่าง","每類10條":"ประเภทละ 10 รายการ","平台管理":"จัดการแพลตฟอร์ม","試用登記":"การลงทะเบียนทดลอง","試用公司":"บริษัททดลอง","公司標誌":"โลโก้บริษัท","品牌顏色":"สีแบรนด์","白牌":"ไวท์เลเบล","帳戶":"บัญชี","聯絡":"ติดต่อ","計劃":"แผน","清除":"ล้าง","載入":"โหลด","平台":"แพลตฟอร์ม","指派":"มอบหมาย","容量":"ความจุ","檢查":"ตรวจ","付款":"ชำระเงิน","更新":"อัปเดต","系統":"ระบบ","邀請":"เชิญ","試用":"ทดลอง","登記":"ลงทะเบียน","開通":"เปิดใช้","專屬":"เฉพาะ","即時":"ทันที","通知管理層":"แจ้งผู้บริหาร","審計記錄":"บันทึกตรวจสอบ","備份狀態":"สถานะการสำรอง","上次備份":"สำรองล่าสุด","即刻備份":"สำรองตอนนี้","閒置自動登出":"ออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน","密碼政策":"นโยบายรหัสผ่าน","改密碼":"เปลี่ยนรหัสผ่าน","高權限":"สิทธิ์สูง","未登入":"ยังไม่เข้าสู่ระบบ"});
+/* 登入頁安裝區英／泰詞條 */
+Object.assign(I18N.en,{
+"安裝到手機／電腦":"Install on your phone / computer",
+"安裝後撳圖示即可全屏開啟，唔使每次輸入網址。":"After installing, tap the icon to open full-screen without typing the web address each time.",
+"一鍵安裝 2519 Culture":"Install 2519 Culture in one tap",
+"如瀏覽器支援一鍵安裝，上面會出現安裝按鈕；否則請跟下面步驟安裝。":"If your browser supports one-tap installation, an install button will appear above. Otherwise, follow the steps below.",
+"Android 手機（Chrome）":"Android phone (Chrome)",
+"用 Chrome 開啟呢一頁。":"Open this page in Chrome.",
+"撳右上角「⋮」選單。":"Tap the “⋮” menu at the top right.",
+"揀「安裝應用程式」或「加入主畫面」，再撳「安裝／加入」。":"Choose “Install app” or “Add to Home screen”, then tap “Install / Add”.",
+"iPhone／iPad（Safari）":"iPhone / iPad (Safari)",
+"用 Safari 開啟呢一頁。":"Open this page in Safari.",
+"撳分享按鈕「⬆️」。":"Tap the Share button “⬆️”.",
+"向下揀「加入主畫面」，再撳「加入」。":"Scroll down, choose “Add to Home Screen”, then tap “Add”.",
+"電腦（Chrome／Edge）":"Computer (Chrome / Edge)",
+"用 Chrome 或 Edge 開啟呢一頁。":"Open this page in Chrome or Edge.",
+"撳網址列右邊「安裝」圖示；或開選單揀「安裝 2519 Culture」。":"Tap the Install icon at the right of the address bar, or open the menu and choose “Install 2519 Culture”.",
+"撳「安裝」，之後可由桌面或開始選單開啟。":"Tap “Install”. You can then open it from your desktop or Start menu.",
+"如未見安裝選項，請先更新瀏覽器，再重新整理呢一頁。":"If you do not see an install option, update your browser and refresh this page."
+});
+Object.assign(I18N.th,{
+"安裝到手機／電腦":"ติดตั้งบนมือถือ / คอมพิวเตอร์",
+"安裝後撳圖示即可全屏開啟，唔使每次輸入網址。":"หลังติดตั้ง แตะไอคอนเพื่อเปิดแบบเต็มหน้าจอ โดยไม่ต้องพิมพ์ที่อยู่เว็บทุกครั้ง",
+"一鍵安裝 2519 Culture":"ติดตั้ง 2519 Culture ในแตะเดียว",
+"如瀏覽器支援一鍵安裝，上面會出現安裝按鈕；否則請跟下面步驟安裝。":"หากเบราว์เซอร์รองรับการติดตั้งแบบแตะเดียว ปุ่มติดตั้งจะปรากฏด้านบน มิฉะนั้นให้ทำตามขั้นตอนด้านล่าง",
+"Android 手機（Chrome）":"มือถือ Android (Chrome)",
+"用 Chrome 開啟呢一頁。":"เปิดหน้านี้ใน Chrome",
+"撳右上角「⋮」選單。":"แตะเมนู “⋮” ที่มุมขวาบน",
+"揀「安裝應用程式」或「加入主畫面」，再撳「安裝／加入」。":"เลือก “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก” แล้วแตะ “ติดตั้ง / เพิ่ม”",
+"iPhone／iPad（Safari）":"iPhone / iPad (Safari)",
+"用 Safari 開啟呢一頁。":"เปิดหน้านี้ใน Safari",
+"撳分享按鈕「⬆️」。":"แตะปุ่มแชร์ “⬆️”",
+"向下揀「加入主畫面」，再撳「加入」。":"เลื่อนลง เลือก “เพิ่มลงในหน้าจอหลัก” แล้วแตะ “เพิ่ม”",
+"電腦（Chrome／Edge）":"คอมพิวเตอร์ (Chrome / Edge)",
+"用 Chrome 或 Edge 開啟呢一頁。":"เปิดหน้านี้ใน Chrome หรือ Edge",
+"撳網址列右邊「安裝」圖示；或開選單揀「安裝 2519 Culture」。":"แตะไอคอนติดตั้งทางขวาของแถบที่อยู่ หรือเปิดเมนูแล้วเลือก “ติดตั้ง 2519 Culture”",
+"撳「安裝」，之後可由桌面或開始選單開啟。":"แตะ “ติดตั้ง” จากนั้นเปิดได้จากเดสก์ท็อปหรือเมนูเริ่ม",
+"如未見安裝選項，請先更新瀏覽器，再重新整理呢一頁。":"หากไม่เห็นตัวเลือกติดตั้ง โปรดอัปเดตเบราว์เซอร์แล้วรีเฟรชหน้านี้"
+});
 /* demo 數據語言同步 2026-12-12：模擬/示範內容跟使用者顯示語言。
    只譯已知模擬詞彙：示範模式全部可譯；雲端模式只譯含（模擬）/示範標記、
    長度>=4 嘅獨特示範短語（地盤名/工單標題等）或全句完全吻合嘅詞，
@@ -7935,6 +7987,52 @@ function enterDemo(){
 let authTab = "login";
 let inviteCode = ""; let inviteCompany = null;
 try{ const q=new URLSearchParams(location.search).get("invite"); if(q){ inviteCode=q.trim(); localStorage.setItem("xinfa-invite",inviteCode); } else inviteCode=localStorage.getItem("xinfa-invite")||""; }catch(e){}
+/* PWA 一鍵安裝：瀏覽器支援 beforeinstallprompt 先顯示按鈕；唔支援就跟登入頁步驟手動安裝 */
+let deferredInstallPrompt = null;
+function refreshInstallButton(){
+  const b = $("installAppBtn");
+  if(b) b.style.display = deferredInstallPrompt ? "inline-flex" : "none";
+}
+window.addEventListener("beforeinstallprompt", e=>{
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  refreshInstallButton();
+});
+window.addEventListener("appinstalled", ()=>{
+  deferredInstallPrompt = null;
+  refreshInstallButton();
+});
+async function installApp(){
+  if(!deferredInstallPrompt) return;
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  refreshInstallButton();
+  try{
+    await promptEvent.prompt();
+    await promptEvent.userChoice;
+  }catch(e){ console.error(e); }
+}
+function installGuideHtml(){
+  return '<section class="install-entry" aria-label="安裝到手機／電腦">'+
+    '<h2>📲 安裝到手機／電腦</h2>'+
+    '<p class="small">安裝後撳圖示即可全屏開啟，唔使每次輸入網址。</p>'+
+    '<button type="button" class="btn" id="installAppBtn" onclick="installApp()" style="display:'+(deferredInstallPrompt?"inline-flex":"none")+'">⬇️ 一鍵安裝 2519 Culture</button>'+
+    '<p class="small">如瀏覽器支援一鍵安裝，上面會出現安裝按鈕；否則請跟下面步驟安裝。</p>'+
+    '<h3>🤖 Android 手機（Chrome）</h3><ol>'+
+    '<li>用 Chrome 開啟呢一頁。</li>'+
+    '<li>撳右上角「⋮」選單。</li>'+
+    '<li>揀「安裝應用程式」或「加入主畫面」，再撳「安裝／加入」。</li></ol>'+
+    '<h3>🍎 iPhone／iPad（Safari）</h3><ol>'+
+    '<li>用 Safari 開啟呢一頁。</li>'+
+    '<li>撳分享按鈕「⬆️」。</li>'+
+    '<li>向下揀「加入主畫面」，再撳「加入」。</li></ol>'+
+    '<h3>💻 電腦（Chrome／Edge）</h3><ol>'+
+    '<li>用 Chrome 或 Edge 開啟呢一頁。</li>'+
+    '<li>撳網址列右邊「安裝」圖示；或開選單揀「安裝 2519 Culture」。</li>'+
+    '<li>撳「安裝」，之後可由桌面或開始選單開啟。</li></ol>'+
+    '<p class="small">如未見安裝選項，請先更新瀏覽器，再重新整理呢一頁。</p>'+
+    '</section>';
+}
 function showAuth(tab, msg){
   MODE = "auth"; authTab = tab || "login";
   $("modeBadge").textContent = "正式模式登入";
@@ -7974,7 +8072,10 @@ function showAuth(tab, msg){
     '<div class="demo-entry"><strong>🧪 示範模式（唔使登入）</strong>'+
     '<p class="small">虛構示範資料，可切換 7 個角色試流程；同正式雲端數據完全分隔，唔會互通。</p>'+
     '<button class="btn warn" onclick="enterDemo()">進入示範模式</button></div>'+
+    installGuideHtml()+
     "</div></div>";
+  try{ applyI18n(); }catch(e){ console.error(e); }
+  refreshInstallButton();
   window.scrollTo({top:0});
 }
 function authBusy(on){
@@ -8420,6 +8521,7 @@ try{
    ? '🌐 鴻蒙瀏覽器：<br>1. 撳選單按鈕<br>2. 揀「加入主畫面」<br>3. 確認，之後撳圖示全屏開'
    : '🤖 Android Chrome：<br>1. 撳右上角「⋮」選單<br>2. 揀「安裝應用程式」或「加入主畫面」<br>3. 確認安裝，之後撳「2519」圖示全屏開';
  setTimeout(function(){
+  if(typeof MODE!=="undefined" && MODE==="auth")return; /* 登入頁已有安裝區，唔再彈窗遮表單 */
   if(document.getElementById('installCard'))return;
   var card=document.createElement('div');card.id='installCard';
   card.style.cssText='position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:#fff;color:#1a2e22;border-radius:16px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);font-size:14px;line-height:1.7';
