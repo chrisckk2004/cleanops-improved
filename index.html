@@ -675,6 +675,45 @@ function setLang(lang){
   document.documentElement.lang = lang==="zh-Hant"?"zh-HK":lang==="zh-Hans"?"zh-CN":lang;
   try{ render(); }catch(e){ location.reload(); }
 }
+Object.assign(I18N.en,{
+"待處理事項":"Pending Items","待處理":"Pending","項待處理":"pending items","數字與下方清單即時一致":"counts match the list below",
+"全部":"All","待分派":"Unassigned","待審核":"Pending Review","逾期":"Overdue","異常":"Abnormal","物料申領":"Material Request",
+"設備報修":"Repair Request","補卡申請":"Make-up Request","每月物資申請":"Monthly Material","採購訂單":"Purchase Order",
+"優先":"High","緊急":"Urgent","一般":"Normal","已逾期":"Overdue","未分派":"Unassigned","目前身份":"Current user",
+"未指派":"Not assigned","星期六":"Saturday","星期日":"Sunday","星期一":"Monday","星期二":"Tuesday","星期三":"Wednesday","星期四":"Thursday","星期五":"Friday",
+"已完成":"Completed","進行中":"In Progress","已接單":"Accepted","已取消":"Cancelled","批准":"Approve","駁回":"Reject",
+"新增":"Add","儲存":"Save","取消":"Cancel","關閉":"Close","提交":"Submit","搜尋":"Search","輸出":"Export","管理":"Manage",
+"員工":"Staff","地盤":"Site","客戶":"Client","月份":"Month","日期":"Date","時間":"Time","狀態":"Status","名稱":"Name",
+"現存":"Stock","單位成本":"Unit Cost","庫存價值":"Stock Value","低庫存":"Low Stock","申請":"Apply","假期":"Leave",
+"大假":"Annual Leave","例假":"Rest Days","事假":"Personal Leave","計糧":"Payroll","糧單":"Payslip","人工":"Labour",
+"成本":"Cost","毛利":"Margin","合約月費":"Contract Fee","總成本":"Total Cost","平均":"Average","最高":"Highest","最低":"Lowest",
+"自動提醒":"Alerts","安全":"Safety","巡查":"Inspection","跟進":"Follow-up","通告":"Notice","條例":"Regulations",
+"排程":"Schedule","派工":"Assign","工作":"Work","記錄":"Record","相片":"Photo","拍攝相片":"Take Photo","選擇檔案":"Choose File",
+"上班打卡":"Clock In","下班打卡":"Clock Out","請做體操":"Please do exercises","大家辛苦了":"Thank you everyone",
+"登入":"Login","註冊":"Register","手機號碼或電郵":"Phone or Email","密碼":"Password","忘記密碼":"Forgot password",
+"新增員工":"Add Employee","所有員工":"All Staff","待審批":"Pending Approval","我的":"My","團隊":"Team",
+"入庫":"Stock In","出庫":"Stock Out","轉移":"Transfer","盤點":"Stocktake","供應商":"Supplier","到期":"Expiry",
+"維修":"Repair","保養":"Maintenance","設備":"Equipment","物資":"Materials","申請維修":"Request Repair",
+"客人專區":"Client Area","服務評分":"Service Rating","每月服務報告":"Monthly Service Report","系統管理":"System Admin",
+"備份":"Backup","分析":"Analysis","報告":"Report","統計":"Statistics","分類":"Category","供應商庫存價值":"Supplier Stock Value"
+});
+Object.assign(I18N.th,{
+"待處理事項":"งานที่รอ","全部":"ทั้งหมด","待分派":"รอแจกงาน","待審核":"รอตรวจ","逾期":"เกินเวลา","異常":"ผิดปกติ",
+"物料申領":"เบิกวัสดุ","設備報修":"แจ้งซ่อม","補卡申請":"ขอลงเวลาย้อนหลัง","優先":"สำคัญ","緊急":"ด่วน","一般":"ปกติ",
+"已逾期":"เกินเวลา","未分派":"ยังไม่แจก","目前身份":"ผู้ใช้ปัจจุบัน","未指派":"ยังไม่กำหนด",
+"已完成":"เสร็จแล้ว","進行中":"กำลังทำ","已接單":"รับงานแล้ว","已取消":"ยกเลิก","批准":"อนุมัติ","駁回":"ปฏิเสธ",
+"新增":"เพิ่ม","儲存":"บันทึก","取消":"ยกเลิก","關閉":"ปิด","提交":"ส่ง","搜尋":"ค้นหา","輸出":"ส่งออก","管理":"จัดการ",
+"員工":"พนักงาน","地盤":"สถานที่","客戶":"ลูกค้า","月份":"เดือน","日期":"วันที่","時間":"เวลา","狀態":"สถานะ","名稱":"ชื่อ",
+"現存":"คงเหลือ","單位成本":"ต้นทุนต่อหน่วย","庫存價值":"มูลค่าคงคลัง","低庫存":"สต็อกต่ำ","申請":"ขอ","假期":"วันลา",
+"大假":"ลาพักร้อน","例假":"วันหยุด","事假":"ลากิจ","計糧":"คำนวณเงินเดือน","糧單":"สลิปเงินเดือน","人工":"ค่าแรง",
+"成本":"ต้นทุน","毛利":"กำไร","總成本":"ต้นทุนรวม","自動提醒":"แจ้งเตือน","安全":"ความปลอดภัย","巡查":"ตรวจ",
+"通告":"ประกาศ","條例":"ระเบียบ","排程":"ตารางงาน","派工":"แจกงาน","工作":"งาน","記錄":"บันทึก","相片":"รูปภาพ",
+"拍攝相片":"ถ่ายรูป","選擇檔案":"เลือกไฟล์","上班打卡":"ลงเวลาเข้า","下班打卡":"ลงเวลาออก",
+"登入":"เข้าสู่ระบบ","註冊":"สมัคร","手機號碼或電郵":"เบอร์โทรหรืออีเมล","密碼":"รหัสผ่าน",
+"新增員工":"เพิ่มพนักงาน","所有員工":"พนักงานทั้งหมด","入庫":"รับเข้า","出庫":"เบิกออก","轉移":"โอนย้าย","盤點":"นับสต็อก",
+"供應商":"ผู้จำหน่าย","到期":"หมดอายุ","維修":"ซ่อม","保養":"บำรุงรักษา","設備":"อุปกรณ์","物資":"วัสดุ",
+"客人專區":"พื้นที่ลูกค้า","服務評分":"คะแนนบริการ","系統管理":"ผู้ดูแลระบบ","備份":"สำรองข้อมูล","分析":"วิเคราะห์","報告":"รายงาน","統計":"สถิติ"
+});
 function applyI18n(){
   const sel = $("langSelect"); if(sel) sel.value = LANG;
   if(LANG==="zh-Hant") return;
