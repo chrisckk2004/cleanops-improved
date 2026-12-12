@@ -1,5 +1,5 @@
 /* 新發清潔 PWA service worker — network-first，永遠攞最新版，避免舊緩存問題 */
-const CACHE = "xinfa-v1";
+const CACHE = "xinfa-v2";
 self.addEventListener("install", e => { self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys =>
