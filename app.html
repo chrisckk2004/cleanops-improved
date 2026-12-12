@@ -333,8 +333,8 @@ const ROLE_PAGES = {
   worker:      ["tasks","records","attendance","overview","knowledge","documents","company","notifications","hr"],
   technician:  ["tasks","records","attendance","overview","resources","knowledge","documents","materials","equipment","company","notifications","hr"],
   client:     ["overview","client","tasks","company","notifications"],
-  hr:         ["hr"],
-  storekeeper:["materials"]
+  hr:         ["overview","hr","company","notifications"],
+  storekeeper:["overview","materials","company","notifications"]
 };
 /* 後台權限矩陣可開關的功能頁 */
 const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents","records"];
@@ -629,12 +629,14 @@ function firstPage(){ const v=visiblePages(); return v.length?v[0]:"hr"; }
 /* 按數據範圍過濾工單：前線只看自己、主管/隊長看自己站點團隊、管理層看全公司 */
 function scopedTasks(){
   const scope = myScope(), m = me();
+  if(state.currentRole==="client"){ const ids=myClientSites().map(x=>x.id); return state.tasks.filter(t=>ids.includes(t.siteId)); }
   if(scope==="company") return state.tasks.slice();
-  if(scope==="site") return state.tasks.filter(t=>t.siteId===m.siteId || t.assigneeId===m.id);
-  return state.tasks.filter(t=>t.assigneeId===m.id);
+  if(scope==="site") return state.tasks.filter(t=>t.siteId===m.siteId || t.assigneeId===m.id || t.createdBy===m.id || (m.supportSiteIds||[]).includes(t.siteId));
+  return state.tasks.filter(t=>t.assigneeId===m.id || t.createdBy===m.id);
 }
 function scopedPeople(){
   const scope = myScope(), m = me();
+  if(state.currentRole==="client"){ const ids=myClientSites().map(x=>x.id); return state.people.filter(x=>x.role!=="client" && (ids.includes(x.siteId)||(x.supportSiteIds||[]).some(id=>ids.includes(id)))); }
   if(scope==="company") return state.people.slice();
   if(scope==="site") return state.people.filter(p=>p.siteId===m.siteId);
   return state.people.filter(p=>p.id===m.id);
@@ -694,6 +696,7 @@ function switchRole(role){
   const bellEl=$("bellCount"); if(bellEl){ bellEl.style.display="none"; bellEl.textContent=""; }
   if(typeof closeModal==="function") closeModal();
   state.currentRole = role; save();
+  ui={taskQ:"",taskStatus:"all",taskSite:"all",taskMine:false,taskCreated:false,taskToday:true,taskShowDone:false,queueFilter:"all",resTab:"people",resQ:"",kbQ:"",kbCat:"全部",docQ:"",docStatus:"all",reportSite:"all",reportDays:7,reportMode:"date",reportDate:"",recordFilter:"today",recordDate:"",clientSite:"all",matQ:"",eqQ:""};
   if(!can(currentPage)) currentPage = firstPage();
   requestAnimationFrame(()=>{ render(); toast("已切換為「"+ROLES[role].label+"」示範角色："+me().name+"（"+(me().code||"")+"）"); });
 }
@@ -1549,7 +1552,7 @@ function viewOverview(){
   let h = (MODE==="cloud" && !m.siteId && scope!=="company"
       ? '<div class="alert warn">⚠️ 你帳戶待管理層啟用：未指派站點。請通知管理層喺後台指派你嘅角色同站點，之後重新整理就可以睇到站點工單同打卡。</div>' : "")+
     '<div style="margin-bottom:.4rem">'+companyLogoHtml(currentCompany(),42)+'</div>'+
-    "<h1>"+esc(m.name)+"，你好 👋</h1>"+capacityBannerHtml()+alertsHtml()+
+    "<h1>"+esc(m.name)+"，你好 👋</h1>"+capacityBannerHtml()+(state.currentRole==="client"?"":alertsHtml())+
     '<p class="muted">'+scopeLabel+"工作概覽 · "+fmtDate(todayStr())+"</p>"+
     '<div class="grid kpi">'+
     kpiCard(tasks.length, scope==="self"?"我今日工單":"今日工單", "已完成 "+done+" 張")+
@@ -1560,7 +1563,7 @@ function viewOverview(){
     '<div class="card" style="margin-top:.8rem"><strong>今日進度</strong>'+
     '<div class="progress" role="progressbar" aria-valuenow="'+rate+'" aria-valuemin="0" aria-valuemax="100"><div style="width:'+rate+'%"></div></div>'+
     '<span class="small">完成率由工單數據即時計算，永遠介乎 0–100%。</span></div>';
-  h += viewBossCockpit();
+  h += state.currentRole==="client"?"":viewBossCockpit();
   /* 快捷操作：按角色顯示，全部有實際功能 */
   const actions = [];
   if(can("attendance")) actions.push('<button class="btn" onclick="go(\'attendance\')">🕘 '+(needsClockIn()?"打卡":"各地盤出勤")+"</button>");
@@ -1575,7 +1578,7 @@ function viewOverview(){
   h += "<h2>"+(scope==="self"?"我接下來的工單":"需要跟進的工單")+"</h2>";
   h += next.length ? '<div class="grid cards">'+next.map(taskCard).join("")+"</div>"
     : emptyState("🎉","今日工單已全部處理，辛苦晒！");
-  if(scope!=="self"){
+  if(scope!=="self" && state.currentRole!=="client"){
     h += "<h2>團隊出勤（今日）</h2>";
     const rows = peopleScope.map(p=>{
       const a = attToday.find(x=>x.personId===p.id);
@@ -1600,6 +1603,7 @@ function viewTasks(){
   let list = scopedTasks();
   if(ui.taskToday) list = list.filter(t=>t.date===todayStr());
   if(ui.taskMine) list = list.filter(t=>t.assigneeId===me().id);
+  if(ui.taskCreated) list = list.filter(t=>t.createdBy===me().id);
   if(ui.taskStatus!=="all") list = list.filter(t=>t.status===ui.taskStatus);
   if(ui.taskSite!=="all") list = list.filter(t=>t.siteId===ui.taskSite);
   if(!ui.taskShowDone && ui.taskStatus==="all") list = list.filter(t=>t.status!=="completed");
@@ -1608,7 +1612,7 @@ function viewTasks(){
     list = list.filter(t=>(t.title+t.desc+site(t.siteId).name+(t.assigneeId?person(t.assigneeId).name:"")).toLowerCase().includes(q));
   }
   list.sort(taskSort);
-  const siteOpts = '<option value="all">全部站點</option>'+state.sites.map(s=>
+  const siteOpts = '<option value="all">全部站點</option>'+(state.currentRole==="client"?myClientSites():state.sites).map(s=>
     '<option value="'+s.id+'"'+(ui.taskSite===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("");
   const statusOpts = '<option value="all">全部狀態</option>'+Object.keys(STATUS).map(s=>
     '<option value="'+s+'"'+(ui.taskStatus===s?" selected":"")+">"+STATUS[s]+"</option>").join("");
@@ -1620,6 +1624,7 @@ function viewTasks(){
     '<div class="chips">'+
     '<button class="chip'+(ui.taskToday?" active":"")+'" onclick="ui.taskToday=!ui.taskToday;render()">只看今日</button>'+
     '<button class="chip'+(ui.taskMine?" active":"")+'" onclick="ui.taskMine=!ui.taskMine;render()">只看我的</button>'+
+    (isManagerRole()?'<button class="chip'+(ui.taskCreated?" active":"")+'" onclick="ui.taskCreated=!ui.taskCreated;ui.taskToday=false;render()">✍️ 我建立的</button>':"")+
     '<button class="chip'+(ui.taskShowDone?" active":"")+'" onclick="ui.taskShowDone=!ui.taskShowDone;render()">顯示已完成</button>'+
     "</div>"+
     '<p class="small">共 '+list.length+' 張工單（按優先級、再按時間排序）。點擊工單查看詳情及操作。</p>';
@@ -1639,6 +1644,8 @@ function renderKeepFocus(el){
 }
 
 /* ---------- 工單詳情與生命週期 ---------- */
+function demoOnlyGuard(label){ if(MODE!=="cloud"){ toast("🔒 "+label+"係正式模式限定，示範模式唔會填表先至話唔得。請登入正式模式使用。","error"); return true; } return false; }
+function demoTag(){ return MODE!=="cloud"?' <span class="badge pri-high">正式模式限定</span>':""; }
 function openModal(html){ $("modalBox").innerHTML = html; $("modalBack").classList.add("show"); applyI18n(); }
 function closeModal(){ $("modalBack").classList.remove("show"); }
 function modalHead(title){
@@ -1730,10 +1737,31 @@ async function openTask(id){
     (t.abnormalNote?'<div class="alert warn"><strong>異常事項：</strong>'+esc(t.abnormalNote)+"</div>":"")+
     (t.reviewNote?'<div class="alert info"><strong>審核意見：</strong>'+esc(t.reviewNote)+"</div>":"")+
     dispatchHtml+photos+
+    ((isManagerRole()||t.createdBy===me().id)&&!["completed","cancelled"].includes(t.status)?'<div class="btn-row"><button class="btn secondary" onclick="openTaskEdit(\''+t.id+'\')">✏️ 編輯標題/描述</button></div>':"")+
     (actions?'<div class="btn-row">'+actions+"</div>":'<p class="small">此工單目前無需你操作。</p>')+
     "<h3>處理時間線</h3><ul class=\"timeline\">"+
     t.timeline.map(x=>"<li><strong>"+esc(x.text)+'</strong><br><span class="small">'+esc(x.at)+" · "+esc(x.by)+"</span></li>").join("")+
     "</ul>");
+}
+function openTaskEdit(id){
+  const t=state.tasks.find(x=>x.id===id); if(!t) return;
+  openModal(modalHead("✏️ 編輯工單")+'<div class="form-error" id="formError"></div>'+
+    '<label class="field">標題 <span class="req">*</span><input id="teTitle" value="'+esc(t.title)+'"></label>'+
+    '<label class="field">描述<textarea id="teDesc" rows="4">'+esc(t.desc||"")+'</textarea></label>'+
+    '<div class="btn-row"><button class="btn" onclick="saveTaskEdit(\''+t.id+'\')">儲存修改</button>'+
+    '<button class="btn secondary" onclick="openTask(\''+t.id+'\')">返回</button></div>');
+}
+async function saveTaskEdit(id){
+  const t=state.tasks.find(x=>x.id===id); if(!t) return;
+  const title=$("teTitle").value.trim(), desc=$("teDesc").value.trim();
+  if(!title){ formError("請填標題。"); return; }
+  if(MODE==="cloud"){
+    const {error}=await sb.from("work_orders").update({title,description:desc}).eq("id",id);
+    if(error){ cloudFail(error); return; }
+    closeModal(); await refreshCloud(); toast("工單已更新。"); return;
+  }
+  t.title=title; t.desc=desc; addTimeline(t,"編輯標題/描述");
+  save(); closeModal(); render(); toast("工單已更新（示範模式）。");
 }
 async function taskTransition(id,to){
   const t = state.tasks.find(x=>x.id===id); if(!t) return;
@@ -2293,7 +2321,7 @@ function viewHR(){
     '<div class="grid kpi">'+leaveBalanceCard(m,"annual")+leaveBalanceCard(m,"rest")+
     leaveBalanceCard(m,"personal")+"</div>"+hrCalendar(m)+
     '<div class="btn-row"><button class="btn" onclick="openLeaveApply()">📝 申請假期</button>'+
-    (canAddEmployee() ? '<button class="btn warn" onclick="openAddEmployee()">➕ 新增員工</button>' : "")+"</div>";
+    (canAddEmployee() ? '<button class="btn warn" onclick="openAddEmployee()">➕ 新增員工"+demoTag()+"</button>' : "")+"</div>";
   const mine = (state.leaveRequests||[]).filter(r=>r.personId===m.id)
     .sort((a,b)=>b.startDate.localeCompare(a.startDate));
   h += "<h2>我的假期申請</h2>"+(mine.length
@@ -2698,6 +2726,7 @@ function shiftPreview(){
   $("shPreview").textContent="工時 "+hrs+" 小時 · 金額 "+money(amt)+warn;
 }
 function openShiftEdit(id){
+  if(demoOnlyGuard("時段計糧")) return;
   const x=id?(state.payrollShifts||[]).find(v=>v.id===id):null;
   const period=ui.payPeriod||todayStr().slice(0,7);
   const empId=x?x.profileId:(ui.shiftEmp||me().id);
@@ -3264,6 +3293,8 @@ async function submitLeave(){
   const type = $("lvType").value, start = $("lvStart").value, end = $("lvEnd").value;
   const days = Number($("lvDays").value), reason = $("lvReason").value.trim();
   if(!start || !end || end < start || !(days > 0)){ formError("請填正確日期同日數。"); return; }
+  const dup=(state.leaveRequests||[]).filter(r=>r.personId===me().id && ["pending","approved"].includes(r.status) && r.startDate<=end && r.endDate>=start);
+  if(dup.length && !confirm("⚠️ 你喺呢段日期已有 "+dup.length+" 宗待批/已批假期申請（"+dup.map(r=>r.startDate+"至"+r.endDate).join("、")+"），重複申請會累計日數。確定再提交？")) return;
   const total = leaveEntitlement(me(), type);
   if(total !== null && days > Math.max(0, total - leaveUsed(me().id, type))){
     formError(LEAVE_TYPES[type]+"剩餘日數不足，請調整日數或聯絡管理層。"); return;
@@ -3382,8 +3413,9 @@ async function saveEmployee(id){
 }
 
 /* 新增員工（董事/管理層/主管/外圍隊隊長；清潔員、維修員、外圍隊隊員不可） */
-function canAddEmployee(){ return ["admin","director","management","hr","supervisor","leader"].includes(state.currentRole); }
+function canAddEmployee(){ return ["admin","director","management","hr","supervisor"].includes(state.currentRole); }
 function openAddEmployee(){
+  if(demoOnlyGuard("新增員工")) return;
   if(!canAddEmployee()){ toast("你嘅階級不可新增員工","error"); return; }
   const company = isCompanyRole();
   const allowedRoles = company ? Object.keys(ROLES)
@@ -3538,7 +3570,13 @@ function viewRecords(){
   const filter = ui.recordFilter || "today";
   const picked = ui.recordDate || todayStr();
   const from7 = dstr(addDays(new Date(),-6));
-  const list = (state.workRecords||[]).filter(r=>
+  const list = (state.workRecords||[]).filter(r=>{
+      const owner=person(r.personId);
+      if(state.currentRole==="client") return false;
+      if(["cleaner","worker","technician"].includes(state.currentRole) && r.personId!==me().id && r.siteId!==me().siteId) return false;
+      if(["leader","supervisor"].includes(state.currentRole) && r.siteId!==me().siteId && r.personId!==me().id) return false;
+      return true;
+    }).filter(r=>
       filter==="today" ? r.date===todayStr()
       : filter==="7d" ? (r.date>=from7 && r.date<=todayStr())
       : r.date===picked)
@@ -3675,7 +3713,7 @@ function reportRange(){
 }
 function reportRecords(){
   const {from,to} = reportRange();
-  return (state.workRecords||[]).filter(r=>r.date>=from && r.date<=to)
+  return (state.workRecords||[]).filter(r=>r.date>=from && r.date<=to && (isCompanyRole()||r.siteId===me().siteId||r.personId===me().id))
     .sort((a,b)=>(a.date+" "+a.time).localeCompare(b.date+" "+b.time));
 }
 function viewWorkReport(){
@@ -3926,7 +3964,7 @@ async function deleteLocation(id){
 function viewCompany(){
   const posts = state.companyPosts||[];
   const section = (kind,title,ico)=>{
-    const list = posts.filter(p=>p.kind===kind && (p.isActive!==false || isCompanyRole()))
+    const list = posts.filter(p=>p.kind===kind && (p.isActive!==false || isCompanyRole()) && (state.currentRole!=="client" || p.audience==="client" || p.audience==="all"))
       .sort((a,b)=>(b.isPinned-a.isPinned)||String(b.createdAt).localeCompare(String(a.createdAt)));
     return "<h2>"+ico+" "+title+"</h2>"+
       (isCompanyRole()?'<div class="btn-row"><button class="btn" onclick="openCompanyPost(\''+kind+'\')">➕ 發佈'+title+'</button></div>':"")+
@@ -3934,22 +3972,22 @@ function viewCompany(){
         '<article class="card"><div class="task-head">'+
         (p.isPinned?'<span class="badge pri-high">📌 置頂</span>':"")+
         (p.isActive===false?'<span class="badge st-cancelled">已停用</span>':"")+
-        '<span class="small">'+esc(String(p.createdAt||"").slice(0,10))+"</span></div>"+
+        '<span class="small">'+esc(String(p.createdAt||"").slice(0,10))+(p.authorName?' · ✍️ '+esc(p.authorName):"")+"</span></div>"+
         '<div class="task-title">'+esc(p.title)+"</div><p>"+esc(p.body)+"</p>"+postMediaHtml(p.body)+
         (isCompanyRole()?'<div class="btn-row"><button class="btn secondary" onclick="openCompanyPost(\''+kind+'\',\''+p.id+'\')">✏️ 更改</button>'+
           '<button class="btn warn" onclick="deleteCompanyPost(\''+p.id+'\')">刪除</button></div>':"")+
         "</article>").join("")+"</div>"
       :'<p class="small">暫時未有'+title+"。</p>");
   };
-  const staff = [...state.people].filter(p=>p.isActive!==false)
+  const staff = scopedPeople().filter(p=>p.isActive!==false && p.role!=="client")
     .sort((a,b)=>String(a.code||"").localeCompare(String(b.code||"")));
-  const staffHtml = "<h2>👥 所有員工（"+staff.length+" 人）</h2>"+
+  const staffHtml = "<h2>👥 "+(state.currentRole==="client"?"地盤團隊":"所有員工")+"（"+staff.length+" 人）</h2>"+
     '<div class="table-wrap"><table><thead><tr><th>員工</th><th>職位</th><th>站點</th><th>工作地點</th>'+
-    (isManagerRole()?"<th>電話</th>":"")+"</tr></thead><tbody>"+
+    (isCompanyRole()?"<th>電話</th>":"")+"</tr></thead><tbody>"+
     staff.map(p=>"<tr><td>"+esc(p.name)+(p.code?' <span class="small">'+esc(p.code)+"</span>":"")+"</td><td>"+
       ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+
       esc(p.workLocationId?locationName(p.workLocationId):"—")+"</td>"+
-      (isManagerRole()?"<td>"+esc(p.phone||"—")+"</td>":"")+"</tr>").join("")+
+      (isCompanyRole()?"<td>"+esc(p.phone||"—")+"</td>":"")+"</tr>").join("")+
     "</tbody></table></div>";
   return "<h1>公司</h1>"+section("notice","公司通告","📢")+
     section("regulation","公司條例","📜")+staffHtml;
@@ -3970,6 +4008,7 @@ function openCompanyPost(kind,id){
     '<label class="field">置頂<select id="cpPinned">'+
     '<option value="0"'+(!p||!p.isPinned?" selected":"")+'>否</option>'+
     '<option value="1"'+(p&&p.isPinned?" selected":"")+'>是（置頂顯示）</option></select></label>'+
+    '<label class="field">受眾<select id="cpAudience"><option value="internal"'+(!p||!p.audience||p.audience==="internal"?" selected":"")+'>內部員工</option><option value="client"'+(p&&p.audience==="client"?" selected":"")+'>地盤客人可見</option><option value="all"'+(p&&p.audience==="all"?" selected":"")+'>全部人</option></select></label>'+
     '<label class="field">狀態<select id="cpActive">'+
     '<option value="1"'+(!p||p.isActive!==false?" selected":"")+'>發佈中</option>'+
     '<option value="0"'+(p&&p.isActive===false?" selected":"")+'>停用（員工睇唔到）</option></select></label>'+
@@ -3980,19 +4019,20 @@ async function saveCompanyPost(kind,id){
   const title = $("cpTitle").value.trim();
   if(!title){ formError("請填標題。"); return; }
   const payload = {kind, title, body:$("cpBody").value.trim(),
-    is_pinned:$("cpPinned").value==="1", is_active:$("cpActive").value==="1"};
+    is_pinned:$("cpPinned").value==="1", is_active:$("cpActive").value==="1", audience:$("cpAudience")?$("cpAudience").value:"internal"};
   if(MODE==="cloud"){
-    const q = id ? sb.from("company_posts").update(payload).eq("id",id)
-                 : sb.from("company_posts").insert(Object.assign({created_by:me().id},payload));
+    const cp={kind:payload.kind,title:payload.title,body:payload.body,is_pinned:payload.is_pinned,is_active:payload.is_active};
+    const q = id ? sb.from("company_posts").update(cp).eq("id",id)
+                 : sb.from("company_posts").insert(Object.assign({created_by:me().id},cp));
     const {error} = await q;
     if(error){ cloudFail(error); return; }
     closeModal(); await refreshCloud(); toast("已發佈，員工喺「公司」頁睇到。"); return;
   }
   state.companyPosts = state.companyPosts||[];
   if(id){ const p=state.companyPosts.find(x=>x.id===id);
-    Object.assign(p,{title,body:payload.body,isPinned:payload.is_pinned,isActive:payload.is_active}); }
+    Object.assign(p,{title,body:payload.body,isPinned:payload.is_pinned,isActive:payload.is_active,audience:payload.audience}); }
   else state.companyPosts.unshift({id:"CP"+Date.now(),kind,title,body:payload.body,
-    isPinned:payload.is_pinned,isActive:payload.is_active,createdAt:todayStr()});
+    isPinned:payload.is_pinned,isActive:payload.is_active,audience:payload.audience,authorName:me().name,createdAt:todayStr()});
   save(); closeModal(); render(); toast("已發佈（示範模式）。");
 }
 async function deleteCompanyPost(id){
@@ -4447,8 +4487,8 @@ function purchaseOrdersHtml(){
     '<article class="card"><div class="task-head"><span class="tag">'+esc(site(r.siteId).name)+'</span>'+
     '<span class="badge '+(r.status==="approved"?"st-completed":r.status==="rejected"?"pri-urgent":"st-pending_accept")+'">'+(REPAIR_STATUS[r.status]||esc(r.status))+'</span></div>'+
     '<div class="task-title">'+esc(r.title)+'</div><p class="small">'+esc(r.detail)+'</p>'+
-    (isMaterialsAdmin()&&r.status==="pending"?'<div class="btn-row"><button class="btn small-btn" onclick="decideRequest(\''+r.id+'\',true)">✔️ 批准/收貨</button><button class="btn warn small-btn" onclick="decideRequest(\''+r.id+'\',false)">✕ 駁回</button></div>':"")+
-    '</article>').join("")+'</div>';
+    (isMaterialsAdmin()&&r.status==="pending"&&r.byId!==me().id?'<div class="btn-row"><button class="btn small-btn" onclick="decideRequest(\''+r.id+'\',true)">✔️ 批准/收貨</button><button class="btn warn small-btn" onclick="decideRequest(\''+r.id+'\',false)">✕ 駁回</button></div>':"")+
+    +(r.status==="pending"&&r.byId===me().id?'<p class="small">⏳ 你建立嘅採購，等待其他主管/管理層批准（唔可以自我批准）。</p>':"")+'</article>').join("")+'</div>';
 }
 function openPurchaseOrder(){
   const low=scopedMaterials().filter(x=>x.stock<=x.safety);
@@ -4493,7 +4533,7 @@ function viewMaterials(){
     '<button class="btn secondary small-btn" onclick="scanBarcode()">📷 掃條碼</button>'+
     '<button class="btn secondary small-btn" onclick="exportMaterialsStock()">📊 輸出庫存 Excel</button>'+
     '<button class="btn secondary small-btn" onclick="exportReorder()">🛒 輸出補貨建議</button></div>'+
-    (isMaterialsAdmin()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資</button><button class="btn warn" onclick="openPurchaseOrder()">🛒 採購訂單</button></div>':"")+purchaseOrdersHtml()+
+    (isMaterialsAdmin()?'<div class="btn-row"><button class="btn" onclick="openAddResource(\'material\')">➕ 新增物資"+demoTag()+"</button><button class="btn warn" onclick="openPurchaseOrder()">🛒 採購訂單</button></div>':"")+purchaseOrdersHtml()+
     (list.length?'<div class="grid cards">'+list.map(x=>{
       const isLow = x.stock<=x.safety;
       return '<article class="card"><div class="task-head"><span class="tag">'+esc(site(x.siteId).name)+"</span>"+
@@ -4512,7 +4552,8 @@ function viewMaterials(){
           '<button class="btn secondary small-btn" onclick="openUnitCost(\''+x.id+'\')">💲 單位成本</button>':"")+
         "</div></article>"; }).join("")+"</div>"
     :emptyState("🧴","暫時冇物資記錄。"))+
-    warehouseSummary()+movementHistory();
+    warehouseSummary()+movementHistory()+
+    ((state.requests||[]).filter(r=>r.kind==="material").length?'<h2>📥 物資申領記錄</h2><div class="grid cards">'+(state.requests||[]).filter(r=>r.kind==="material").slice().reverse().slice(0,20).map(r=>'<article class="card"><div class="task-title">'+esc(r.title)+'</div><p class="small">'+esc(r.detail)+'<br>'+esc(r.date||"")+' · '+(REPAIR_STATUS[r.status]||esc(r.status))+' · 申請人 '+(person(r.byId)?esc(person(r.byId).name):"—")+'</p></article>').join("")+"</div>":"");
 }
 let matDraft = null;
 function viewMonthlyMaterial(){
@@ -4816,6 +4857,7 @@ async function saveEquipEdit(id){
 }
 function addDaysStr(base,n){ return dstr(addDays(new Date(base+"T00:00:00"),n)); }
 function openAddResource(kind){
+  if(demoOnlyGuard("新增物資/設備")) return;
   const isMat = kind==="material";
   const catalog=[...new Map((isMat?state.materials:state.equipment).map(x=>[x.name,x])).values()]
     .sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"));
@@ -5120,8 +5162,9 @@ function marginHtml(d){
     '</tbody></table></div><p class="small">合約月費喺後台地盤管理可改；紅色毛利地盤要檢討人手/物資/加價。</p>';
 }
 function systemAlerts(){
+  if(state.currentRole==="client") return [];
   const alerts=[];const today=todayStr();
-  const overdue=state.tasks.filter(t=>isOverdue(t)).length;
+  const overdue=scopedTasks().filter(t=>isOverdue(t)).length;
   if(overdue)alerts.push("⏰ "+overdue+" 張工單逾期");
   const low=scopedMaterials().filter(x=>x.stock<=x.safety).length;
   if(low)alerts.push("🧴 "+low+" 項物資低庫存");
@@ -5523,7 +5566,7 @@ function viewTenders(){
     (soon.length?'<div class="alert warn">⏰ '+soon.length+" 個投標一星期內截止："+
       soon.map(t=>esc(t.title)+"（"+t.deadline+"）").join("、")+"</div>":"")+
     toolbar+
-    '<div class="btn-row"><button class="btn" onclick="openTenderEdit()">➕ 新增投標</button></div>'+
+    '<div class="btn-row"><button class="btn" onclick="openTenderEdit()">➕ 新增投標"+demoTag()+"</button></div>'+
     (list.length?'<div class="grid cards">'+list.map(t=>{
       const c = calcMap[t.id], a = tenderData(t).assumptions;
       const bs=bidScore(t), cp=complianceRate(t), ex=tenderExtra(t);
@@ -5665,6 +5708,7 @@ function tenderRemoveLine(section,i){
   $("tdLines").innerHTML = tenderFormHtml(); tenderPreview();
 }
 function openTenderEdit(id){
+  if(demoOnlyGuard("投標")) return;
   const t = id ? (state.tenders||[]).find(x=>x.id===id) : null;
   tenderDraft = tenderData(t);
   tenderDraft.assumptions.bidScore = tenderDraft.assumptions.bidScore||{};
@@ -5869,6 +5913,7 @@ function viewSafety(){
     :emptyState("🦺","暫時冇巡查記錄，撳「新增巡查」開始。"));
 }
 function openSafetyEdit(id){
+  if(demoOnlyGuard("安全巡查")) return;
   const i = id ? (state.safetyInspections||[]).find(x=>x.id===id) : null;
   const chk = {}; (i?i.checklist||[]:[]).forEach(c=>chk[c.item]=c.result);
   const sites = state.sites.filter(s=>isCompanyRole()||s.id===me().siteId);
@@ -7115,7 +7160,7 @@ function openClientRequest(){
     '<p class="small">提交後該地盤主管同管理層會即刻收到通知，分派員工處理。</p>'+
     '<label class="field">工作名稱 <span class="req">*</span><input type="text" id="crTitle" placeholder="例如：大堂玻璃清潔"></label>'+
     '<label class="field">類型<select id="crType">'+TASK_TYPES.map(x=>"<option>"+x+"</option>").join("")+"</select></label>"+
-    '<label class="field">希望日期 <span class="req">*</span><input type="date" id="crDate" value="'+todayStr()+'"></label>'+
+    '<label class="field">希望日期 <span class="req">*</span><input type="date" id="crDate" value="'+dstr(addDays(new Date(),1))+'"></label>'+
     '<label class="field">希望時間 <span class="req">*</span><input type="time" id="crTime" value="09:00"></label>'+
     '<label class="field">優先級<select id="crPri">'+Object.keys(PRIORITY).map(k=>
       '<option value="'+k+'"'+(k==="normal"?" selected":"")+">"+PRIORITY[k]+"</option>").join("")+"</select></label>"+
@@ -7130,7 +7175,12 @@ function openClientRequest(){
 async function submitClientRequest(){
   const title = $("crTitle").value.trim(), date = $("crDate").value, time = $("crTime").value;
   if(!title || !date || !time){ formError("請填妥工作名稱、日期及時間。"); return; }
-  if(MODE!=="cloud"){ toast("客人要求請用正式模式。","error"); return; }
+  if(MODE!=="cloud"){
+    state.counters.task++;
+    const nt={id:"T"+String(state.counters.task).padStart(2,"0"),title,type:$("crType").value,siteId:$("crSite").value,assigneeId:null,createdBy:me().id,date,time,priority:$("crPri").value,status:"unassigned",desc:$("crDesc").value.trim(),special:"",beforePhoto:"",afterPhoto:"",reportDesc:"",abnormalNote:"",reviewNote:"",timeline:[{at:todayStr()+" "+nowTime(),by:me().name,text:"客人提交要求（示範）"}]};
+    state.tasks.push(nt); notifyManagers(nt.siteId,"客人新要求","「"+title+"」等主管分派。","workbench",nt.id);
+    save(); closeModal(); render(); toast("要求已提交（示範模式）✅ 主管工作台會見到。"); return;
+  }
   const {data,error} = await sb.from("work_orders").insert({
     title, type:$("crType").value, site_id:$("crSite").value, assignee_id:null,
     work_date:date, start_time:time, priority:$("crPri").value,
@@ -7216,6 +7266,7 @@ function viewWorkbench(){
 }
 async function decideRequest(id,approve){
   const r = state.requests.find(x=>x.id===id); if(!r) return;
+  if(r.kind==="purchase" && r.byId===me().id){ toast("🚫 採購訂單唔可以自我批准，請由另一位主管/管理層批准（職責分離）。","error"); return; }
   if(MODE==="cloud"){
     const {error} = await sb.from("queue_items").update({
       status: approve?"approved":"rejected", decided_by:me().id,
@@ -7277,10 +7328,10 @@ function openAssign(taskId){
       '<option value="'+s.id+'"'+(t&&t.siteId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("")+"</select></label>"+
     '<label class="field">被派人員 <span class="req">*</span><select id="asPerson">'+staff.map(p=>
       '<option value="'+p.id+'"'+(t&&t.assigneeId===p.id?" selected":"")+'>'+esc(p.name)+"（"+ROLES[p.role].label+" · "+esc(site(p.siteId).name)+"）</option>").join("")+"</select></label>"+
-    '<label class="field">日期 <span class="req">*</span><input type="date" id="asDate" value="'+(t?t.date:todayStr())+'"></label>'+
+    '<label class="field">日期 <span class="req">*</span><input type="date" id="asDate" value="'+(t?t.date:dstr(addDays(new Date(),1)))+'">（預設明日，避免即日逾期）</label>'+
     '<label class="field">時間 <span class="req">*</span><input type="time" id="asTime" value="'+(t?t.time:"09:00")+'"></label>'+
     '<label class="field">優先級<select id="asPri">'+Object.keys(PRIORITY).map(k=>
-      '<option value="'+k+'"'+(t&&t.priority===k?" selected":"")+">"+PRIORITY[k]+"</option>").join("")+"</select></label>"+
+      '<option value="'+k+'"'+((t?t.priority:"normal")===k?" selected":"")+">"+PRIORITY[k]+"</option>").join("")+"</select></label>"+
     '<label class="field">工作描述<textarea id="asDesc" placeholder="工作內容、標準及注意事項">'+(t?esc(t.desc):"")+"</textarea></label>"+
     '<div class="field"><span>派工相片（可多張，畀員工睇現場情況）</span><div class="btn-row">'+
     '<label class="btn secondary" style="cursor:pointer">📷 拍攝相片'+
@@ -7344,7 +7395,7 @@ async function submitAssign(taskId){
       siteId:$("asSite").value, assigneeId, date, time, priority:$("asPri").value,
       status:"pending_accept", desc:$("asDesc").value.trim(), special:"",
       beforePhoto:"", afterPhoto:"", reportDesc:"", abnormalNote:"", reviewNote:"",
-      timeline:[{at:todayStr()+" "+nowTime(), by:me().name, text:"派工給 "+person(assigneeId).name}] };
+      createdBy:me().id, timeline:[{at:todayStr()+" "+nowTime(), by:me().name, text:"派工給 "+person(assigneeId).name}] };
     state.tasks.push(t);
   }
   notify(assigneeId,"新工單指派","「"+title+"」已指派給你，"+date+" "+time+" 於"+site(t.siteId).name+"。","tasks",t.id);
@@ -7552,25 +7603,32 @@ function submitAddPerson(){
   save(); closeModal(); render();
   toast("已新增人員："+name);
 }
-async function requestMaterial(id){
+function requestMaterial(id){
   const x = state.materials.find(m=>m.id===id); if(!x) return;
+  openModal(modalHead("📥 申請申領 — "+x.name)+
+    '<div class="form-error" id="formError"></div>'+
+    '<p class="small">'+esc(site(x.siteId).name)+'現存 '+x.stock+" "+esc(x.unit)+"，安全線 "+x.safety+" "+esc(x.unit)+'</p>'+
+    '<label class="field">申領數量 <span class="req">*</span><input type="number" id="rmQty" min="1" step="1" value="1"></label>'+
+    '<label class="field">申領原因 <span class="req">*</span><textarea id="rmReason" placeholder="例如：大堂清潔用完，需要補充"></textarea></label>'+
+    '<div class="btn-row"><button class="btn" onclick="submitRequestMaterial(\''+x.id+'\')">提交申領</button>'+
+    '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+async function submitRequestMaterial(id){
+  const x = state.materials.find(m=>m.id===id); if(!x) return;
+  const qty=Number($("rmQty").value), reason=$("rmReason").value.trim();
+  if(!(qty>0)){ formError("請填申領數量。"); return; }
+  if(!reason){ formError("請填申領原因，方便主管審批同追溯。"); return; }
+  const title="申領"+x.name+" "+qty+" "+x.unit;
+  const detail=site(x.siteId).name+"現存 "+x.stock+" "+x.unit+"，安全線 "+x.safety+" "+x.unit+"；原因："+reason;
   if(MODE==="cloud"){
-    const {error} = await sb.from("queue_items").insert({
-      kind:"material", title:"申領"+x.name+" 10 "+x.unit,
-      detail:site(x.siteId).name+"現存 "+x.stock+" "+x.unit+"，安全線 "+x.safety+" "+x.unit,
-      site_id:x.siteId, requested_by:me().id, resource_id:x.id});
+    const {error} = await sb.from("queue_items").insert({kind:"material",title,detail,site_id:x.siteId,requested_by:me().id,resource_id:x.id});
     if(error){ cloudFail(error); return; }
-    await refreshCloud();
-    toast("申領已提交，主管審批後會通知你。");
-    return;
+    closeModal(); await refreshCloud(); toast("申領已提交並記錄，主管審批後會通知你。"); return;
   }
   state.counters.req++;
-  state.requests.push({id:"R"+state.counters.req, kind:"material",
-    title:"申領"+x.name+" 10 "+x.unit, detail:site(x.siteId).name+"現存 "+x.stock+" "+x.unit+"，安全線 "+x.safety+" "+x.unit,
-    siteId:x.siteId, byId:me().id, status:"pending", date:todayStr()});
-  notifyManagers(x.siteId,"物料申領待審批",me().name+" 申領「"+x.name+"」。","workbench","");
-  save(); render();
-  toast("申領已提交，主管審批後會通知你。");
+  state.requests.push({id:"R"+state.counters.req,kind:"material",title,detail,siteId:x.siteId,byId:me().id,status:"pending",date:todayStr()});
+  notifyManagers(x.siteId,"物料申領待審批",me().name+" 申領「"+x.name+"」"+qty+" "+x.unit+"（"+reason+"）。","workbench","");
+  save(); closeModal(); render(); toast("申領已提交並記錄，主管審批後會通知你。");
 }
 const REPAIR_STATUS = {pending:"⏳ 待處理", approved:"✅ 已批准／處理中", rejected:"❌ 已拒絕"};
 function requestRepair(id){
@@ -8318,7 +8376,7 @@ async function loadCloudData(){
     locations: rows.locations.map(l=>({id:l.id, name:l.name, siteId:l.site_id, isActive:l.is_active})),
     people,
     tasks: rows.tasks.map(t=>({id:t.id, title:t.title, type:t.type, siteId:t.site_id,
-      assigneeId:t.assignee_id, date:t.work_date, time:(t.start_time||"").slice(0,5)||"--:--",
+      assigneeId:t.assignee_id, createdBy:t.created_by||null, date:t.work_date, time:(t.start_time||"").slice(0,5)||"--:--",
       priority:t.priority, status:t.status, desc:t.description||"", special:t.special||"",
       beforePhoto:"", afterPhoto:"", beforePhotoPath:t.before_photo_path||"", afterPhotoPath:t.after_photo_path||"", dispatchPhotoPaths:t.dispatch_photo_paths||[],
       reportDesc:t.report_desc||"",clientRating:t.client_rating||null,clientComment:t.client_comment||"", abnormalNote:t.abnormal_note||"", reviewNote:t.review_note||"",
@@ -8380,7 +8438,7 @@ async function loadCloudData(){
       qty:Number(m.qty), note:m.note||"", createdAt:m.created_at, fromSiteId:m.from_site_id, toSiteId:m.to_site_id,
       unitCost:Number(m.unit_cost||0), totalCost:Number(m.total_cost||0)})),
     companyPosts: rows.companyPosts.map(p=>({id:p.id, kind:p.kind, title:p.title, body:p.body||"",
-      isPinned:p.is_pinned, isActive:p.is_active, createdAt:p.created_at})),
+      isPinned:p.is_pinned, isActive:p.is_active, createdAt:p.created_at, audience:p.audience||"internal", authorName:nameOf(p.created_by)})),
     workRecords: rows.workRecords.map(r=>({id:r.id, personId:r.profile_id, siteId:r.site_id,
       item:r.item, location:r.location||"", locationId:r.location_id||null, content:r.content||"",
       date:r.work_date, time:(r.work_time||"").slice(0,5), photoPaths:r.photo_paths||[]})),
