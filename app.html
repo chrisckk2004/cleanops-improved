@@ -1115,6 +1115,9 @@ Object.assign(I18N.th,{
 "撳「安裝」，之後可由桌面或開始選單開啟。":"แตะ “ติดตั้ง” จากนั้นเปิดได้จากเดสก์ท็อปหรือเมนูเริ่ม",
 "如未見安裝選項，請先更新瀏覽器，再重新整理呢一頁。":"หากไม่เห็นตัวเลือกติดตั้ง โปรดอัปเดตเบราว์เซอร์แล้วรีเฟรชหน้านี้"
 });
+/* 登入後安裝提示卡英／泰詞條 */
+Object.assign(I18N.en,{"安裝2519到主畫面":"Install 2519 on your Home Screen","撳分享按鈕「⬆️」":"Tap the Share button “⬆️”","向下揀「加入主畫面」":"Scroll down and choose “Add to Home Screen”","撳「加入」，之後撳圖示全屏開":"Tap “Add”, then tap the icon to open full-screen","知道了":"Got it"});
+Object.assign(I18N.th,{"安裝2519到主畫面":"ติดตั้ง 2519 ลงในหน้าจอหลัก","撳分享按鈕「⬆️」":"แตะปุ่มแชร์ “⬆️”","向下揀「加入主畫面」":"เลื่อนลงแล้วเลือก “เพิ่มลงในหน้าจอหลัก”","撳「加入」，之後撳圖示全屏開":"แตะ “เพิ่ม” จากนั้นแตะไอคอนเพื่อเปิดแบบเต็มหน้าจอ","知道了":"เข้าใจแล้ว"});
 /* 聯絡電話／WhatsApp 英泰詞條 */
 Object.assign(I18N.en,{"聯絡我哋：電話 +852 6767 2229，WhatsApp https://wa.me/85267672229 。亦可填網站試用登記表，我哋會盡快聯絡你示範同解答。":"Contact us: phone +852 6767 2229, WhatsApp https://wa.me/85267672229 . Or fill in the trial registration form on our website and we will contact you for a demo and answers."});
 Object.assign(I18N.th,{"聯絡我哋：電話 +852 6767 2229，WhatsApp https://wa.me/85267672229 。亦可填網站試用登記表，我哋會盡快聯絡你示範同解答。":"ติดต่อเรา: โทร +852 6767 2229, WhatsApp https://wa.me/85267672229 หรือกรอกแบบฟอร์มลงทะเบียนทดลองใช้บนเว็บไซต์ แล้วเราจะติดต่อกลับเพื่อสาธิตและตอบคำถาม"});
@@ -8440,6 +8443,7 @@ function enterDemo(){
   MODE = "demo"; cloudUser = null; cloudProfile = null;
   state = load(); currentPage = firstPage(); render();
   toast("已進入示範模式：虛構資料，只存呢部裝置，唔會影響正式數據。");
+  maybeShowInstallPrompt();
 }
 let authTab = "login";
 let inviteCode = ""; let inviteCompany = null;
@@ -8457,6 +8461,8 @@ window.addEventListener("beforeinstallprompt", e=>{
 });
 window.addEventListener("appinstalled", ()=>{
   deferredInstallPrompt = null;
+  try{ localStorage.setItem("xinfa-installed","1"); }catch(e){}
+  const c=$("installCard"); if(c) c.remove();
   refreshInstallButton();
 });
 async function installApp(){
@@ -8467,6 +8473,49 @@ async function installApp(){
   try{
     await promptEvent.prompt();
     await promptEvent.userChoice;
+  }catch(e){ console.error(e); }
+}
+/* 登入後安裝提示：未安裝先顯示，關閉後 7 日內唔再彈；已安裝（standalone）永遠唔彈。
+   之前只喺開頁 2.5 秒檢查一次，登入需時耐過 2.5 秒就會錯過，iOS 登入後完全無提示。 */
+let installPromptTimer = null;
+function maybeShowInstallPrompt(){
+  try{
+    if(MODE!=="cloud" && MODE!=="demo") return; /* 登入頁已有安裝區，唔彈窗遮表單 */
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if(standalone) return;
+    if(localStorage.getItem("xinfa-installed")==="1") return;
+    const last = +(localStorage.getItem("xinfa-install-dismissed")||0);
+    if(Date.now()-last < 7*24*3600*1000) return;
+    if(document.getElementById("installCard")) return;
+    const ua = navigator.userAgent||"";
+    /* iPadOS Safari 會報 Macintosh，要用觸控點數分辨 */
+    const isIOS = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints>1);
+    const isHarmony = /harmonyos|huawei|honor/i.test(ua);
+    const steps = isIOS
+      ? "🍎 iPhone／iPad（Safari）：<br>1. 撳分享按鈕「⬆️」<br>2. 向下揀「加入主畫面」<br>3. 撳「加入」，之後撳圖示全屏開"
+      : isHarmony
+      ? "🌐 鴻蒙瀏覽器：<br>1. 撳選單按鈕<br>2. 揀「加入主畫面」<br>3. 確認，之後撳圖示全屏開"
+      : "🤖 Android 手機（Chrome）：<br>1. 撳右上角「⋮」選單<br>2. 揀「安裝應用程式」或「加入主畫面」<br>3. 確認安裝，之後撳「2519」圖示全屏開";
+    clearTimeout(installPromptTimer);
+    installPromptTimer = setTimeout(()=>{
+      if(MODE!=="cloud" && MODE!=="demo") return;
+      if(document.getElementById("installCard")) return;
+      const card=document.createElement("div"); card.id="installCard";
+      card.setAttribute("role","dialog"); card.setAttribute("aria-label","安裝2519到主畫面");
+      card.style.cssText="position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:#fff;color:#1a2e22;border:1px solid #86efac;border-radius:16px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);font-size:14px;line-height:1.7";
+      card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b>📱 安裝2519到主畫面</b><button id="installClose" aria-label="關閉" style="background:none;border:none;font-size:18px;cursor:pointer">✕</button></div>'+
+        '<div style="margin-top:6px">'+steps+'</div>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
+        (deferredInstallPrompt?'<button id="installNow" style="background:#22c55e;color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer">⬇️ 一鍵安裝 2519 Culture</button>':"")+
+        '<button id="installOk" style="background:#86efac;color:#166534;border:none;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer">知道了</button></div>';
+      document.body.appendChild(card);
+      try{ applyI18n(); }catch(e){}
+      const dismiss=()=>{ try{ localStorage.setItem("xinfa-install-dismissed",String(Date.now())); }catch(e){} card.remove(); };
+      card.querySelector("#installClose").onclick=dismiss;
+      card.querySelector("#installOk").onclick=dismiss;
+      const nowBtn=card.querySelector("#installNow");
+      if(nowBtn) nowBtn.onclick=async()=>{ card.remove(); await installApp(); };
+    }, 1200);
   }catch(e){ console.error(e); }
 }
 function installGuideHtml(){
@@ -8819,6 +8868,7 @@ async function enterCloud(user){
     }
     subscribeRealtime();
     toast("歡迎返嚟，"+me().name+"（"+ROLES[me().role].label+"）");
+    maybeShowInstallPrompt(); /* iOS 登入後提示加入主畫面；Android 有一鍵安裝掣 */
     if(!cloudProfile.siteId && ROLES[cloudProfile.role].scope!=="company")
       toast("你帳戶未指派站點，請通知管理層指派角色同站點。","error");
   }catch(e){
@@ -8961,36 +9011,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 
-<script>
-/* 安裝教學彈窗：未安裝 PWA 先顯示，關閉後 7 日內唔再彈；已安裝（standalone）永遠唔彈 */
-(function(){
-try{
- var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
- if(standalone) return;
- var last = +(localStorage.getItem('xinfa-install-dismissed')||0);
- if(Date.now()-last < 7*24*3600*1000) return;
- var ua = navigator.userAgent||'';
- var isIOS = /iphone|ipad|ipod/i.test(ua);
- var isHarmony = /harmonyos|huawei|honor/i.test(ua);
- var steps = isIOS
-   ? '🍎 iPhone Safari：<br>1. 撳底部分享按鈕「⬆️」<br>2. 揀「加入主畫面」<br>3. 撳「加入」，之後撳圖示全屏開'
-   : isHarmony
-   ? '🌐 鴻蒙瀏覽器：<br>1. 撳選單按鈕<br>2. 揀「加入主畫面」<br>3. 確認，之後撳圖示全屏開'
-   : '🤖 Android Chrome：<br>1. 撳右上角「⋮」選單<br>2. 揀「安裝應用程式」或「加入主畫面」<br>3. 確認安裝，之後撳「2519」圖示全屏開';
- setTimeout(function(){
-  if(typeof MODE!=="undefined" && MODE==="auth")return; /* 登入頁已有安裝區，唔再彈窗遮表單 */
-  if(document.getElementById('installCard'))return;
-  var card=document.createElement('div');card.id='installCard';
-  card.style.cssText='position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:#fff;color:#1a2e22;border-radius:16px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.3);font-size:14px;line-height:1.7';
-  card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b>📱 安裝2519到主畫面</b><button id="installClose" style="background:none;border:none;font-size:18px;cursor:pointer">✕</button></div><div style="margin-top:6px">'+steps+'</div><button id="installOk" style="margin-top:10px;background:#86efac;color:#166534;border:none;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer">知道了</button>';
-  document.body.appendChild(card);
-  function dismiss(){try{localStorage.setItem('xinfa-install-dismissed',String(Date.now()));}catch(e){}card.remove();}
-  card.querySelector('#installClose').onclick=dismiss;
-  card.querySelector('#installOk').onclick=dismiss;
- }, 2500);
-}catch(e){}
-})();
-</script>
+<!-- 安裝提示改由 maybeShowInstallPrompt() 喺登入成功後觸發（見主程式） -->
 
 <style>
 #aiChatBtn{position:fixed;right:16px;bottom:84px;transition:all .25s;max-width:calc(100vw - 32px)}
