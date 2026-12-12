@@ -5343,8 +5343,9 @@ function queueItems(){
   tasks.filter(t=>t.status==="abnormal").forEach(t=>items.push({kind:"abnormal",label:"異常",task:t}));
   const reqScope = r => myScope()==="company" || r.siteId===me().siteId;
   state.requests.filter(r=>r.status==="pending" && reqScope(r)).forEach(r=>{
-    const map = {material:["material","物料申領"], repair:["repair","設備報修"], makeup:["makeup","補卡申請"], other:["other","其他申請"]};
-    items.push({kind:map[r.kind][0], label:map[r.kind][1], req:r});
+    const map = {material:["material","物料申領"], repair:["repair","設備報修"], makeup:["makeup","補卡申請"], other:["other","其他申請"], monthly_material:["material","每月物資申請"], purchase:["material","採購訂單"]};
+    const m=map[r.kind]||["other","其他申請"];
+    items.push({kind:m[0], label:m[1], req:r});
   });
   return items;
 }
