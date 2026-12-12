@@ -679,6 +679,7 @@ function moduleEnabled(page){
 function isPlatformAdmin(){ return MODE==="cloud" && !!(cloudProfile && cloudProfile.isPlatformAdmin); }
 function companyIndustry(){ return (state.company&&state.company.industry)||"cleaning"; }
 function isSecurityIndustry(){ return companyIndustry()==="security"; }
+function roleLabel(r){ if(isSecurityIndustry()){ const k={supervisor:"guard.roleSupervisor",leader:"guard.roleLeader",cleaner:"guard.roleGuard",worker:"guard.rolePatrolMember",technician:"guard.roleTechnician",client:"guard.roleClient",storekeeper:"guard.roleStorekeeper"}[r]; if(k) return tr(k); } const v=tr("role."+r); return v==="role."+r?((ROLES[r]||{}).label||r||""):v; }
 function visiblePages(){
   const base = ROLE_PAGES[state.currentRole].filter(p=>{
     if(p==="platform" && !isPlatformAdmin()) return false; /* 平台管理只限指定平台管理員帳戶 */
@@ -916,7 +917,7 @@ function switchRole(role){
   state.currentRole = role; save();
   ui={taskQ:"",taskStatus:"all",taskSite:"all",taskMine:false,taskCreated:false,taskToday:true,taskShowDone:false,queueFilter:"all",resTab:"people",resQ:"",kbQ:"",kbCat:"全部",docQ:"",docStatus:"all",reportSite:"all",reportDays:7,reportMode:"date",reportDate:"",recordFilter:"today",recordDate:"",clientSite:"all",matQ:"",eqQ:""};
   if(!can(currentPage)) currentPage = firstPage();
-  requestAnimationFrame(()=>{ render(); toast("已切換為「"+ROLES[role].label+"」示範角色："+me().name+"（"+(me().code||"")+"）"); });
+  requestAnimationFrame(()=>{ render(); toast("已切換為「"+roleLabel(role)+"」示範角色："+me().name+"（"+(me().code||"")+"）"); });
 }
 /* ---------- 語言選擇：中文 / English / ไทย ---------- */
 let LANG = localStorage.getItem("xinfa-lang") || "zh-Hant";
@@ -1236,6 +1237,18 @@ Object.assign(LANG_PACKS["vi"],{"guard.nfcCheck": "Chạm NFC điểm danh", "gu
 Object.assign(LANG_PACKS["hi"],{"guard.nfcCheck": "NFC टैप चेक-इन", "guard.nfcWrite": "NFC टैग लिखें", "guard.nfcHint": "चेकपॉइंट NFC टैग पर फ़ोन लगाएँ, स्वतः चेक-इन होगा। Android Chrome, NFC चालू और HTTPS चाहिए; iPhone/Web NFC न हो तो QR या बटन उपयोग करें।", "guard.nfcWaiting": "टैप की प्रतीक्षा… फ़ोन का पिछला भाग टैग से लगाएँ", "guard.nfcUnsupported": "यह फ़ोन/ब्राउज़र Web NFC समर्थित नहीं है (iPhone Safari अभी नहीं)। QR या क्विक बटन उपयोग करें।", "guard.nfcMismatch": "यह NFC टैग चुना चेकपॉइंट नहीं है। चेक-इन नहीं हुआ।", "guard.nfcNotFound": "टैग पहचाना नहीं गया। सिस्टम से लिखें या QR/बटन उपयोग करें।", "guard.nfcWriteHint": "खाली/लिखने योग्य NFC टैग फ़ोन के पीछे लगाएँ, फिर चेकपॉइंट पर लगाएँ।", "guard.nfcWriteDone": "NFC टैग लिखा गया। चेकपॉइंट पर लगाएँ।", "guard.nfcError": "NFC पढ़ना/लिखना विफल। NFC और अनुमति जाँचकर पुनः प्रयास करें; या QR/बटन।", "guard.qrCheck": "QR स्कैन चेक-इन", "guard.qrShow": "चेकपॉइंट QR", "guard.qrHint": "छापकर चेकपॉइंट पर लगाएँ; QR स्कैन से चेक-इन (NFC न हो तो विकल्प)।", "guard.qrUnsupported": "यह ब्राउज़र QR स्कैन समर्थित नहीं है। NFC या क्विक बटन उपयोग करें।", "guard.scanCancel": "स्कैन रद्द करें", "guard.nfcNote": "NFC टैप चेक-इन, सामान्य, कोई असामान्यता नहीं।", "guard.qrNote": "QR स्कैन चेक-इन, सामान्य, कोई असामान्यता नहीं।"});
 Object.assign(LANG_PACKS["ar"],{"guard.nfcCheck": "تسجيل NFC", "guard.nfcWrite": "كتابة وسم NFC", "guard.nfcHint": "قرّب الهاتف من وسم NFC في نقطة التفتيش للتسجيل تلقائياً. يتطلب Android Chrome وتفعيل NFC وHTTPS؛ على iPhone أو دون Web NFC استخدم QR أو الزر.", "guard.nfcWaiting": "بانتظار اللمس… قرّب ظهر الهاتف من الوسم", "guard.nfcUnsupported": "هذا الهاتف/المتصفح لا يدعم Web NFC (iPhone Safari ليس بعد). استخدم QR أو زر التسجيل السريع.", "guard.nfcMismatch": "وسم NFC هذا ليس نقطة التفتيش المختارة. لم يُسجَّل.", "guard.nfcNotFound": "الوسم غير معروف. اكتبه بالنظام أو استخدم QR/الزر.", "guard.nfcWriteHint": "قرّب وسم NFC فارغاً/قابلاً للكتابة من ظهر الهاتف ثم ثبّته عند نقطة التفتيش.", "guard.nfcWriteDone": "تمت كتابة وسم NFC. ثبّته عند نقطة التفتيش.", "guard.nfcError": "فشل قراءة/كتابة NFC. تحقق من NFC والإذن وحاول مجدداً؛ أو QR/الزر.", "guard.qrCheck": "تسجيل QR", "guard.qrShow": "QR نقطة التفتيش", "guard.qrHint": "اطبع وثبّت عند النقطة؛ امسح QR للتسجيل (بديل عند غياب NFC).", "guard.qrUnsupported": "هذا المتصفح لا يدعم مسح QR. استخدم NFC أو الزر السريع.", "guard.scanCancel": "إلغاء المسح", "guard.nfcNote": "تسجيل NFC، طبيعي، لا خلل.", "guard.qrNote": "تسجيل QR، طبيعي، لا خلل."});
 Object.assign(LANG_PACKS["ms"],{"guard.nfcCheck": "Daftar Masuk NFC", "guard.nfcWrite": "Tulis Tag NFC", "guard.nfcHint": "Sentuh telefon pada tag NFC titik rondaan untuk daftar masuk automatik. Perlu Android Chrome, NFC hidup dan HTTPS; iPhone/tanpa Web NFC guna QR atau butang.", "guard.nfcWaiting": "Menunggu sentuhan… dekatkan belakang telefon pada tag", "guard.nfcUnsupported": "Telefon/pelayar ini tidak menyokong Web NFC (iPhone Safari belum). Guna QR atau butang pantas.", "guard.nfcMismatch": "Tag NFC ini bukan titik rondaan dipilih. Tiada daftar masuk.", "guard.nfcNotFound": "Tag tidak dikenali. Tulis dengan sistem atau guna QR/butang.", "guard.nfcWriteHint": "Dekatkan tag NFC kosong/boleh tulis pada belakang telefon, kemudian lekatkan di titik rondaan.", "guard.nfcWriteDone": "Tag NFC telah ditulis. Lekatkan di titik rondaan.", "guard.nfcError": "Baca/tulis NFC gagal. Semak NFC dan kebenaran, cuba lagi; atau QR/butang.", "guard.qrCheck": "Daftar Masuk QR", "guard.qrShow": "QR Titik Rondaan", "guard.qrHint": "Cetak dan lekatkan di titik; imbas QR untuk daftar masuk (sandaran tanpa NFC).", "guard.qrUnsupported": "Pelayar ini tidak menyokong imbasan QR. Guna NFC atau butang pantas.", "guard.scanCancel": "Batal Imbasan", "guard.nfcNote": "Daftar masuk NFC, normal, tiada keabnormalan.", "guard.qrNote": "Daftar masuk QR, normal, tiada keabnormalan."});
+/* 保安版角色名稱（11 語言）：必須放在 LANG_PACKS 定義之後 */
+Object.assign(LANG_PACKS["zh-Hant"],{"guard.roleSupervisor": "保安主管", "guard.roleLeader": "巡邏隊隊長", "guard.roleTechnician": "保安設備維修員", "guard.roleClient": "地盤客戶", "guard.roleStorekeeper": "制服裝備管理員"});
+Object.assign(LANG_PACKS["zh-Hans"],{"guard.roleSupervisor": "保安主管", "guard.roleLeader": "巡逻队队长", "guard.roleTechnician": "保安设备维修员", "guard.roleClient": "地盘客户", "guard.roleStorekeeper": "制服装备管理员"});
+Object.assign(LANG_PACKS["en"],{"guard.roleSupervisor": "Security Supervisor", "guard.roleLeader": "Patrol Team Leader", "guard.roleTechnician": "Security Equipment Technician", "guard.roleClient": "Site Client", "guard.roleStorekeeper": "Uniform & Equipment Officer"});
+Object.assign(LANG_PACKS["th"],{"guard.roleSupervisor": "หัวหน้ารักษาความปลอดภัย", "guard.roleLeader": "หัวหน้าทีมตรวจตรา", "guard.roleTechnician": "ช่างอุปกรณ์รักษาความปลอดภัย", "guard.roleClient": "ลูกค้าประจำพื้นที่", "guard.roleStorekeeper": "เจ้าหน้าที่เครื่องแบบและอุปกรณ์"});
+Object.assign(LANG_PACKS["es"],{"guard.roleSupervisor": "Supervisor de seguridad", "guard.roleLeader": "Jefe de patrulla", "guard.roleTechnician": "Técnico de equipos de seguridad", "guard.roleClient": "Cliente del sitio", "guard.roleStorekeeper": "Encargado de uniformes y equipos"});
+Object.assign(LANG_PACKS["fr"],{"guard.roleSupervisor": "Superviseur sécurité", "guard.roleLeader": "Chef de patrouille", "guard.roleTechnician": "Technicien équipements de sécurité", "guard.roleClient": "Client du site", "guard.roleStorekeeper": "Responsable uniformes et équipements"});
+Object.assign(LANG_PACKS["id"],{"guard.roleSupervisor": "Supervisor Keamanan", "guard.roleLeader": "Ketua Tim Patroli", "guard.roleTechnician": "Teknisi Peralatan Keamanan", "guard.roleClient": "Klien Lokasi", "guard.roleStorekeeper": "Petugas Seragam & Peralatan"});
+Object.assign(LANG_PACKS["vi"],{"guard.roleSupervisor": "Giám sát an ninh", "guard.roleLeader": "Trưởng đội tuần tra", "guard.roleTechnician": "Kỹ thuật viên thiết bị an ninh", "guard.roleClient": "Khách hàng tại điểm", "guard.roleStorekeeper": "Nhân viên đồng phục & thiết bị"});
+Object.assign(LANG_PACKS["hi"],{"guard.roleSupervisor": "सुरक्षा पर्यवेक्षक", "guard.roleLeader": "गश्त टीम प्रमुख", "guard.roleTechnician": "सुरक्षा उपकरण तकनीशियन", "guard.roleClient": "साइट ग्राहक", "guard.roleStorekeeper": "वर्दी व उपकरण अधिकारी"});
+Object.assign(LANG_PACKS["ar"],{"guard.roleSupervisor": "مشرف الأمن", "guard.roleLeader": "قائد فريق الدورية", "guard.roleTechnician": "فني معدات الأمن", "guard.roleClient": "عميل الموقع", "guard.roleStorekeeper": "مسؤول الزي والمعدات"});
+Object.assign(LANG_PACKS["ms"],{"guard.roleSupervisor": "Penyelia Keselamatan", "guard.roleLeader": "Ketua Pasukan Rondaan", "guard.roleTechnician": "Juruteknik Peralatan Keselamatan", "guard.roleClient": "Pelanggan Tapak", "guard.roleStorekeeper": "Pegawai Uniform & Peralatan"});
 /* 翻譯函數叫 tr，不要改回為 t：全檔有大量局部變量/參數/箭頭參數叫 t
    （工單、投標、表格名等），用 t() 做翻譯會被遮蔽爆「t is not a function」，
    2026-12-12 worker 首頁就是這樣死。翻譯一律 tr()，亦不要用 tr 做局部變量名。 */
@@ -1807,9 +1820,9 @@ function render(){
   const sel = $("roleSelect");
   sel.innerHTML = Object.keys(ROLES).map(r=>{
     const p = state.people.find(x=>x.role===r) || DEMO_ROLE_PEOPLE[r];
-    return '<option value="'+r+'"'+(r===state.currentRole?" selected":"")+'>'+ROLES[r].label+"（"+esc(p.name)+(p.code?" · "+esc(p.code):"")+"）</option>";
+    return '<option value="'+r+'"'+(r===state.currentRole?" selected":"")+'>'+roleLabel(r)+"（"+(p.name&&p.name!==ROLES[r].label?esc(p.name)+(p.code?" · ":""):"")+esc(p.code||"")+"）</option>";
   }).join("");
-  $("identityLine").innerHTML = tr('auth.current_user')+"：<strong>"+esc(m.name)+"</strong>"+(m.code?"（"+esc(m.code)+"）":"")+" · "+((typeof isSecurityIndustry==="function"&&isSecurityIndustry()&&(MODE==="demo"?state.currentRole:m.role)==="cleaner")?tr('guard.roleGuard'):(typeof isSecurityIndustry==="function"&&isSecurityIndustry()&&(MODE==="demo"?state.currentRole:m.role)==="worker")?tr('guard.rolePatrolMember'):tr('role.'+(MODE==="demo"?state.currentRole:m.role)))+
+  $("identityLine").innerHTML = tr('auth.current_user')+"：<strong>"+esc(m.name)+"</strong>"+(m.code?"（"+esc(m.code)+"）":"")+" · "+roleLabel(MODE==="demo"?state.currentRole:m.role)+
     " · "+esc(m.siteId?site(m.siteId).name:"未指派站點")+" · "+fmtDate(todayStr())+"（星期"+WEEKDAYS[new Date().getDay()]+"）";
   const unread = myNotifications().filter(n=>!n.read).length;
   const bc = $("bellCount");
@@ -1924,7 +1937,7 @@ function viewOverview(){
         : !a ? '<span class="badge st-pending_accept">未打卡</span>'
         : a.clockOut ? '<span class="badge st-unassigned">已下班 '+a.clockOut+'</span>'
         : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':"");
-      return "<tr><td>"+esc(p.name)+'</td><td>'+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+
+      return "<tr><td>"+esc(p.name)+'</td><td>'+roleLabel(p.role)+"</td><td>"+esc(site(p.siteId).name)+
         "</td><td>"+(a?a.clockIn:"—")+"</td><td>"+(a?gpsCell(a.inLat,a.inLng,a.inFence):"—")+"</td><td>"+(a&&a.clockOut?a.clockOut:"—")+"</td><td>"+(a&&a.clockOut?gpsCell(a.outLat,a.outLng,a.outInFence):"—")+"</td><td>"+st+"</td></tr>";
     }).join("");
     h += '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>站點</th><th>上班</th><th>'+gpsHead("上班")+'</th><th>下班</th><th>'+gpsHead("下班")+'</th><th>狀態</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
@@ -2069,7 +2082,7 @@ async function openTask(id){
     '<div class="task-head"><span class="tag">'+esc(t.type)+'</span><span class="badge pri-'+t.priority+'">'+
       PRIORITY[t.priority]+"</span>"+statusBadge(t)+"</div>"+
     '<div class="meta"><span>📍 '+esc(site(t.siteId).name)+'</span><span>🕘 '+t.date+" "+t.time+
-      '</span><span>👤 '+(a?esc(a.name)+"（"+ROLES[a.role].label+"）":"未分派")+"</span></div>"+
+      '</span><span>👤 '+(a?esc(a.name)+"（"+roleLabel(a.role)+"）":"未分派")+"</span></div>"+
     (t.desc?'<p>'+esc(t.desc)+"</p>":"")+
     (t.special?'<p><strong>特別項目：</strong>'+esc(t.special)+"</p>":"")+
     (t.reportDesc?'<p><strong>完成描述：</strong>'+esc(t.reportDesc)+"</p>":"")+
@@ -2369,7 +2382,7 @@ function viewSiteRoster(){
           : !a ? '<span class="badge st-pending_accept">未打卡</span>'
           : a.clockOut ? '<span class="badge st-unassigned">已下班</span>'
           : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':'')+' '+fenceBadge(a);
-        return "<tr><td>"+esc(p.name)+(p.lastLoginAt?'<div class="small">最後登入 '+esc(String(p.lastLoginAt).replace("T"," ").slice(0,16))+(p.lastLoginDevice?" · "+esc(p.lastLoginDevice):"")+"</div>":'<div class="small">未登入過</div>')+"</td><td>"+ROLES[p.role].label+"</td><td>"+
+        return "<tr><td>"+esc(p.name)+(p.lastLoginAt?'<div class="small">最後登入 '+esc(String(p.lastLoginAt).replace("T"," ").slice(0,16))+(p.lastLoginDevice?" · "+esc(p.lastLoginDevice):"")+"</div>":'<div class="small">未登入過</div>')+"</td><td>"+roleLabel(p.role)+"</td><td>"+
           esc((a&&a.locationName)||locationName(p.workLocationId)||"—")+(segsP.length>1?"（"+segsP.length+"段）":"")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockIn).join("<br>"):"—")+"</td><td>"+
           (a?gpsCell(a.inLat,a.inLng,a.inFence):"—")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockOut||"進行中").join("<br>"):"—")+"</td><td>"+
           (a&&a.clockOut?gpsCell(a.outLat,a.outLng,a.outInFence):"—")+"</td><td>"+st+"</td></tr>";
@@ -2397,7 +2410,7 @@ function rosterExportRows(){
     const a=segs.find(x=>x.clockIn&&!x.clockOut)||segs[segs.length-1];
     const st=!needsClockIn(p.role)?"不用打卡":!a?"未打卡":a.clockOut?"已下班":"在崗"+(a.late?"（遲到）":"");
     const gps=(lat,lng,fence,has)=>!has?"":canSeeGpsCoords()?(lat==null||lng==null?"":lat+","+lng):fenceText(fence);
-    return [date, p.siteId?site(p.siteId).name:"未指派地盤", p.name, ROLES[p.role].label, p.code||"",
+    return [date, p.siteId?site(p.siteId).name:"未指派地盤", p.name, roleLabel(p.role), p.code||"",
       (a&&a.locationName)||locationName(p.workLocationId)||"", segs.length||0,
       segs.map(x=>x.clockIn).join(" / "), a?gps(a.inLat,a.inLng,a.inFence,!!a.clockIn):"",
       segs.map(x=>x.clockOut||"進行中").join(" / "), a?gps(a.outLat,a.outLng,a.outInFence,!!a.clockOut):"", st];
@@ -2636,7 +2649,7 @@ function leaveRow(r, showPerson, canDecide){
     actions = '<div class="btn-row"><button class="btn secondary" onclick="cancelLeave(\''+r.id+'\')">取消申請</button></div>';
   return '<article class="card"><div class="task-head"><strong>'+LEAVE_TYPES[r.type]+" "+r.days+' 日</strong>'+
     '<span class="badge '+badge+'">'+LEAVE_STATUS[r.status]+'</span></div>'+
-    '<div class="meta">'+(showPerson&&p?'<span>👤 '+esc(p.name)+"（"+ROLES[p.role].label+"）</span>":"")+
+    '<div class="meta">'+(showPerson&&p?'<span>👤 '+esc(p.name)+"（"+roleLabel(p.role)+"）</span>":"")+
     '<span>🗓️ '+r.startDate+" 至 "+r.endDate+"</span>"+
     (r.reason?'<span>原因：'+esc(r.reason)+"</span>":"")+
     (r.decisionNote?'<span>審批備註：'+esc(r.decisionNote)+"</span>":"")+"</div>"+actions+"</article>";
@@ -2649,7 +2662,7 @@ function viewHR(){
     .sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
   let h = "<h1>人事管理</h1>"+(isHrAdmin()?viewHRPayroll():"")+ 
     '<div class="card"><div class="task-head"><strong>'+esc(m.name)+'</strong>'+
-    '<span class="badge st-completed">'+ROLES[m.role].label+"</span></div>"+
+    '<span class="badge st-completed">'+roleLabel(m.role)+"</span></div>"+
     '<div class="meta"><span>員工編號：'+esc(m.code||"—")+"</span>"+
     "<span>站點："+esc(site(m.siteId).name)+"</span>"+"<span>工作地點："+esc(m.workLocationId?locationName(m.workLocationId):"—")+"</span>"+
     "<span>手機："+esc(m.phone||"—")+"</span>"+
@@ -2678,7 +2691,7 @@ function viewHR(){
   if(isHrAdmin()){
     const rows = state.people.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{
       const bal = t=>Math.max(0,leaveEntitlement(p,t)-leaveUsed(p.id,t));
-      return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+esc(p.workLocationId?locationName(p.workLocationId):"—")+
+      return "<tr><td>"+esc(p.name)+"</td><td>"+roleLabel(p.role)+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+esc(p.workLocationId?locationName(p.workLocationId):"—")+
         "</td><td>"+esc(p.phone||"—")+"</td><td>"+bal("annual")+" / "+leaveEntitlement(p,"annual")+
         "</td><td>"+bal("rest")+" / "+leaveEntitlement(p,"rest")+
         "</td><td>"+bal("personal")+" / "+leaveEntitlement(p,"personal")+
@@ -2786,7 +2799,7 @@ function viewHRPayroll(){
   const recs=payrollFor(period);
   const totalNet=recs.reduce((a,r)=>a+r.netPay,0), totalEr=recs.reduce((a,r)=>a+r.mpfEmployer,0);
   h+='<div class="card"><h3>👥 員工總覽（HR 董事級權限）</h3><p class="small">員工 '+staff.length+' 人 · '+
-    Object.keys(ROLES).filter(r=>r!=="client").map(r=>ROLES[r].label+" "+staff.filter(p=>p.role===r).length).join(" · ")+'<br>'+
+    Object.keys(ROLES).filter(r=>r!=="client").map(r=>roleLabel(r)+" "+staff.filter(p=>p.role===r).length).join(" · ")+'<br>'+
     '僱傭類型：月薪 '+staff.filter(p=>empTypeOf(p.id)==="monthly").length+' 人 · 日薪 '+staff.filter(p=>empTypeOf(p.id)==="daily").length+' 人 · 散工 '+staff.filter(p=>empTypeOf(p.id)==="casual").length+' 人'+
     ' · 支票發薪 '+staff.filter(p=>privOf(p.id).payMethod==="cheque").length+' 人 · 無強積金 '+staff.filter(p=>privOf(p.id).mpfExempt||isCasualType(empTypeOf(p.id))).length+' 人</p>'+
     '<div class="toolbar"><label>糧期 <input type="month" value="'+period+'" onchange="ui.payPeriod=this.value;render()"></label>'+
@@ -2802,7 +2815,7 @@ function viewHRPayroll(){
     staff.map(p=>{
       const rs=recs.filter(x=>x.profileId===p.id);
       const attDays=new Set(state.attendance.filter(a=>a.personId===p.id&&a.date.startsWith(period)).map(a=>a.date)).size;
-      const head='<tr><td rowspan="'+Math.max(rs.length,1)+'">'+esc(p.name)+'<br><span class="small">'+esc(p.code||"")+' '+ROLES[p.role].label+'<br>'+esc(site(p.siteId).name)+' · '+serviceYears(p.hireDate)+'</span><br>'+
+      const head='<tr><td rowspan="'+Math.max(rs.length,1)+'">'+esc(p.name)+'<br><span class="small">'+esc(p.code||"")+' '+roleLabel(p.role)+'<br>'+esc(site(p.siteId).name)+' · '+serviceYears(p.hireDate)+'</span><br>'+
         '<button class="btn secondary small-btn" onclick="addJobPayroll(\''+p.id+'\')">➕ 加工種</button> '+
         (rs.length?'<button class="btn secondary small-btn" onclick="printCombinedPayslip(\''+p.id+'\',\''+period+'\')">合併薪資單</button>':"")+'</td>';
       if(!rs.length) return head+'<td colspan="11" class="small">未生成（'+(isCasualType(empTypeOf(p.id))?'日薪 '+(privOf(p.id).dailyRate?money(privOf(p.id).dailyRate):"未設定"):'基本人工 '+(privOf(p.id).salary?money(privOf(p.id).salary):"未設定"))+'）· 本月打卡 '+attDays+' 日</td></tr>';
@@ -2928,7 +2941,7 @@ function combinedPayslipHtml(profileId,period,sel){
   const p=person(profileId)||{name:"",code:"",role:"cleaner",siteId:null};
   const total=rs.reduce((a,r)=>a+r.netPay,0);
   return '<div style="page-break-after:always;border:1px solid #999;padding:18px;margin-bottom:18px">'+
-    companyHeaderHtml('合併薪資單 Payslip（多工種）')+'<p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+'<br>糧期：'+period+' · 工種數目：'+rs.length+'</p>'+
+    companyHeaderHtml('合併薪資單 Payslip（多工種）')+'<p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+roleLabel(p.role)+'<br>糧期：'+period+' · 工種數目：'+rs.length+'</p>'+
     rs.map(r=>'<h3>'+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+' · '+esc(site(r.siteId||p.siteId).name)+'）</h3>'+
       '<table style="width:100%;border-collapse:collapse">'+
       (selHas(sel,"basic")?'<tr><td>'+(isCasualType(r.employmentType)?'日薪 '+money(r.dailyRate)+' × '+r.workDays+' 日':'基本薪金')+'</td><td style="text-align:right">'+money(r.basic)+'</td></tr>':"")+
@@ -2951,7 +2964,7 @@ function payslipHtml(r,sel){
   const p=person(r.profileId)||{name:"",code:"",role:"cleaner",siteId:null};
   const row=(a,b)=>'<tr><td>'+a+'</td><td style="text-align:right">'+b+'</td></tr>';
   return '<div style="page-break-after:always;border:1px solid #999;padding:18px;margin-bottom:18px">'+
-    companyHeaderHtml('薪資單 Payslip')+'<p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+' · 工種 '+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+'） · 地盤 '+esc(site(r.siteId||p.siteId).name)+'<br>糧期：'+r.period+' · 發薪日期：'+(r.payDate||"—")+' · 發薪方式：'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(r.profileId).bankAccount):"支票")+'</p>'+
+    companyHeaderHtml('薪資單 Payslip')+'<p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+roleLabel(p.role)+' · 工種 '+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+'） · 地盤 '+esc(site(r.siteId||p.siteId).name)+'<br>糧期：'+r.period+' · 發薪日期：'+(r.payDate||"—")+' · 發薪方式：'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(r.profileId).bankAccount):"支票")+'</p>'+
     '<table style="width:100%;border-collapse:collapse">'+
     (selHas(sel,"basic")?(isCasualType(r.employmentType)
       ? row("日薪 "+money(r.dailyRate)+" × "+r.workDays+" 日",money(r.basic))
@@ -2988,7 +3001,7 @@ function exportPayroll(fmt,sel){
   let rows=[];
   [...new Set(recs.map(r=>r.profileId))].forEach(pid=>{
     const rs=recs.filter(r=>r.profileId===pid), p=person(pid)||{};
-    rs.forEach(r=>rows.push([r.period,p.name||"",p.code||"",ROLES[p.role]?ROLES[p.role].label:"",r.jobType||"",site(r.siteId||p.siteId).name,EMP_TYPE[r.employmentType]||"月薪",r.workDays||0,r.dailyRate||0,r.basic,r.allowance,r.overtimeHours,r.overtimePay,r.leaveDeduction+r.otherDeduction,r.mpfEmployee,r.mpfEmployer,r.netPay,r.netPay+r.mpfEmployee+r.mpfEmployer,r.payMethod==="bank"?"銀行":"支票",r.payDate||"",r.status]));
+    rs.forEach(r=>rows.push([r.period,p.name||"",p.code||"",ROLES[p.role]?roleLabel(p.role):"",r.jobType||"",site(r.siteId||p.siteId).name,EMP_TYPE[r.employmentType]||"月薪",r.workDays||0,r.dailyRate||0,r.basic,r.allowance,r.overtimeHours,r.overtimePay,r.leaveDeduction+r.otherDeduction,r.mpfEmployee,r.mpfEmployer,r.netPay,r.netPay+r.mpfEmployee+r.mpfEmployer,r.payMethod==="bank"?"銀行":"支票",r.payDate||"",r.status]));
     if(rs.length>1) rows.push([period,p.name||"","","","員工小計（"+rs.length+" 工種）","","","","","","","","","","",rs.reduce((a,r)=>a+r.netPay,0),rs.reduce((a,r)=>a+r.netPay+r.mpfEmployee+r.mpfEmployer,0),"","",""]);
   });
   (state.payrollShifts||[]).filter(x=>x.period===period).forEach(x=>{const p=person(x.profileId)||{};
@@ -3054,7 +3067,7 @@ function viewShiftPayroll(period,staff){
   return '<h3>🕘 時段薪資計算（一日多時段 / 多工種 / 不同薪酬）</h3>'+
     '<div class="card"><p class="small">例：07:00–11:00 日更清潔時薪 $70、14:00–18:00 外圍隊固定 $400、22:00–02:00 夜更替假時薪 $100（跨午夜自動計 4 小時）。每段可獨立工種、地盤、薪酬、發薪方式、MPF。本月全部員工時段總額 '+money(all.reduce((a,x)=>a+x.amount,0))+'（'+all.length+' 段）。</p>'+
     '<div class="toolbar"><label>員工 <select onchange="ui.shiftEmp=this.value;render()">'+
-    staff.map(p=>'<option value="'+p.id+'"'+(p.id===selId?" selected":"")+'>'+esc(p.name)+'（'+ROLES[p.role].label+'）</option>').join("")+'</select></label>'+
+    staff.map(p=>'<option value="'+p.id+'"'+(p.id===selId?" selected":"")+'>'+esc(p.name)+'（'+roleLabel(p.role)+'）</option>').join("")+'</select></label>'+
     '<button class="btn secondary small-btn" onclick="openShiftEdit(null)">➕ 新增時段</button>'+
     '<button class="btn secondary small-btn" onclick="importShiftsFromAttendance()">📥 由打卡帶入</button></div>'+
     shiftTableHtml(list,true)+(list.length?shiftSubtotals(list):"")+'</div>';
@@ -3275,7 +3288,7 @@ function hrExportSets(period){
   return {
     employees:{label:"員工名單",build:()=>[
       ["員工編號","姓名","角色","地盤","工作地點","電話","入職日期","年資","僱傭類型","月薪","日薪","發薪方式","強積金"],
-      staff.map(p=>{const v=privOf(p.id);return [p.code||"",p.name,ROLES[p.role].label,site(p.siteId).name,p.workLocationId?locationName(p.workLocationId):"",p.phone||"",p.hireDate||"",serviceYears(p.hireDate),EMP_TYPE[empTypeOf(p.id)],v.salary||"",v.dailyRate||"",v.payMethod==="cheque"?"支票":"銀行",(v.mpfExempt||isCasualType(empTypeOf(p.id)))?"沒有":"有"];})]},
+      staff.map(p=>{const v=privOf(p.id);return [p.code||"",p.name,roleLabel(p.role),site(p.siteId).name,p.workLocationId?locationName(p.workLocationId):"",p.phone||"",p.hireDate||"",serviceYears(p.hireDate),EMP_TYPE[empTypeOf(p.id)],v.salary||"",v.dailyRate||"",v.payMethod==="cheque"?"支票":"銀行",(v.mpfExempt||isCasualType(empTypeOf(p.id)))?"沒有":"有"];})]},
     leave:{label:"假期申請",build:()=>[
       ["員工編號","姓名","假期類型","開始日期","結束日期","日數","原因","狀態"],
       (state.leaveRequests||[]).map(r=>[pcode(r.personId),pname(r.personId),LEAVE_TYPES[r.type]||r.type,r.startDate,r.endDate,r.days,r.reason||"",LEAVE_STATUS[r.status]||r.status])]},
@@ -3684,7 +3697,7 @@ function openEmployeeEdit(id){
     ? [...new Set([p.role,"supervisor","leader","worker","cleaner","technician","client"])]
     : Object.keys(ROLES);
   const roleOpts = editableRoles.map(r=>
-    '<option value="'+r+'"'+(p.role===r?" selected":"")+">"+ROLES[r].label+"</option>").join("");
+    '<option value="'+r+'"'+(p.role===r?" selected":"")+">"+roleLabel(r)+"</option>").join("");
   const siteOpts = '<option value="">（未指派）</option>'+visibleSites().map(s=>
     '<option value="'+s.id+'"'+(p.siteId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("");
   openModal(modalHead("管理員工 — "+esc(p.name))+
@@ -3762,7 +3775,7 @@ function openAddEmployee(){
   const company = isCompanyRole();
   const allowedRoles = company ? Object.keys(ROLES)
     : ["supervisor","leader","worker","cleaner","technician"];
-  const roleOpts = allowedRoles.map(r=>'<option value="'+r+'"'+(r==="cleaner"?" selected":"")+">"+ROLES[r].label+"</option>").join("");
+  const roleOpts = allowedRoles.map(r=>'<option value="'+r+'"'+(r==="cleaner"?" selected":"")+">"+roleLabel(r)+"</option>").join("");
   const siteOpts = visibleSites().map(s=>'<option value="'+s.id+'"'+(me().siteId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("");
   openModal(modalHead("新增員工")+
     '<div class="form-error" id="formError"></div>'+
@@ -3869,7 +3882,7 @@ async function submitAddEmployee(){
       '<div class="alert info">請將以下登入資料交給 <strong>'+esc(name)+"</strong>，並提醒他登入後盡快改密碼（忘記密碼頁可重設電郵帳戶；手機帳戶請聯絡管理層）。</div>"+
       '<div class="meta"><span>登入：'+esc(emailRaw || phoneDigits)+"</span>"+
       "<span>臨時密碼：<strong>"+tempPassword+"</strong></span>"+
-      "<span>階級："+ROLES[role].label+"</span></div>"+
+      "<span>階級："+roleLabel(role)+"</span></div>"+
       '<div class="btn-row"><button class="btn" onclick="closeModal()">完成</button></div>');
   }catch(e){
     btn.disabled = false; btn.textContent = "建立員工帳戶";
@@ -4169,7 +4182,7 @@ function viewClientsAdmin(){
       (state.clients||[]).map(c=>'<option value="'+c.id+'"'+(x.clientId===c.id?" selected":"")+'>'+esc(c.name)+'</option>').join("")+
       "</select></td><td><select onchange=\"assignSiteSupervisor('"+x.id+"',this.value)\">"+
       '<option value="">（未指派）</option>'+
-      state.people.filter(pp=>["supervisor","leader","management","director","admin"].includes(pp.role)).map(pp=>'<option value="'+pp.id+'"'+(x.supervisorId===pp.id?" selected":"")+'>'+esc(pp.name)+'（'+ROLES[pp.role].label+'）</option>').join("")+
+      state.people.filter(pp=>["supervisor","leader","management","director","admin"].includes(pp.role)).map(pp=>'<option value="'+pp.id+'"'+(x.supervisorId===pp.id?" selected":"")+'>'+esc(pp.name)+'（'+roleLabel(pp.role)+'）</option>').join("")+
       "</select></td><td>"+state.people.filter(pp=>pp.siteId===x.id&&pp.role!=="client").length+
       ' 人 <button class="btn secondary small-btn" onclick="openSiteStaff(\''+x.id+'\')">管理</button></td></tr>').join("")+"</tbody></table></div>";
 }
@@ -4222,7 +4235,7 @@ function openSiteStaff(siteId){
     '<p class="small">勾選的員工主要地盤會設為這個地盤；取消勾選會清除主要地盤（支援地盤不受影響）。</p>'+
     staff.map(p=>'<label style="display:block;padding:.3rem 0;border-bottom:1px solid #e5e7eb">'+
       '<input type="checkbox" class="siteStaff" value="'+p.id+'"'+(p.siteId===siteId?" checked":"")+'> '+
-      esc(p.name)+'（'+ROLES[p.role].label+(p.siteId&&p.siteId!==siteId?" · 現時："+esc(site(p.siteId).name):"")+'）</label>').join("")+
+      esc(p.name)+'（'+roleLabel(p.role)+(p.siteId&&p.siteId!==siteId?" · 現時："+esc(site(p.siteId).name):"")+'）</label>').join("")+
     '<div class="btn-row" style="margin-top:.8rem"><button class="btn" onclick="saveSiteStaff(\''+siteId+'\')">儲存</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
@@ -4322,7 +4335,7 @@ function viewCompany(){
     '<div class="table-wrap"><table><thead><tr><th>員工</th><th>職位</th><th>站點</th><th>工作地點</th>'+
     (isCompanyRole()?"<th>電話</th>":"")+"</tr></thead><tbody>"+
     staff.map(p=>"<tr><td>"+esc(p.name)+(p.code?' <span class="small">'+esc(p.code)+"</span>":"")+"</td><td>"+
-      ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+
+      roleLabel(p.role)+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+
       esc(p.workLocationId?locationName(p.workLocationId):"—")+"</td>"+
       (isCompanyRole()?"<td>"+esc(p.phone||"—")+"</td>":"")+"</tr>").join("")+
     "</tbody></table></div>";
@@ -4476,7 +4489,7 @@ const EXPORT_SETS = {
     row:r=>[r.date,{material:"物資",repair:"維修",makeup:"補打卡",other:"其他"}[r.kind]||r.kind,r.title,r.detail,site(r.siteId).name,(person(r.byId)||{}).name||"",{pending:"待處理",approved:"已批准",rejected:"已拒絕"}[r.status]||r.status],
     list:()=>scopedRequests()},
   people:{label:"員工名單", date:()=>null, cols:["員工編號","姓名","職位","站點","工作地點","電話","入職日期","大假","例假","事假"],
-    row:p=>[p.code||"",p.name,ROLES[p.role].label,site(p.siteId).name,p.workLocationId?locationName(p.workLocationId):"",p.phone||"",p.hireDate||"",p.annualLeave,p.restDays,p.personalLeave],
+    row:p=>[p.code||"",p.name,roleLabel(p.role),site(p.siteId).name,p.workLocationId?locationName(p.workLocationId):"",p.phone||"",p.hireDate||"",p.annualLeave,p.restDays,p.personalLeave],
     list:()=>scopedPeople()},
   sites:{label:"站點", date:()=>null, cols:["站點","區域","人員數","今天工單"],
     row:s=>[s.name,s.area||"",scopedPeople().filter(p=>personInSite(p,s.id)).length,scopedTasks().filter(t=>t.siteId===s.id&&t.date===todayStr()).length],
@@ -6874,7 +6887,7 @@ function openSafetyAction(inspId){
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">跟進事項 <span class="req">*</span><input type="text" id="saTitle" placeholder="例如：更換損壞告示牌"></label>'+
     '<label class="field">負責人<select id="saAssignee"><option value="">未指派</option>'+
-    people.map(p=>'<option value="'+p.id+'">'+esc(p.name)+"（"+ROLES[p.role].label+"）</option>").join("")+"</select></label>"+
+    people.map(p=>'<option value="'+p.id+'">'+esc(p.name)+"（"+roleLabel(p.role)+"）</option>").join("")+"</select></label>"+
     '<label class="field">限期<input type="date" id="saDue" value="'+addDaysStr(todayStr(),7)+'"></label>'+
     '<div class="btn-row"><button class="btn" onclick="saveSafetyAction(\''+inspId+'\')">儲存</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
@@ -7558,7 +7571,7 @@ function testAccountsHtml(){
     (!q||[p.name,p.email,p.code,p.role,platformCompanyName(p.company_id)].join(" ").toLowerCase().includes(q)));
   const rows=list.map(p=>'<article style="border-bottom:1px solid #e5e7eb;padding:.6rem 0"><div class="meta">'+
     '<span><strong>'+esc(p.name||"")+'</strong>'+(p.code?' <span class="small">'+esc(p.code)+'</span>':"")+'</span>'+
-    '<span>'+esc(p.email||"")+'</span><span>'+esc((ROLES[p.role]||{}).label||p.role||"")+'</span>'+
+    '<span>'+esc(p.email||"")+'</span><span>'+esc(roleLabel(p.role)||p.role||"")+'</span>'+
     '<span>'+esc(platformCompanyName(p.company_id)||"未綁公司")+'</span>'+
     '<span>'+(p.is_active===false?'<span class="badge pri-urgent">已停用</span>':'<span class="badge st-completed">啟用中</span>')+'</span>'+
     '<span>登記 '+esc(String(p.created_at||"").slice(0,10))+'</span>'+
@@ -7757,7 +7770,7 @@ function platformDashboardHtml(){
     " · 未付 "+([bill.HKD.unpaid?"HK$"+fmtBill(bill.HKD.unpaid):"",bill.USD.unpaid?"US$"+fmtBill(bill.USD.unpaid):""].filter(Boolean).join(" + ")||"HK$0");
   const companyName=id=>{ const c=companies.find(x=>x.id===id); return c?(c.brand_name||c.name||""):""; };
   const recentLeads=leads.slice(0,5).map(l=>'<div class="meta" role="button" tabindex="0" style="cursor:pointer" onclick="platformScrollTo(\'platformTrialLeads\')"><span><strong>'+esc(l.company_name||"")+'</strong></span><span>'+esc(l.contact_name||"")+' · '+esc(l.contact||"")+'</span><span>'+esc(l.country||"")+' · '+(l.employees||"?")+' 人</span><span>'+esc(String(l.created_at||"").slice(0,10))+'</span><span>'+esc(l.status||"")+'</span></div>').join("");
-  const recentProfiles=profiles.slice(0,5).map(p=>'<div class="meta" role="button" tabindex="0" style="cursor:pointer" onclick="platformScrollTo(\'platformCompanies\')"><span><strong>'+esc(p.name||p.email||"")+'</strong></span><span>'+esc(p.email||"")+'</span><span>'+esc((ROLES[p.role]||{}).label||p.role||"")+'</span><span>'+esc(companyName(p.company_id))+'</span><span>登記 '+esc(String(p.created_at||"").slice(0,10))+'</span>'+(p.is_active===false?'<span>已停用</span>':"")+'</div>').join("");
+  const recentProfiles=profiles.slice(0,5).map(p=>'<div class="meta" role="button" tabindex="0" style="cursor:pointer" onclick="platformScrollTo(\'platformCompanies\')"><span><strong>'+esc(p.name||p.email||"")+'</strong></span><span>'+esc(p.email||"")+'</span><span>'+esc(roleLabel(p.role)||p.role||"")+'</span><span>'+esc(companyName(p.company_id))+'</span><span>登記 '+esc(String(p.created_at||"").slice(0,10))+'</span>'+(p.is_active===false?'<span>已停用</span>':"")+'</div>').join("");
   return '<div class="card"><h3>🧭 總管理儀表板</h3>'+
     '<p class="small">成個網站與客戶一覽，點擊任何數字跳去下面相應管理區。</p>'+
     '<div class="grid kpi">'+
@@ -7803,7 +7816,7 @@ function accountUsageHtml(){
   const active30=profiles.filter(x=>x.last_login_at&&now-new Date(x.last_login_at)<30*DAY).length;
   const inactive90=profiles.filter(x=>x.is_active!==false&&(!x.last_login_at||now-new Date(x.last_login_at)>=90*DAY)).length;
   const new7=profiles.filter(x=>x.created_at&&now-new Date(x.created_at)<7*DAY).length;
-  const roleItems=Object.keys(ROLES).map(k=>[ROLES[k].label||k,profiles.filter(x=>x.role===k).length]).filter(x=>x[1]>0);
+  const roleItems=Object.keys(ROLES).map(k=>[roleLabel(k)||k,profiles.filter(x=>x.role===k).length]).filter(x=>x[1]>0);
   const byCompany=(ui.platformCompanies||[]).map(c=>[c.brand_name||c.name||"",profiles.filter(x=>x.company_id===c.id).length,
     profiles.filter(x=>x.company_id===c.id&&x.last_login_at&&now-new Date(x.last_login_at)<30*DAY).length]);
   const recent=profiles.filter(x=>x.last_login_at).slice().sort((a,b)=>new Date(b.last_login_at)-new Date(a.last_login_at)).slice(0,10);
@@ -7818,7 +7831,7 @@ function accountUsageHtml(){
     '</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem">'+
     distBarsHtml("🎭 按角色分佈",roleItems)+
     '<div><h4>🏢 按公司帳戶（總數 / 近30日活躍）</h4>'+(byCompany.map(x=>'<div class="meta"><span style="min-width:110px">'+esc(x[0])+'</span><strong>'+x[1]+' / '+x[2]+'</strong></div>').join("")||'<p class="muted">暫時沒有公司。</p>')+'</div>'+
-    '<div><h4>🕘 最近登入（10）</h4>'+(recent.map(x=>'<div class="meta"><span>'+esc(x.name||x.email||"")+'</span><span>'+esc((ROLES[x.role]||{}).label||x.role||"")+'</span><span>'+esc(platformCompanyName(x.company_id))+'</span><span>'+esc(String(x.last_login_at).slice(0,16).replace("T"," "))+'</span></div>').join("")||'<p class="muted">暫時沒有登入記錄。</p>')+'</div>'+
+    '<div><h4>🕘 最近登入（10）</h4>'+(recent.map(x=>'<div class="meta"><span>'+esc(x.name||x.email||"")+'</span><span>'+esc(roleLabel(x.role)||x.role||"")+'</span><span>'+esc(platformCompanyName(x.company_id))+'</span><span>'+esc(String(x.last_login_at).slice(0,16).replace("T"," "))+'</span></div>').join("")||'<p class="muted">暫時沒有登入記錄。</p>')+'</div>'+
     '</div><p class="small">只顯示帳戶層面使用情況（角色、所屬公司、登入時間），不顯示客戶公司內部業務內容。</p></div>';
 }
 function viewPlatform(){
@@ -8065,7 +8078,7 @@ async function deactivatePerson(id){
   if(MODE==="cloud"){
     const {error}=await sb.from("profiles").update({is_active:false}).eq("id",id);
     if(error){ cloudFail(error); return; }
-    await logAudit("停用員工（離職）",p.name,ROLES[p.role].label);
+    await logAudit("停用員工（離職）",p.name,roleLabel(p.role));
     await refreshCloud(); toast("已停用 "+p.name+"，他不可以再登入使用。"); return;
   }
   p.isActive=false; save(); render(); toast("已停用（示範模式）。");
@@ -8096,10 +8109,10 @@ function viewSecurity(){
   ];
   const score=Math.round(checks.filter(c=>c[0]).length/checks.length*100);
   const loginRows=[...people].sort((a,b)=>String(b.lastLoginAt||"").localeCompare(String(a.lastLoginAt||""))).slice(0,30)
-    .map(p=>'<div style="border-bottom:1px solid #e5e7eb;padding:.35rem 0"><strong>'+esc(p.name)+'</strong> · '+ROLES[p.role].label+(p.isActive===false?' · <span class="badge pri-urgent">已停用</span>':"")+
+    .map(p=>'<div style="border-bottom:1px solid #e5e7eb;padding:.35rem 0"><strong>'+esc(p.name)+'</strong> · '+roleLabel(p.role)+(p.isActive===false?' · <span class="badge pri-urgent">已停用</span>':"")+
       '<div class="small">'+(p.lastLoginAt?("最後登入 "+esc(String(p.lastLoginAt).replace("T"," ").slice(0,16))+" · "+esc(p.lastLoginDevice||"裝置不明")):"從未登入")+'</div></div>').join("");
   const reviewRows=privileged.concat(stale.filter(p=>!privileged.includes(p))).map(p=>
-    '<div style="border-bottom:1px solid #e5e7eb;padding:.35rem 0"><strong>'+esc(p.name)+'</strong> · '+ROLES[p.role].label+
+    '<div style="border-bottom:1px solid #e5e7eb;padding:.35rem 0"><strong>'+esc(p.name)+'</strong> · '+roleLabel(p.role)+
     ' <span class="small">'+(p.lastLoginAt?("最後登入 "+esc(String(p.lastLoginAt).slice(0,10))):"從未登入")+'</span>'+
     (p.id!==me().id?' <button class="btn warn small-btn" onclick="deactivatePerson(\''+p.id+'\')">停用（離職）</button>':"")+'</div>').join("");
   let h="<h1>🔐 安全中心</h1><p class=\"small\">客戶數據加密傳輸（HTTPS）、公司數據隔離、角色權限、審計記錄。以下項目可即時操作跟進。</p>"+
@@ -8206,11 +8219,11 @@ function viewSysAdmin(){
     ["假期申請",(state.leaveRequests||[]).length],["物資",state.materials.length],
     ["設備",state.equipment.length],["投標",(state.tenders||[]).length],
     ["安全巡查",(state.safetyInspections||[]).length],["通知",state.notifications.length]];
-  const roleCounts = Object.keys(ROLES).map(r=>[ROLES[r].label,
+  const roleCounts = Object.keys(ROLES).map(r=>[roleLabel(r),
     state.people.filter(p=>p.role===r).length]);
   return "<h1>🛠️ 系統管理</h1>"+
     '<p class="small">系統管理員可管理整個系統：所有模組、所有員工角色與地盤，並備份輸出全部數據。'+
-    "現時身份："+esc(me().name)+"（"+ROLES[me().role].label+"）</p>"+
+    "現時身份："+esc(me().name)+"（"+roleLabel(me().role)+"）</p>"+
     '<div class="grid cards">'+counts.map(c=>
       '<article class="card kpi"><div class="small">'+c[0]+'</div><div class="kpi-num">'+c[1]+"</div></article>").join("")+"</div>"+
     '<div class="card"><h3>👥 各階級人數</h3><p>'+
@@ -8247,7 +8260,7 @@ async function backupAllData(sel){
   toast("備份中，請稍等…");
   try{
     const backup = {system:"2519 Culture",exportedAt:new Date().toISOString(),
-      exportedBy:me().name+"（"+ROLES[me().role].label+"）",tables:{}};
+      exportedBy:me().name+"（"+roleLabel(me().role)+"）",tables:{}};
     for(const t of BACKUP_TABLES.filter(x=>selHas(sel,x)&&(x!=="audit_logs"||isPlatformAdmin()))) backup.tables[t] = await fetchAllRows(t);
     downloadBlob(JSON.stringify(backup,null,2),"application/json",
       "2519備份-"+todayStr()+".json");
@@ -8353,7 +8366,7 @@ function viewClient(){
           : !a?'<span class="badge st-pending_accept">未打卡</span>'
           : a.clockOut?'<span class="badge st-unassigned">已下班</span>'
           : '<span class="badge st-completed">在崗</span>';
-        return "<tr><td>"+esc(p.name)+"</td><td>"+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+
+        return "<tr><td>"+esc(p.name)+"</td><td>"+roleLabel(p.role)+"</td><td>"+esc(site(p.siteId).name)+"</td><td>"+
           esc(locationName(p.workLocationId)||"—")+"</td><td>"+st+"</td></tr>";
       }).join("")+"</tbody></table></div>"
     :'<p class="small">暫時沒有員工資料。</p>')+"</div>"+
@@ -8527,7 +8540,7 @@ function assignStaffForSite(siteId){
 function asSiteChanged(){
   const siteId=$("asSite").value, sel=$("asPerson"); if(!sel) return;
   const staff=assignStaffForSite(siteId);
-  sel.innerHTML=staff.length?staff.map(p=>'<option value="'+p.id+'">'+esc(p.name)+"（"+ROLES[p.role].label+" · "+esc(site(p.siteId).name)+"）</option>").join("")
+  sel.innerHTML=staff.length?staff.map(p=>'<option value="'+p.id+'">'+esc(p.name)+"（"+roleLabel(p.role)+" · "+esc(site(p.siteId).name)+"）</option>").join("")
     :'<option value="">（這個地盤暫時沒有可派人員）</option>';
   applyI18n();
 }
@@ -8550,7 +8563,7 @@ function openAssign(taskId){
     '<label class="field">站點<select id="asSite" onchange="asSiteChanged()">'+visibleSites().map(s=>
       '<option value="'+s.id+'"'+(initSite===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("")+"</select></label>"+
     '<label class="field">被派人員 <span class="req">*</span><select id="asPerson">'+(staff.length?staff.map(p=>
-      '<option value="'+p.id+'"'+(t&&t.assigneeId===p.id?" selected":"")+'>'+esc(p.name)+"（"+ROLES[p.role].label+" · "+esc(site(p.siteId).name)+"）</option>").join("")
+      '<option value="'+p.id+'"'+(t&&t.assigneeId===p.id?" selected":"")+'>'+esc(p.name)+"（"+roleLabel(p.role)+" · "+esc(site(p.siteId).name)+"）</option>").join("")
       :'<option value="">（這個地盤暫時沒有可派人員）</option>')+"</select></label>"+
     '<label class="field">日期 <span class="req">*</span><input type="date" id="asDate" value="'+(t?t.date:dstr(addDays(new Date(),1)))+'">（預設明日，避免即日逾期）</label>'+
     '<label class="field">時間 <span class="req">*</span><input type="time" id="asTime" value="'+(t?t.time:"09:00")+'"></label>'+
@@ -8655,7 +8668,7 @@ function openScheduleForm(){
   openModal(modalHead("新增排程")+
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">人員 <span class="req">*</span><select id="scPerson">'+staff.map(p=>
-      '<option value="'+p.id+'">'+esc(p.name)+"（"+ROLES[p.role].label+"）</option>").join("")+"</select></label>"+
+      '<option value="'+p.id+'">'+esc(p.name)+"（"+roleLabel(p.role)+"）</option>").join("")+"</select></label>"+
     '<label class="field">站點<select id="scSite">'+visibleSites().map(s=>
       '<option value="'+s.id+'">'+esc(s.name)+"</option>").join("")+"</select></label>"+
     '<label class="field">日期 <span class="req">*</span><input type="date" id="scDate" value="'+todayStr()+'"></label>'+
@@ -8710,7 +8723,7 @@ function viewResources(){
       return !a ? "未打卡" : a.clockOut ? "已下班" : "在崗"; };
     let list = allPeople;
     if(ui.resQ){ const q=ui.resQ.toLowerCase();
-      list = list.filter(p=>(p.name+ROLES[p.role].label+site(p.siteId).name+p.code).toLowerCase().includes(q)); }
+      list = list.filter(p=>(p.name+roleLabel(p.role)+site(p.siteId).name+p.code).toLowerCase().includes(q)); }
     if(ui.resName && ui.resName!=="all") list=list.filter(p=>p.name===ui.resName);
     if(ui.resRole && ui.resRole!=="all") list=list.filter(p=>p.role===ui.resRole);
     if(ui.resSite && ui.resSite!=="all") list=list.filter(p=>(p.siteId||"none")===ui.resSite);
@@ -8725,14 +8738,14 @@ function viewResources(){
       (isManagerRole()?'<button class="btn" onclick="openAddPerson()">'+(MODE==="cloud"?"👥 管理人員角色":"➕ 新增人員")+"</button>":"")+"</div>";
     h += '<div class="table-wrap"><table><thead><tr><th>'+
       sel("resName","姓名",uniq(allPeople.map(p=>[p.name,p.name])))+'</th><th>'+
-      sel("resRole","角色",uniq(allPeople.map(p=>[p.role,ROLES[p.role].label])))+'</th><th>'+
+      sel("resRole","角色",uniq(allPeople.map(p=>[p.role,roleLabel(p.role)])))+'</th><th>'+
       sel("resSite","站點",uniq(allPeople.map(p=>[p.siteId||"none",site(p.siteId).name])))+'</th><th>'+
       sel("resCode","編號",uniq(allPeople.map(p=>[p.code,p.code])))+'</th><th>'+
       sel("resStatus","今天狀態",[["在崗","在崗"],["已下班","已下班"],["未打卡","未打卡"]])+
       '</th></tr></thead><tbody>'+
       (list.length ? list.map(p=>{
         const st = statusOf(p);
-        return "<tr><td><strong>"+esc(p.name)+"</strong></td><td>"+ROLES[p.role].label+"</td><td>"+
+        return "<tr><td><strong>"+esc(p.name)+"</strong></td><td>"+roleLabel(p.role)+"</td><td>"+
           esc(site(p.siteId).name)+"</td><td>"+esc(p.code)+"</td><td>"+st+"</td></tr>";
       }).join("") : '<tr><td colspan="5">找不到符合的人員。</td></tr>')+
       "</tbody></table></div>"+
@@ -8795,7 +8808,7 @@ function openAddPerson(){
         '<div class="card" style="margin:.5rem 0"><strong>'+esc(p.name)+"</strong>"+
         '<span class="small"> '+(p.email?esc(p.email):"")+"</span>"+
         '<label class="field">角色<select id="role-'+p.id+'"'+(company?"":" disabled")+">"+
-          Object.keys(ROLES).map(r=>'<option value="'+r+'"'+(p.role===r?" selected":"")+">"+ROLES[r].label+"</option>").join("")+
+          Object.keys(ROLES).map(r=>'<option value="'+r+'"'+(p.role===r?" selected":"")+">"+roleLabel(r)+"</option>").join("")+
         "</select></label>"+
         '<label class="field">站點<select id="site-'+p.id+'"'+(company?"":" disabled")+">"+
           '<option value="">未指派</option>'+
@@ -8810,7 +8823,7 @@ function openAddPerson(){
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">姓名 <span class="req">*</span><input type="text" id="npName" placeholder="例如：陳小明"></label>'+
     '<label class="field">角色<select id="npRole">'+Object.keys(ROLES).map(r=>
-      '<option value="'+r+'">'+ROLES[r].label+"</option>").join("")+"</select></label>"+
+      '<option value="'+r+'">'+roleLabel(r)+"</option>").join("")+"</select></label>"+
     '<label class="field">站點<select id="npSite">'+visibleSites().map(s=>
       '<option value="'+s.id+'">'+esc(s.name)+"</option>").join("")+"</select></label>"+
     '<div class="btn-row"><button class="btn" onclick="submitAddPerson()">新增</button>'+
@@ -9136,7 +9149,7 @@ function viewDocuments(){
       (soon?'<span class="badge pri-high">⏰ 即將到期</span>':"")+"</div>"+
       '<div class="task-title">'+esc(d.name)+"</div>"+
       '<div class="meta"><span>版本 '+esc(d.version)+"</span><span>到期："+d.expiry+"</span>"+
-      "<span>可見角色："+d.roles.map(r=>ROLES[r].label).join("、")+"</span></div>"+
+      "<span>可見角色："+d.roles.map(r=>roleLabel(r)).join("、")+"</span></div>"+
       '<div class="btn-row"><button class="btn secondary small-btn" onclick="openDocument(\''+d.id+'\')">📄 查看文件</button></div></article>';
   }).join("")+"</div>"
   : emptyState("📄","沒有符合條件、或你角色可查看的文件。");
@@ -9276,12 +9289,12 @@ function viewAdmin(){
     '<div class="alert info">權限矩陣開關會即時影響該角色的導航入口：關閉的功能不會出現在導航，也不會留下按了無反應的死按鈕。</div>'+
     "<h2 id=\"admin-perm\">角色權限矩陣</h2>"+'<div class="table-wrap"><table><thead><tr><th>角色</th>'+
     MATRIX_PAGES.map(p=>"<th>"+PAGES[p].label+"</th>").join("")+"</tr></thead><tbody>"+
-    Object.keys(ROLES).map(r=>"<tr><td><strong>"+ROLES[r].label+"</strong></td>"+
+    Object.keys(ROLES).map(r=>"<tr><td><strong>"+roleLabel(r)+"</strong></td>"+
       MATRIX_PAGES.map(p=>{
         const base = ROLE_PAGES[r].includes(p);
         const on = base && state.permissions[r][p] !== false;
         return '<td><label class="check"><input type="checkbox" '+(on?"checked":"")+(base?"":" disabled")+
-          ' onchange="togglePermission(\''+r+"','"+p+'\',this.checked)" aria-label="'+ROLES[r].label+PAGES[p].label+'權限">'+
+          ' onchange="togglePermission(\''+r+"','"+p+'\',this.checked)" aria-label="'+roleLabel(r)+PAGES[p].label+'權限">'+
           (base?(on?"開":"關"):"—")+"</label></td>";
       }).join("")+"</tr>").join("")+
     "</tbody></table></div>"+
@@ -9307,13 +9320,13 @@ async function togglePermission(role,page,on){
     state.permissions[role][page] = on;
     if(role===state.currentRole && !can(currentPage)) currentPage = "overview";
     render();
-    toast(ROLES[role].label+"的「"+PAGES[page].label+"」權限已"+(on?"開啟":"關閉")+"，導航即時更新。");
+    toast(roleLabel(role)+"的「"+PAGES[page].label+"」權限已"+(on?"開啟":"關閉")+"，導航即時更新。");
     return;
   }
   state.permissions[role][page] = on; save();
   if(role===state.currentRole && !can(currentPage)) currentPage = "overview";
   render();
-  toast(ROLES[role].label+"的「"+PAGES[page].label+"」權限已"+(on?"開啟":"關閉")+"，導航即時更新。");
+  toast(roleLabel(role)+"的「"+PAGES[page].label+"」權限已"+(on?"開啟":"關閉")+"，導航即時更新。");
 }
 function confirmReset(){
   if(MODE==="cloud"){ toast("正式模式不可以重置雲端數據。","error"); return; }
@@ -9937,7 +9950,7 @@ async function enterCloud(user){
       return;
     }
     subscribeRealtime();
-    toast("歡迎回來，"+me().name+"（"+ROLES[me().role].label+"）");
+    toast("歡迎回來，"+me().name+"（"+roleLabel(me().role)+"）");
     maybeShowInstallPrompt(); /* iOS 登入後提示加入主畫面；Android 有一鍵安裝掣 */
     if(!cloudProfile.siteId && ROLES[cloudProfile.role].scope!=="company")
       toast("你帳戶未指派站點，請通知管理層指派角色與站點。","error");
