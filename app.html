@@ -215,7 +215,7 @@ footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);fo
   <div class="identity" id="identityLine"></div>
 </header>
 <main id="app" aria-live="polite"></main>
-<footer id="pageFooter">2519 — 正式模式使用 Supabase 真登入同雲端數據；示範模式資料只存此瀏覽器 localStorage。</footer>
+<footer id="pageFooter" style="display:none"></footer>
 <nav class="bottom" id="bottomNav" aria-label="主要導航"></nav>
 <div class="modal-back" id="modalBack" onclick="if(event.target===this)closeModal()">
   <div class="modal" role="dialog" aria-modal="true" id="modalBox"></div>
@@ -1023,9 +1023,8 @@ function render(){
   const ha = $("headerAction");
   ha.style.display = "flex";
   ha.textContent = MODE==="cloud" ? "登出" : "返回登入";
-  $("pageFooter").textContent = MODE==="cloud"
-    ? ((comp&&comp.brandName)||"2519 Culture")+"（正式模式）— 數據儲存在 Supabase 雲端，按角色權限存取。"
-    : ((comp&&comp.brandName)||"2519 Culture")+"（示範模式）— 虛構示範資料，只存此瀏覽器 localStorage，不會傳送到伺服器。";
+  $("pageFooter").textContent = "";
+  $("pageFooter").style.display = "none";
   /* 角色切換器（只限示範模式） */
   const sel = $("roleSelect");
   sel.innerHTML = Object.keys(ROLES).map(r=>{
