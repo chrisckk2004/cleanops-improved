@@ -370,6 +370,7 @@ function seed(){
     {id:"P00", name:"系統管理員", role:"admin",      siteId:null, phone:"9000 1000", code:"ADM-001"},
     {id:"P13", name:"地盤客人", role:"client",     siteId:"S1", phone:"9000 1013", code:"CLI-001"},
     {id:"P14", name:"人力資源", role:"hr",         siteId:null, phone:"9000 1014", code:"HR-001"},
+    {id:"P15", name:"羅文傑", role:"storekeeper", siteId:"S1", phone:"9000 1015", code:"STK-001"},
     {id:"P01", name:"陳志明", role:"director",   siteId:"S1", phone:"9000 1001", code:"EMP-001"},
     {id:"P02", name:"林慧儀", role:"management", siteId:"S1", phone:"9000 1002", code:"EMP-002"},
     {id:"P03", name:"黃國強", role:"supervisor", siteId:"S1", phone:"9000 1003", code:"EMP-003"},
@@ -522,10 +523,31 @@ function seed(){
 
 /* ---------- 狀態存取 ---------- */
 let state;
+const DEMO_ROLE_PEOPLE = {
+  admin:{id:"P00",name:"系統管理員",role:"admin",siteId:null,phone:"9000 1000",code:"ADM-001"},
+  director:{id:"P01",name:"陳志明",role:"director",siteId:"S1",phone:"9000 1001",code:"EMP-001"},
+  management:{id:"P02",name:"林慧儀",role:"management",siteId:"S1",phone:"9000 1002",code:"EMP-002"},
+  hr:{id:"P14",name:"人力資源",role:"hr",siteId:null,phone:"9000 1014",code:"HR-001"},
+  supervisor:{id:"P03",name:"黃國強",role:"supervisor",siteId:"S1",phone:"9000 1003",code:"EMP-003"},
+  leader:{id:"P04",name:"張美玲",role:"leader",siteId:"S2",phone:"9000 1004",code:"EMP-004"},
+  cleaner:{id:"P05",name:"李小芬",role:"cleaner",siteId:"S1",phone:"9000 1005",code:"EMP-005"},
+  worker:{id:"P08",name:"劉子健",role:"worker",siteId:"S2",phone:"9000 1008",code:"EMP-008"},
+  technician:{id:"P11",name:"周志豪",role:"technician",siteId:"S3",phone:"9000 1011",code:"EMP-011"},
+  client:{id:"P13",name:"地盤客人",role:"client",siteId:"S1",phone:"9000 1013",code:"CLI-001"},
+  storekeeper:{id:"P15",name:"羅文傑",role:"storekeeper",siteId:"S1",phone:"9000 1015",code:"STK-001"}
+};
+function ensureDemoRolePeople(s){
+  if(!s || !Array.isArray(s.people)) return s;
+  Object.keys(DEMO_ROLE_PEOPLE).forEach(r=>{
+    if(!s.people.some(x=>x.role===r)) s.people.push(Object.assign({},DEMO_ROLE_PEOPLE[r]));
+  });
+  if(!ROLES[s.currentRole]) s.currentRole="supervisor";
+  return s;
+}
 function load(){
   try{
     const raw = localStorage.getItem(LS_KEY);
-    if(raw){ const s = JSON.parse(raw); if(s && s.version===1) return s; }
+    if(raw){ const s = JSON.parse(raw); if(s && s.version===1) return ensureDemoRolePeople(s); }
   }catch(e){ /* 損壞數據時重新種子 */ }
   return seed();
 }
@@ -543,7 +565,7 @@ function site(id){ return state.sites.find(s=>s.id===id) || {name:"—"}; }
 function me(){
   if(MODE==="cloud" && cloudProfile)
     return state.people.find(p=>p.id===cloudProfile.id) || cloudProfile;
-  return state.people.find(p=>p.role===state.currentRole) || state.people[0];
+  return state.people.find(p=>p.role===state.currentRole) || Object.assign({},DEMO_ROLE_PEOPLE[state.currentRole]||DEMO_ROLE_PEOPLE.supervisor);
 }
 function myScope(){ return ROLES[state.currentRole].scope; }
 function navOrderKey(){ try{ return "xinfa-nav-"+(me()?me().id:state.currentRole); }catch(e){ return "xinfa-nav-"+state.currentRole; } }
@@ -654,11 +676,16 @@ function go(page){
   window.scrollTo({top:0});
 }
 function switchRole(role){
-  if(MODE!=="demo") return;
+  if(MODE!=="demo" || !ROLES[role]) return;
+  /* 先清走上一角色畫面/身份/導航，避免敏感資料喺新角色畫面閃現 */
+  const appEl=$("app"); if(appEl) appEl.innerHTML='<div class="card"><p class="muted">切換角色中…</p></div>';
+  const idEl=$("identityLine"); if(idEl) idEl.innerHTML="";
+  const navEl=$("bottomNav"); if(navEl) navEl.innerHTML="";
+  const bellEl=$("bellCount"); if(bellEl){ bellEl.style.display="none"; bellEl.textContent=""; }
+  if(typeof closeModal==="function") closeModal();
   state.currentRole = role; save();
   if(!can(currentPage)) currentPage = firstPage();
-  render();
-  toast("已切換為「"+ROLES[role].label+"」示範角色："+me().name);
+  requestAnimationFrame(()=>{ render(); toast("已切換為「"+ROLES[role].label+"」示範角色："+me().name+"（"+(me().code||"")+"）"); });
 }
 /* ---------- 語言選擇：中文 / English / ไทย ---------- */
 let LANG = localStorage.getItem("xinfa-lang") || "zh-Hant";
@@ -1042,7 +1069,7 @@ en:{
 "通達倉儲管理有限公司":"Tung Tat Warehousing Ltd","泊車通停車場管理":"Park Tong Car Park Management",
 "鮮活街市管理有限公司":"Fresh Market Management Ltd","躍動體育場館管理":"Sports Arena Management",
 "藝文場地管理有限公司":"Arts Venue Management Ltd","頤養院舍服務有限公司":"Elderly Care Services Ltd",
-"陳志明":"Chan Chi-ming","林慧儀":"Lam Wai-yee","黃國強":"Wong Kwok-keung","張美玲":"Cheung Mei-ling",
+"羅文傑":"Law Man-kit","陳志明":"Chan Chi-ming","林慧儀":"Lam Wai-yee","黃國強":"Wong Kwok-keung","張美玲":"Cheung Mei-ling",
 "李小芬":"Lee Siu-fan","王大文":"Wong Tai-man","何嘉欣":"Ho Ka-yan","劉子健":"Lau Chi-kin",
 "吳俊傑":"Ng Chun-kit","鄭雅婷":"Cheng Nga-ting","周志豪":"Chow Chi-ho","梁家俊":"Leung Ka-chun",
 "鄭小姐":"Ms Cheng","周經理":"Manager Chow","吳主任":"Officer Ng","林經理":"Manager Lam","何小姐":"Ms Ho",
@@ -1190,7 +1217,7 @@ th:{
 "通達倉儲管理有限公司":"บริษัททุงตั๊ดแวร์เฮาส์ซิ่ง","泊車通停車場管理":"พาร์คทุงคาร์พาร์คแมเนจเมนท์",
 "鮮活街市管理有限公司":"บริษัทเฟรชมาร์เก็ตแมเนจเมนท์","躍動體育場館管理":"การจัดการสนามกีฬา",
 "藝文場地管理有限公司":"บริษัทอาร์ทส์เวนิวแมเนจเมนท์","頤養院舍服務有限公司":"บริษัทบริการดูแลผู้สูงอายุ",
-"陳志明":"Chan Chi-ming","林慧儀":"Lam Wai-yee","黃國強":"Wong Kwok-keung","張美玲":"Cheung Mei-ling",
+"羅文傑":"Law Man-kit","陳志明":"Chan Chi-ming","林慧儀":"Lam Wai-yee","黃國強":"Wong Kwok-keung","張美玲":"Cheung Mei-ling",
 "李小芬":"Lee Siu-fan","王大文":"Wong Tai-man","何嘉欣":"Ho Ka-yan","劉子健":"Lau Chi-kin",
 "吳俊傑":"Ng Chun-kit","鄭雅婷":"Cheng Nga-ting","周志豪":"Chow Chi-ho","梁家俊":"Leung Ka-chun",
 "鄭小姐":"คุณ Cheng","周經理":"ผู้จัดการ Chow","吳主任":"เจ้าหน้าที่ Ng","林經理":"ผู้จัดการ Lam","何小姐":"คุณ Ho",
@@ -1386,10 +1413,10 @@ function render(){
   /* 角色切換器（只限示範模式） */
   const sel = $("roleSelect");
   sel.innerHTML = Object.keys(ROLES).map(r=>{
-    const p = state.people.find(x=>x.role===r);
-    return '<option value="'+r+'"'+(r===state.currentRole?" selected":"")+'>'+ROLES[r].label+"（"+(p?p.name:"")+"）</option>";
+    const p = state.people.find(x=>x.role===r) || DEMO_ROLE_PEOPLE[r];
+    return '<option value="'+r+'"'+(r===state.currentRole?" selected":"")+'>'+ROLES[r].label+"（"+esc(p.name)+(p.code?" · "+esc(p.code):"")+"）</option>";
   }).join("");
-  $("identityLine").innerHTML = tr('auth.current_user')+"：<strong>"+esc(m.name)+"</strong> · "+tr('role.'+m.role)+
+  $("identityLine").innerHTML = tr('auth.current_user')+"：<strong>"+esc(m.name)+"</strong>"+(m.code?"（"+esc(m.code)+"）":"")+" · "+tr('role.'+(MODE==="demo"?state.currentRole:m.role))+
     " · "+esc(m.siteId?site(m.siteId).name:"未指派站點")+" · "+fmtDate(todayStr())+"（星期"+WEEKDAYS[new Date().getDay()]+"）";
   const unread = myNotifications().filter(n=>!n.read).length;
   const bc = $("bellCount");
