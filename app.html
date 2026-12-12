@@ -424,7 +424,7 @@ function seed(){
   const attendance = [];
   function att(personId,date,siteId,inT,outT,late){
     attendance.push({id:"A"+(attendance.length+1), personId, date, siteId,
-      clockIn:inT, clockOut:outT||"", late:!!late, inFence:true, accuracy:12});
+      clockIn:inT, clockOut:outT||"", late:!!late, inFence:true, outInFence:outT?true:null, accuracy:12});
   }
   att("P05",T,"S1","07:52",""); att("P06",T,"S1","08:12","",true);
   att("P08",T,"S2","08:05",""); att("P09",T,"S2","08:20","",true);
@@ -1524,9 +1524,9 @@ function viewOverview(){
         : a.clockOut ? '<span class="badge st-unassigned">已下班 '+a.clockOut+'</span>'
         : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':"");
       return "<tr><td>"+esc(p.name)+'</td><td>'+ROLES[p.role].label+"</td><td>"+esc(site(p.siteId).name)+
-        "</td><td>"+(a?a.clockIn:"—")+"</td><td>"+(a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(a&&a.clockOut?a.clockOut:"—")+"</td><td>"+(a?gpsCell(a.outLat,a.outLng):"—")+"</td><td>"+st+"</td></tr>";
+        "</td><td>"+(a?a.clockIn:"—")+"</td><td>"+(a?gpsCell(a.inLat,a.inLng,a.inFence):"—")+"</td><td>"+(a&&a.clockOut?a.clockOut:"—")+"</td><td>"+(a&&a.clockOut?gpsCell(a.outLat,a.outLng,a.outInFence):"—")+"</td><td>"+st+"</td></tr>";
     }).join("");
-    h += '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>站點</th><th>上班</th><th>上班 GPS</th><th>下班</th><th>下班 GPS</th><th>狀態</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
+    h += '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>站點</th><th>上班</th><th>'+gpsHead("上班")+'</th><th>下班</th><th>'+gpsHead("下班")+'</th><th>狀態</th></tr></thead><tbody>'+rows+"</tbody></table></div>";
   }
   return h;
 }
@@ -1834,19 +1834,29 @@ function openSegmentToday(){
 }
 /* 董事及管理層不用打卡；其他階級必須上班、下班打卡並記錄 GPS 地點 */
 function needsClockIn(role){ return !["admin","director","management","hr","client","storekeeper"].includes(role||me().role); }
-function gpsCell(lat,lng){
-  if(lat==null || lng==null) return "—";
-  if(!isCompanyRole()) return "📍 已記錄（遮掩）";
-  const q = Number(lat).toFixed(6)+","+Number(lng).toFixed(6);
-  return '<a href="https://www.google.com/maps?q='+q+'" target="_blank" rel="noopener">📍 '+q+'</a>';
+/* GPS 座標只供正式雲端模式管理層（admin/director/management）查看；
+   普通測試／示範模式（包括切換到管理角色）一律唔顯示經緯度／Maps 連結，只顯示電子圍欄狀態 */
+function canSeeGpsCoords(){ return MODE==="cloud" && isCompanyRole(); }
+function fenceBadgeValue(v){
+  return v===true?'<span class="badge st-completed">電子圍欄內</span>'
+    : v===false?'<span class="badge st-abnormal">⚠️ 不在電子圍欄內</span>'
+    : '<span class="badge st-pending_accept">定位未確認</span>';
 }
+function fenceText(v){ return v===true?"電子圍欄內":v===false?"不在電子圍欄內":"定位未確認"; }
+function gpsCell(lat,lng,fence){
+  if(canSeeGpsCoords()){
+    if(lat==null || lng==null) return "—";
+    const q = Number(lat).toFixed(6)+","+Number(lng).toFixed(6);
+    return '<a href="https://www.google.com/maps?q='+q+'" target="_blank" rel="noopener">📍 '+q+'</a>';
+  }
+  return fenceBadgeValue(fence);
+}
+function gpsHead(label){ return label+(canSeeGpsCoords()?" GPS":"電子圍欄"); }
 /* 各地盤上班人員情況：除清潔員/外圍隊員外可睇（公司層級全部地盤，主管/隊長/維修員自己地盤） */
 function canViewRoster(){ return !["cleaner","worker"].includes(me().role); }
 function fenceBadge(a){
   if(!a) return "";
-  return a.inFence===true?'<span class="badge st-completed">電子圍欄內</span>'
-    : a.inFence===false?'<span class="badge st-abnormal">⚠️ 不在電子圍欄內</span>'
-    : '<span class="badge st-pending_accept">定位未確認</span>';
+  return fenceBadgeValue(a.inFence);
 }
 function viewSiteRoster(){
   if(!canViewRoster()) return "";
@@ -1896,7 +1906,7 @@ function viewSiteRoster(){
       ' <span class="small">在崗 '+onDuty+" / "+clockStaff.length+
       " · 未打卡 "+absent+" · 遲到 "+late+"</span></h3>"+
       '<div class="table-wrap"><table><thead><tr><th>姓名</th><th>角色</th><th>工作地點</th>'+
-      "<th>上班</th><th>上班 GPS</th><th>下班</th><th>下班 GPS</th><th>狀態</th></tr></thead><tbody>"+
+      "<th>上班</th><th>"+gpsHead("上班")+"</th><th>下班</th><th>"+gpsHead("下班")+"</th><th>狀態</th></tr></thead><tbody>"+
       staff.map(p=>{
         const segsP = att.filter(x=>x.personId===p.id).sort((x,y)=>String(x.clockIn).localeCompare(String(y.clockIn)));
         const a = segsP.find(x=>x.clockIn&&!x.clockOut) || segsP[segsP.length-1];
@@ -1906,8 +1916,8 @@ function viewSiteRoster(){
           : '<span class="badge st-completed">在崗</span>'+(a.late?' <span class="badge pri-high">遲到</span>':'')+' '+fenceBadge(a);
         return "<tr><td>"+esc(p.name)+(p.lastLoginAt?'<div class="small">最後登入 '+esc(String(p.lastLoginAt).replace("T"," ").slice(0,16))+(p.lastLoginDevice?" · "+esc(p.lastLoginDevice):"")+"</div>":'<div class="small">未登入過</div>')+"</td><td>"+ROLES[p.role].label+"</td><td>"+
           esc((a&&a.locationName)||locationName(p.workLocationId)||"—")+(segsP.length>1?"（"+segsP.length+"段）":"")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockIn).join("<br>"):"—")+"</td><td>"+
-          (a?gpsCell(a.inLat,a.inLng):"—")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockOut||"進行中").join("<br>"):"—")+"</td><td>"+
-          (a?gpsCell(a.outLat,a.outLng):"—")+"</td><td>"+st+"</td></tr>";
+          (a?gpsCell(a.inLat,a.inLng,a.inFence):"—")+"</td><td>"+(segsP.length?segsP.map(x=>x.clockOut||"進行中").join("<br>"):"—")+"</td><td>"+
+          (a&&a.clockOut?gpsCell(a.outLat,a.outLng,a.outInFence):"—")+"</td><td>"+st+"</td></tr>";
       }).join("")+"</tbody></table></div></div>";
   }
   return h;
@@ -1931,16 +1941,16 @@ function rosterExportRows(){
     const segs=att.filter(x=>x.personId===p.id).sort((x,y)=>String(x.clockIn).localeCompare(String(y.clockIn)));
     const a=segs.find(x=>x.clockIn&&!x.clockOut)||segs[segs.length-1];
     const st=!needsClockIn(p.role)?"不用打卡":!a?"未打卡":a.clockOut?"已下班":"在崗"+(a.late?"（遲到）":"");
-    const gps=(lat,lng)=>lat==null||lng==null?"":isCompanyRole()?lat+","+lng:"已記錄（遮掩）";
+    const gps=(lat,lng,fence,has)=>!has?"":canSeeGpsCoords()?(lat==null||lng==null?"":lat+","+lng):fenceText(fence);
     return [date, p.siteId?site(p.siteId).name:"未指派地盤", p.name, ROLES[p.role].label, p.code||"",
       (a&&a.locationName)||locationName(p.workLocationId)||"", segs.length||0,
-      segs.map(x=>x.clockIn).join(" / "), a?gps(a.inLat,a.inLng):"",
-      segs.map(x=>x.clockOut||"進行中").join(" / "), a?gps(a.outLat,a.outLng):"", st];
+      segs.map(x=>x.clockIn).join(" / "), a?gps(a.inLat,a.inLng,a.inFence,!!a.clockIn):"",
+      segs.map(x=>x.clockOut||"進行中").join(" / "), a?gps(a.outLat,a.outLng,a.outInFence,!!a.clockOut):"", st];
   })};
 }
 function exportRoster(fmt){
   const {date,rows}=rosterExportRows();
-  const head=["日期","地盤","姓名","角色","員工編號","工作地點","段數","上班時間","上班 GPS","下班時間","下班 GPS","狀態"];
+  const head=["日期","地盤","姓名","角色","員工編號","工作地點","段數","上班時間",gpsHead("上班"),"下班時間",gpsHead("下班"),"狀態"];
   if(!rows.length){ toast("冇符合條件嘅員工可以輸出。"); return; }
   if(fmt==="excel"){
     const csv="\ufeff"+[head,...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
@@ -1982,7 +1992,7 @@ function viewAttendance(){
     (segs.length?'<div class="meta">'+segs.map((x,i)=>'<span>第'+(i+1)+'段 '+esc(site(x.siteId).name)+(x.locationName?"·"+esc(x.locationName):"")+' '+x.clockIn+'–'+(x.clockOut||"進行中")+'</span>').join("")+'</div>':"")+
     (MODE==="cloud"
       ? '<div class="alert info">📡 不在電子圍欄內都可以打卡，狀態會顯示「⚠️ 不在電子圍欄內」；站點未設定座標時標示「定位未確認」。打卡會記錄時間同定位（座標只供管理層查看）。</div>'
-      : '<div class="alert info">📡 定位狀態（模擬）：已在電子圍欄範圍內 · 定位準確度約 ±12 米。正式模式打卡會記錄時間同 GPS 地點座標。</div>')+
+      : '<div class="alert info">📡 定位狀態（模擬）：電子圍欄內。示範模式只顯示電子圍欄內／外狀態，唔顯示 GPS 位置。</div>')+
 '</div>';
   const mine = state.attendance.filter(x=>x.personId===m.id)
     .sort((x,y)=>y.date.localeCompare(x.date)).slice(0,10);
@@ -2099,7 +2109,7 @@ async function clockOut(){
     clockPopup("🙏 大家辛苦了","下班打卡成功");
     return;
   }
-  a.clockOut = nowTime(); save(); render();
+  a.clockOut = nowTime(); a.outInFence = true; save(); render();
   clockPopup("🙏 大家辛苦了","下班打卡成功（"+a.clockOut+"）");
 }
 function openMakeup(){
