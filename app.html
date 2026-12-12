@@ -69,9 +69,17 @@ main{max-width:1080px;margin:0 auto;padding:1rem .9rem 10rem}
 .progress>div{height:100%;background:linear-gradient(90deg,var(--primary),var(--sky));border-radius:999px;transition:width .3s}
 
 /* ---------- nav ---------- */
-nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--border);
+.bottom-wrap{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--border);
+  display:flex;align-items:stretch;padding-bottom:env(safe-area-inset-bottom)}
+nav.bottom{flex:1 1 auto;min-width:0;background:#fff;
   display:flex;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;
-  padding:0 .4rem env(safe-area-inset-bottom);scroll-padding-inline:.4rem}
+  padding:0 .4rem;scroll-padding-inline:.4rem;scroll-behavior:smooth}
+.nav-arrow{flex:0 0 1.9rem;width:1.9rem;background:#f0fdf4;border:none;color:#15803d;
+  font-size:.95rem;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  padding:0;-webkit-tap-highlight-color:transparent}
+.nav-arrow:active{background:#bbf7d0}
+.nav-arrow:disabled{opacity:.25;cursor:default;background:#fff}
+.bottom-wrap.no-scroll .nav-arrow{display:none}
 nav.bottom::after{content:'';flex:0 0 .6rem}
 nav.bottom::-webkit-scrollbar{display:none}
 nav.bottom button{flex:1 0 auto;min-width:3.55rem;white-space:nowrap;background:none;border:none;padding:.5rem .25rem .55rem;
@@ -227,7 +235,11 @@ footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);fo
 </header>
 <main id="app" aria-live="polite"></main>
 <footer id="pageFooter" style="display:none"></footer>
-<nav class="bottom" id="bottomNav" aria-label="主要導航"></nav>
+<div class="bottom-wrap" id="bottomWrap" style="display:none">
+  <button type="button" class="nav-arrow" id="navArrowL" onclick="scrollBottomNav(-1)" aria-label="向左捲動導覽">◀</button>
+  <nav class="bottom" id="bottomNav" aria-label="主要導航" onscroll="updateNavArrows()"></nav>
+  <button type="button" class="nav-arrow" id="navArrowR" onclick="scrollBottomNav(1)" aria-label="向右捲動導覽">▶</button>
+</div>
 <div class="modal-back" id="modalBack" onclick="if(event.target===this)closeModal()">
   <div class="modal" role="dialog" aria-modal="true" id="modalBox"></div>
 </div>
@@ -682,6 +694,20 @@ let ui = { taskQ:"", taskStatus:"all", taskSite:"all", taskMine:false, taskToday
            queueFilter:"all", resTab:"people", resQ:"", kbQ:"", kbCat:"全部", docQ:"", docStatus:"all",
            reportSite:"all", reportDays:7, reportMode:"date", reportDate:"", recordFilter:"today", recordDate:"" };
 
+function scrollBottomNav(dir){
+  var nav=$("bottomNav"); if(!nav) return;
+  nav.scrollBy({left:dir*Math.max(160,nav.clientWidth*0.7),behavior:"smooth"});
+  setTimeout(updateNavArrows,350);
+}
+function updateNavArrows(){
+  var nav=$("bottomNav"),wrap=$("bottomWrap"),l=$("navArrowL"),r=$("navArrowR");
+  if(!nav||!wrap||!l||!r) return;
+  var max=nav.scrollWidth-nav.clientWidth;
+  wrap.classList.toggle("no-scroll",max<=4);
+  l.disabled=nav.scrollLeft<=4;
+  r.disabled=nav.scrollLeft>=max-4;
+}
+window.addEventListener("resize",function(){try{updateNavArrows();}catch(e){}});
 function go(page){
   if(!can(page)){ toast("你目前的角色沒有此功能的權限","error"); return; }
   currentPage = page; render();
@@ -1489,7 +1515,7 @@ function render(){
   const bc = $("bellCount");
   bc.style.display = unread ? "inline-flex" : "none"; bc.textContent = unread;
   /* 底部導航：只顯示有權限的入口 */
-  $("bottomNav").style.display = "flex";
+  $("bottomWrap").style.display = "flex";
   $("bellBtn").style.display = can("notifications") ? "flex" : "none";
   $("bottomNav").innerHTML = visiblePages().map(p=>{
     const badge = (p==="notifications" && unread) ? "（"+unread+"）" : "";
@@ -1498,6 +1524,7 @@ function render(){
   }).join("")+
     '<button onclick="openNavOrder()" aria-label="自訂排序"><span class="ico" aria-hidden="true">⚙️</span>'+tr('nav.sort')+'</button>';
   try{var _act=$("bottomNav").querySelector('button.active');if(_act)_act.scrollIntoView({block:'nearest',inline:'nearest'});}catch(e){}
+  requestAnimationFrame(updateNavArrows); setTimeout(updateNavArrows,80);
   const app = $("app");
   const views = { overview:viewOverview, tasks:viewTasks, attendance:viewAttendance,
     workbench:viewWorkbench, schedule:viewSchedule, resources:viewResources,
@@ -8470,7 +8497,7 @@ function showAuth(tab, msg){
   $("roleSwitchWrap").style.display = "none";
   $("headerAction").style.display = "none";
   $("identityLine").innerHTML = "";
-  $("bottomNav").style.display = "none";
+  $("bottomWrap").style.display = "none";
   $("bellCount").style.display = "none";
   $("bellBtn").style.display = "none";
   const cdnOk = !!(window.supabase && window.supabase.createClient);
@@ -8776,7 +8803,7 @@ async function enterCloud(user){
       $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card"><h1>⛔ 公司帳戶已停用</h1>'+
         '<div class="alert warn">你所屬公司嘅帳戶已被停用（可能訂閱到期或欠費），暫時唔可以登入系統。請聯絡你公司管理層或服務供應商。</div>'+
         '<div class="btn-row"><button class="btn warn" onclick="logoutCloud()">登出</button></div></div></div>';
-      $("bottomNav").style.display="none"; return;
+      $("bottomWrap").style.display="none"; return;
     }
     recordLastLogin(); startIdleWatch();
     currentPage = firstPage();
