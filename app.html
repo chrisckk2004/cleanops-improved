@@ -482,7 +482,7 @@ function seed(){
   });
   return { version:1, currentRole:"supervisor", sites, locations:sites.map(x=>({id:"LOC-"+x.id,name:x.name,siteId:x.id,isActive:true})), people, tasks, attendance,
     materials, equipment, safety, training, kb, documents, schedules, requests,
-    notifications, permissions, clients:[], leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[], company:{id:'demo',name:'2519',brandName:'2519',logoText:'2519',primaryColor:'#0f3b4c',currency:'HKD',timezone:'Asia/Hong_Kong',defaultLang:'zh-Hant',country:'HK',plan:'trial'}, counters:{task:seq, notif:3, req:3, sched:8, person:12} };
+    notifications, permissions, clients:[], leaveRequests:[], workRecords:[], companyPosts:[], movements:[], tenders:[], safetyInspections:[], safetyActions:[], company:{id:'demo',name:'2519',brandName:'2519',logoText:'2519',logoData:'',primaryColor:'#0f3b4c',currency:'HKD',timezone:'Asia/Hong_Kong',defaultLang:'zh-Hant',country:'HK',plan:'trial'}, counters:{task:seq, notif:3, req:3, sched:8, person:12} };
 }
 
 /* ---------- 狀態存取 ---------- */
@@ -970,7 +970,7 @@ function render(){
   const comp = currentCompany();
   if(comp && comp.brandName){
     const logoEl = document.querySelector(".logo");
-    if(logoEl) logoEl.textContent = comp.brandName;
+    if(logoEl) logoEl.innerHTML = companyLogoHtml(comp,34);
     document.title = comp.brandName;
     if(comp.primaryColor) document.documentElement.style.setProperty("--navy", comp.primaryColor);
   }
@@ -982,8 +982,8 @@ function render(){
   ha.style.display = "flex";
   ha.textContent = MODE==="cloud" ? "登出" : "返回登入";
   $("pageFooter").textContent = MODE==="cloud"
-    ? "2519（正式模式）— 數據儲存在 Supabase 雲端，按角色權限存取。"
-    : "2519（示範模式）— 虛構示範資料，只存此瀏覽器 localStorage，不會傳送到伺服器。";
+    ? ((comp&&comp.brandName)||"2519")+"（正式模式）— 數據儲存在 Supabase 雲端，按角色權限存取。"
+    : ((comp&&comp.brandName)||"2519")+"（示範模式）— 虛構示範資料，只存此瀏覽器 localStorage，不會傳送到伺服器。";
   /* 角色切換器（只限示範模式） */
   const sel = $("roleSelect");
   sel.innerHTML = Object.keys(ROLES).map(r=>{
@@ -2021,7 +2021,7 @@ function combinedPayslipHtml(profileId,period){
   const p=person(profileId)||{name:"",code:"",role:"cleaner",siteId:null};
   const total=rs.reduce((a,r)=>a+r.netPay,0);
   return '<div style="page-break-after:always;border:1px solid #999;padding:18px;margin-bottom:18px">'+
-    '<h2>2519 — 合併糧單 Payslip（多工種）</h2><p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+'<br>糧期：'+period+' · 工種數目：'+rs.length+'</p>'+
+    companyHeaderHtml('合併糧單 Payslip（多工種）')+'<p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+'<br>糧期：'+period+' · 工種數目：'+rs.length+'</p>'+
     rs.map(r=>'<h3>'+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+' · '+esc(site(r.siteId||p.siteId).name)+'）</h3>'+
       '<table style="width:100%;border-collapse:collapse">'+
       '<tr><td>'+(isCasualType(r.employmentType)?'日薪 '+money(r.dailyRate)+' × '+r.workDays+' 日':'基本薪金')+'</td><td style="text-align:right">'+money(r.basic)+'</td></tr>'+
@@ -2043,7 +2043,7 @@ function payslipHtml(r){
   const p=person(r.profileId)||{name:"",code:"",role:"cleaner",siteId:null};
   const row=(a,b)=>'<tr><td>'+a+'</td><td style="text-align:right">'+b+'</td></tr>';
   return '<div style="page-break-after:always;border:1px solid #999;padding:18px;margin-bottom:18px">'+
-    '<h2>2519 — 糧單 Payslip</h2><p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+' · 工種 '+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+'） · 地盤 '+esc(site(r.siteId||p.siteId).name)+'<br>糧期：'+r.period+' · 出糧日期：'+(r.payDate||"—")+' · 出糧方式：'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(r.profileId).bankAccount):"支票")+'</p>'+
+    companyHeaderHtml('糧單 Payslip')+'<p>僱員：'+esc(p.name)+'（'+esc(p.code||"")+'）· '+ROLES[p.role].label+' · 工種 '+esc(r.jobType||"崗位")+'（'+(EMP_TYPE[r.employmentType]||"月薪")+'） · 地盤 '+esc(site(r.siteId||p.siteId).name)+'<br>糧期：'+r.period+' · 出糧日期：'+(r.payDate||"—")+' · 出糧方式：'+(r.payMethod==="bank"?"銀行轉帳 "+maskBank(privOf(r.profileId).bankAccount):"支票")+'</p>'+
     '<table style="width:100%;border-collapse:collapse">'+
     (isCasualType(r.employmentType)
       ? row("日薪 "+money(r.dailyRate)+" × "+r.workDays+" 日",money(r.basic))
@@ -5412,6 +5412,49 @@ const BACKUP_TABLES = ["companies","profiles","clients","sites","locations","wor
   "schedules","queue_items","resources","inventory_movements","kb_articles","kb_reads","documents",
   "notifications","permissions","leave_requests","work_records","company_posts","tenders",
   "safety_inspections","safety_actions","employee_private","payroll_records","payroll_shifts","audit_logs","platform_settings","billing_records"];
+/* ---------- 公司標誌（白牌） ---------- */
+function companyLogoHtml(c,size){
+  const name=(c&&(c.brandName||c.brand_name||c.name))||"2519";
+  const logo=c&&(c.logoData||c.logo_data);
+  const h=size||36;
+  return (logo?'<img src="'+logo+'" alt="'+esc(name)+'" style="height:'+h+'px;max-width:140px;object-fit:contain;vertical-align:middle;border-radius:6px;background:#fff;padding:2px"> ':'')
+    +'<span>'+esc(name)+'</span>';
+}
+function companyHeaderHtml(title){
+  const c=currentCompany()||{brandName:"2519"};
+  return '<h2>'+companyLogoHtml(c,44)+' — '+esc(title)+'</h2>';
+}
+function compressLogo(file,cb){
+  if(!file){cb("");return;}
+  const img=new Image(); const url=URL.createObjectURL(file);
+  img.onload=()=>{ const scale=Math.min(1,200/Math.max(img.width,img.height));
+    const cv=document.createElement("canvas");
+    cv.width=Math.max(1,Math.round(img.width*scale)); cv.height=Math.max(1,Math.round(img.height*scale));
+    const ctx=cv.getContext("2d"); ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url);
+    cb(cv.toDataURL("image/png")); };
+  img.onerror=()=>{URL.revokeObjectURL(url);toast("標誌圖片讀取失敗，請再試。","error");cb(null);};
+  img.src=url;
+}
+function logoPickerHtml(prefix,current){
+  return '<div class="field"><span>公司標誌（可選）</span>'+
+   '<div id="'+prefix+'LogoPreview" style="margin:.4rem 0">'+(current?'<img src="'+current+'" style="height:56px;max-width:180px;object-fit:contain;border:1px solid var(--border);border-radius:8px;background:#fff;padding:4px">':'<span class="small">未上傳標誌，將顯示公司名稱文字。</span>')+'</div>'+
+   '<div class="btn-row"><button type="button" class="btn secondary" onclick="document.getElementById(\''+prefix+'LogoCam\').click()">📷 拍攝標誌</button>'+
+   '<button type="button" class="btn secondary" onclick="document.getElementById(\''+prefix+'LogoFile\').click()">🖼️ 選擇標誌圖片</button>'+
+   (current?'<button type="button" class="btn secondary" onclick="clearLogo(\''+prefix+'\')">移除標誌</button>':"")+'</div>'+
+   '<input type="file" id="'+prefix+'LogoCam" accept="image/*" capture="environment" style="display:none" onchange="pickLogo(\''+prefix+'\',this)">'+
+   '<input type="file" id="'+prefix+'LogoFile" accept="image/*" style="display:none" onchange="pickLogo(\''+prefix+'\',this)"></div>';
+}
+function pickLogo(prefix,input){
+  const f=input.files&&input.files[0]; if(!f)return;
+  compressLogo(f,data=>{ if(data===null)return;
+    ui[prefix+"LogoData"]=data;
+    const pv=$(prefix+"LogoPreview");
+    if(pv)pv.innerHTML='<img src="'+data+'" style="height:56px;max-width:180px;object-fit:contain;border:1px solid var(--border);border-radius:8px;background:#fff;padding:4px">';
+    toast("公司標誌已載入，儲存後生效。"); });
+}
+function clearLogo(prefix){ ui[prefix+"LogoData"]="";
+  const pv=$(prefix+"LogoPreview"); if(pv)pv.innerHTML='<span class="small">標誌將於儲存後移除。</span>'; }
 /* ---------- 公司設定（多公司品牌/國家包） ---------- */
 function companySettingsHtml(){
   const c=currentCompany()||{name:"2519",brandName:"2519",primaryColor:"#0f3b4c",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial"};
@@ -5435,6 +5478,7 @@ function companySettingsHtml(){
     Object.keys(COUNTRY_PACKS).map(k=>'<option value="'+k+'"'+((c.country||"HK")===k?" selected":"")+'>'+esc(COUNTRY_PACKS[k].name)+'</option>').join("")+'</select></label>'+
     '<label class="field">'+t('company.name')+'<input id="coName" value="'+esc(c.name||"")+'"></label>'+
     '<label class="field">'+t('company.brand')+'<input id="coBrand" value="'+esc(c.brandName||"")+'"></label>'+
+    logoPickerHtml("co",ui.coLogoData!==undefined?ui.coLogoData:(c.logoData||""))+
     '<label class="field">'+t('company.color')+'<input type="color" id="coColor" value="'+esc(c.primaryColor||"#0f3b4c")+'"></label>'+
     '<label class="field">'+t('company.currency')+'<select id="coCurrency">'+
     ["HKD","THB","SGD","MYR","USD","CNY"].map(x=>'<option'+(c.currency===x?" selected":"")+'>'+x+'</option>').join("")+'</select></label>'+
@@ -5453,17 +5497,18 @@ function companyCountryChanged(){
 async function saveCompanySettings(){
   const payload={name:$("coName").value.trim(),brand_name:$("coBrand").value.trim(),
     primary_color:$("coColor").value,currency:$("coCurrency").value,
-    timezone:$("coTimezone").value.trim(),default_lang:$("coLang").value,country:$("coCountry").value};
+    timezone:$("coTimezone").value.trim(),default_lang:$("coLang").value,country:$("coCountry").value,
+    logo_data:ui.coLogoData!==undefined?ui.coLogoData:((currentCompany()||{}).logoData||"")};
   if(!payload.name){ toast("請填公司名稱。","error"); return; }
   if(MODE==="cloud"){
     const c=currentCompany();
     if(!c||!c.id){ toast("搵唔到公司記錄，請重新整理。","error"); return; }
     const {error}=await sb.from("companies").update(payload).eq("id",c.id);
     if(error){ cloudFail(error); return; }
-    await logAudit("公司設定儲存",payload.name,payload.country);
+    ui.coLogoData=undefined; await logAudit("公司設定儲存",payload.name,payload.country);
     await refreshCloud(); toast("公司設定已儲存。"); return;
   }
-  Object.assign(state.company,{name:payload.name,brandName:payload.brand_name,primaryColor:payload.primary_color,
+  Object.assign(state.company,{name:payload.name,brandName:payload.brand_name,logoData:payload.logo_data,primaryColor:payload.primary_color,
     currency:payload.currency,timezone:payload.timezone,defaultLang:payload.default_lang,country:payload.country});
   save(); render(); toast("公司設定已儲存（示範模式）。");
 }
@@ -5685,7 +5730,7 @@ function localMoneyNote(c,hkd){ const cur=(c&&(c.currency))||"HKD"; if(cur==="HK
 function billingStatementHtml(c,emp,period,record){
   const st=statementFor(c.plan,emp,period,record);
   const exp=expiryInfo({plan:c.plan,trial_ends_at:c.trialEndsAt||c.trial_ends_at,subscription_ends_at:c.subscriptionEndsAt||c.subscription_ends_at});
-  return '<table class="tbl"><tbody>'+
+  return '<div style="margin-bottom:.5rem">'+companyLogoHtml(c,44)+'</div><table class="tbl"><tbody>'+
    '<tr><td>公司</td><td>'+esc(c.brandName||c.brand_name||c.name||"")+'</td></tr>'+
    '<tr><td>結單月份</td><td>'+esc(period)+(st.estimated?"（估算）":"")+'</td></tr>'+
    '<tr><td>計劃</td><td>'+(PLAN_LABEL[st.plan]||st.plan)+'</td></tr>'+
@@ -5715,7 +5760,7 @@ function myStatement(){ const c=currentCompany(); const period=ui.billMonth||bil
   return {c,period,st:statementFor(c.plan,billableCount(),period,record),record}; }
 function printStatement(){ const {c,period,record}=myStatement();
   const w=window.open("","_blank"); if(!w){ toast("請容許彈出視窗先列印到。","error"); return; }
-  w.document.write("<html><head><meta charset='utf-8'><title>月結單 "+period+"</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td{padding:8px;border:1px solid #ccc}</style></head><body><h2>2519 — 月結單 "+period+"</h2>"+billingStatementHtml(c,billableCount(),period,record)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.write("<html><head><meta charset='utf-8'><title>月結單 "+period+"</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td{padding:8px;border:1px solid #ccc}</style></head><body><h2>月結單 "+period+"</h2>"+billingStatementHtml(c,billableCount(),period,record)+"<script>window.onload=function(){window.print()}<\/script></body></html>");
   w.document.close(); }
 function exportStatementCsv(){ const {c,period,st}=myStatement();
   const rows=[["公司","月份","計劃","員工數","單價","小計","年付價","總額","付款狀態","估算"],
@@ -5789,7 +5834,7 @@ function trialCleanupHtml(c){
     '<div class="btn-row"><button class="btn warn" onclick="cleanTrialCompany(\''+c.id+'\')">🗑️ 清除試用數據</button></div></div>';
 }
 function trialLeadsHtml(){
-  const rows=(ui.trialLeads||[]).map(l=>'<div class="meta"><span><strong>'+esc(l.company_name)+'</strong></span><span>'+esc(l.contact_name||"")+' · '+esc(l.contact)+'</span><span>'+esc(l.country||"")+' · '+(l.employees||"?")+' 人</span><span>'+esc(l.trial_code||"")+'</span><span>'+esc(String(l.created_at||"").slice(0,10))+'</span><span>'+esc(l.status)+'</span></div>').join("");
+  const rows=(ui.trialLeads||[]).map(l=>'<div class="meta"><span>'+(l.logo_data?'<img src="'+l.logo_data+'" style="height:30px;max-width:90px;object-fit:contain;vertical-align:middle;background:#fff;border-radius:5px;padding:2px"> ':'')+(l.brand_color?'<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+esc(l.brand_color)+';vertical-align:middle"></span> ':'')+'<strong>'+esc(l.company_name)+'</strong></span><span>'+esc(l.contact_name||"")+' · '+esc(l.contact)+'</span><span>'+esc(l.country||"")+' · '+(l.employees||"?")+' 人</span><span>'+esc(l.trial_code||"")+'</span><span>'+esc(String(l.created_at||"").slice(0,10))+'</span><span>'+esc(l.status)+'</span></div>').join("");
   return '<div class="card"><h3>📝 試用登記（宣傳網站）</h3>'+(rows||'<p class="muted">暫時冇新登記。客戶喺宣傳網站填表後會出現喺度，跟進開通公司同管理員帳戶。</p>')+'</div>';
 }
 function viewPlatform(){
@@ -5801,7 +5846,7 @@ function viewPlatform(){
     const exp = expiryInfo(c);
     const over = c.max_employees && emp >= c.max_employees;
     const near = c.max_employees && emp >= c.max_employees*0.9;
-    return '<article class="card"><strong>'+esc(c.brand_name||c.name)+'</strong> '+
+    return '<article class="card">'+companyLogoHtml(c,36)+' '+
       (c.is_active?'<span class="badge st-completed">啟用</span>':'<span class="badge pri-urgent">已停用</span>')+
       '<div class="meta"><span>國家：'+esc(c.country||"HK")+'</span><span>計劃：'+(PLAN_LABEL[c.plan]||c.plan)+'</span>'+
       '<span>員工：'+emp+(c.max_employees?" / 上限 "+c.max_employees:"")+'</span><span>地盤：'+siteN+'</span>'+
@@ -5838,7 +5883,8 @@ function openNewCompany(){
   openModal(modalHead("開新公司")+
     '<div class="form-error" id="formError"></div>'+
     '<label class="field">公司名稱 <span class="req">*</span><input id="ncName"></label>'+
-    '<label class="field">品牌名<input id="ncBrand"></label>'+
+    '<label class="field">品牌名<input id="ncBrand"></label>'+logoPickerHtml("nc",ui.ncLogoData||"")+
+    '<label class="field">品牌顏色<input type="color" id="ncColor" value="#0f3b4c"></label>'+
     '<label class="field">國家<select id="ncCountry">'+Object.keys(COUNTRY_PACKS).map(k=>'<option value="'+k+'">'+esc(COUNTRY_PACKS[k].name)+'</option>').join("")+'</select></label>'+
     '<label class="field">計劃<select id="ncPlan">'+Object.keys(PLAN_LABEL).map(k=>'<option value="'+k+'">'+PLAN_LABEL[k]+'</option>').join("")+'</select></label>'+
     '<label class="field">管理員電郵<input id="ncAdminEmail" type="email" placeholder="正式版會寄邀請連結畀佢開管理員帳戶"></label>'+
@@ -5851,7 +5897,7 @@ async function submitNewCompany(){
   const name=$("ncName").value.trim(); if(!name){ formError("請填公司名稱。"); return; }
   const pack=COUNTRY_PACKS[$("ncCountry").value]||COUNTRY_PACKS.HK;
   const plan=$("ncPlan").value;
-  const payload={name,brand_name:$("ncBrand").value.trim()||name,country:$("ncCountry").value,
+  const payload={name,brand_name:$("ncBrand").value.trim()||name,logo_data:ui.ncLogoData||"",primary_color:$("ncColor").value,country:$("ncCountry").value,
     currency:pack.currency,timezone:pack.timezone,default_lang:pack.defaultLang,plan,
     admin_email:$("ncAdminEmail").value.trim(),max_employees:Number($("ncMax").value||50),
     trial_ends_at:plan==="trial"?new Date(Date.now()+14*86400000).toISOString():null,
@@ -5859,7 +5905,7 @@ async function submitNewCompany(){
   const {error}=await sb.from("companies").insert(payload);
   if(error){ cloudFail(error); return; }
   await logAudit("開新公司",name,"計劃 "+plan+"，國家 "+payload.country);
-  closeModal(); ui.platformCompanies=null; render(); toast("公司已建立 ✅");
+  ui.ncLogoData=undefined; closeModal(); ui.platformCompanies=null; render(); toast("公司已建立 ✅");
 }
 async function toggleCompanyActive(id,active){
   const c=(ui.platformCompanies||[]).find(x=>x.id===id);
@@ -6079,7 +6125,7 @@ function exportServiceReport(){
   const w=window.open("","_blank");
   if(!w){toast("瀏覽器封鎖咗彈出視窗。","error");return;}
   w.document.write("<html><head><meta charset='utf-8'><title>每月服務報告</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left}</style></head><body>"+
-    "<h2>2519 — 每月服務報告（"+period+"）</h2>"+
+    companyHeaderHtml("每月服務報告（"+period+"）")+
     "<p>工單總數 "+orders.length+" · 已完成 "+done.length+" · 完成率 "+(orders.length?Math.round(done.length/orders.length*100):0)+"% · 客人平均評分 "+avg+" / 5</p>"+
     "<table><thead><tr><th>日期</th><th>地盤</th><th>工作</th><th>狀態</th><th>評分</th></tr></thead><tbody>"+
     orders.map(t=>"<tr><td>"+esc(t.date)+"</td><td>"+esc(site(t.siteId).name)+"</td><td>"+esc(t.title)+"</td><td>"+(STATUS[t.status]||t.status)+"</td><td>"+(t.clientRating?"★".repeat(t.clientRating):"—")+"</td></tr>").join("")+
@@ -7272,13 +7318,13 @@ async function loadCloudData(){
   state = {
     version:1, currentRole:cloudProfile.role,
     company: myCompanyRow ? {id:myCompanyRow.id,name:myCompanyRow.name,brandName:myCompanyRow.brand_name||myCompanyRow.name,
-      logoText:myCompanyRow.logo_text||"",primaryColor:myCompanyRow.primary_color||"#0f3b4c",
+      logoText:myCompanyRow.logo_text||"",logoData:myCompanyRow.logo_data||"",primaryColor:myCompanyRow.primary_color||"#0f3b4c",
       currency:myCompanyRow.currency||"HKD",timezone:myCompanyRow.timezone||"Asia/Hong_Kong",
       defaultLang:myCompanyRow.default_lang||"zh-Hant",country:myCompanyRow.country||"HK",plan:myCompanyRow.plan||"trial",
       isActive:myCompanyRow.is_active!==false,adminEmail:myCompanyRow.admin_email||"",
       trialEndsAt:myCompanyRow.trial_ends_at||null,subscriptionEndsAt:myCompanyRow.subscription_ends_at||null,
       maxEmployees:myCompanyRow.max_employees||50,modules:myCompanyRow.modules||null}
-      : {id:null,name:"2519",brandName:"2519",logoText:"2519",primaryColor:"#0f3b4c",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial",isActive:true,maxEmployees:100,modules:null},
+      : {id:null,name:"2519",brandName:"2519",logoText:"2519",logoData:"",primaryColor:"#0f3b4c",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial",isActive:true,maxEmployees:100,modules:null},
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
       latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null, supervisorId:s.supervisor_id||null,contractFee:Number(s.contract_monthly_fee||0)})),
     clients: (rows.clients||[]).map(c=>({id:c.id,name:c.name,contactName:c.contact_name||"",contactPhone:c.contact_phone||"",isActive:c.is_active})),

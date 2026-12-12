@@ -293,7 +293,17 @@ footer .bottom{border-top:1px solid rgba(255,255,255,.15);padding-top:20px;text-
 
     <form class="reg" id="regForm" onsubmit="return submitTrial(event)">
       <label>公司名稱 *</label>
-      <input id="fCompany" required placeholder="例如：2519">
+      <input id="fCompany" required placeholder="例如：ABC 清潔有限公司">
+      <label>公司標誌（可選，開通後系統會顯示你公司標誌同名稱）</label>
+      <div id="fLogoPreview" style="margin:6px 0"><span style="color:var(--muted);font-size:13px">未上傳標誌，將顯示公司名稱文字。</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="btn" type="button" onclick="document.getElementById('fLogoCam').click()">📷 拍攝標誌</button>
+        <button class="btn" type="button" onclick="document.getElementById('fLogoFile').click()">🖼️ 選擇標誌圖片</button>
+      </div>
+      <input type="file" id="fLogoCam" accept="image/*" capture="environment" style="display:none" onchange="pickTrialLogo(this)">
+      <input type="file" id="fLogoFile" accept="image/*" style="display:none" onchange="pickTrialLogo(this)">
+      <label>品牌顏色</label>
+      <input type="color" id="fBrandColor" value="#0f3b4c" style="height:44px;padding:4px">
       <label>聯絡人姓名 *</label>
       <input id="fContact" required placeholder="你嘅姓名">
       <label>電話或電郵 *</label>
@@ -420,7 +430,8 @@ function renderTrial(){
   }else{
     box.className='msg ok';
     box.innerHTML='<h3>✅ 試用進行中</h3>'
-      +'<p>'+escapeHtml(t.company)+' · 試用編號</p>'
+      +(t.logoData?'<p><img src="'+t.logoData+'" style="height:64px;max-width:200px;object-fit:contain;background:#fff;border-radius:8px;padding:4px"></p>':'')
+      +'<p>'+(t.brandColor?'<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+escapeHtml(t.brandColor)+';vertical-align:middle"></span> ':'')+escapeHtml(t.company)+' · 試用編號</p>'
       +'<div class="code">'+escapeHtml(t.code)+'</div>'
       +'<p>試用剩餘 <b>'+t.daysLeft+' 天</b>（登記日期：'+escapeHtml(t.registeredAt.slice(0,10))+'）</p>'
       +'<p style="color:#5b7280;font-size:14px">我哋會聯絡你開通專屬 Demo 帳戶；亦可即時進入系統，用示範帳戶體驗全部功能。</p>'
@@ -435,6 +446,20 @@ function escapeHtml(s){
   });
 }
 
+var trialLogoData='';
+function pickTrialLogo(input){
+  var f=input.files&&input.files[0]; if(!f)return;
+  var img=new Image(),url=URL.createObjectURL(f);
+  img.onload=function(){var scale=Math.min(1,200/Math.max(img.width,img.height));
+    var cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(img.width*scale));cv.height=Math.max(1,Math.round(img.height*scale));
+    var ctx=cv.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+    trialLogoData=cv.toDataURL('image/png');
+    document.getElementById('fLogoPreview').innerHTML='<img src="'+trialLogoData+'" style="height:64px;max-width:200px;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:#fff;padding:4px">';};
+  img.onerror=function(){URL.revokeObjectURL(url);alert('標誌圖片讀取失敗，請再試');};
+  img.src=url;
+}
 function submitTrial(ev){
   ev.preventDefault();
   var company=document.getElementById('fCompany').value.trim();
@@ -449,14 +474,16 @@ function submitTrial(ev){
     code:code,company:company,contact:contact,contactWay:way,
     staff:document.getElementById('fStaff').value,
     country:document.getElementById('fCountry').value,
-    modules:modules,registeredAt:new Date().toISOString()
+    modules:modules,logoData:trialLogoData,brandColor:document.getElementById('fBrandColor').value,
+    registeredAt:new Date().toISOString()
   };
   try{localStorage.setItem(TRIAL_KEY,JSON.stringify(data));}catch(e){}
   /* 登記資料送入後台 trial_leads，平台管理員喺系統平台管理頁跟進開通 */
   try{fetch('https://yndrpcaaveyalbprkmfx.supabase.co/rest/v1/trial_leads',{method:'POST',
     headers:{'apikey':'sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Authorization':'Bearer sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Content-Type':'application/json','Prefer':'return=minimal'},
     body:JSON.stringify({company_name:company,contact_name:contact,contact:way,
-      employees:parseInt(data.staff,10)||null,country:data.country,modules:modules.join(','),trial_code:code})
+      employees:parseInt(data.staff,10)||null,country:data.country,modules:modules.join(','),trial_code:code,
+      logo_data:trialLogoData||null,brand_color:data.brandColor})
   }).catch(function(){});}catch(e){}
   renderTrial();
   document.getElementById('register').scrollIntoView({behavior:'smooth'});
@@ -466,7 +493,8 @@ function submitTrial(ev){
 function resetTrial(){
   try{localStorage.removeItem(TRIAL_KEY);}catch(e){}
   renderTrial();
-  document.getElementById('regForm').reset();
+  trialLogoData='';document.getElementById('regForm').reset();
+  document.getElementById('fLogoPreview').innerHTML='<span style="color:var(--muted);font-size:13px">未上傳標誌，將顯示公司名稱文字。</span>';
 }
 
 /* 繁 / English 切換（核心文案） */
