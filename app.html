@@ -173,6 +173,13 @@ th{background:var(--teal-light);color:var(--navy)}
 .day-col.today{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-light)}
 .day-col h3{margin:.1rem 0 .5rem;font-size:.92rem}
 .sched-item{background:var(--teal-light);border-radius:8px;padding:.4rem .55rem;margin:.4rem 0;font-size:.85rem}
+.month-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:.6rem}
+.month-cal .dow{text-align:center;font-weight:700;font-size:.8rem;padding:.3rem 0;color:var(--muted,#666)}
+.month-day{min-height:74px;background:#fff;border:1px solid var(--border);border-radius:10px;padding:.3rem;cursor:pointer;overflow:hidden}
+.month-day.other{opacity:.38}.month-day.today{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-light)}
+.month-day.selected{outline:2px solid #16a34a}.month-day .dnum{font-weight:700;font-size:.85rem}
+.month-ev{background:var(--teal-light);border-radius:6px;padding:.12rem .3rem;margin:.2rem 0;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.month-day{min-height:58px;padding:.2rem}.month-ev{font-size:.64rem}}
 
 /* ---------- modal & toast ---------- */
 .modal-back{position:fixed;inset:0;background:rgba(20,83,45,.55);z-index:60;display:none;
@@ -819,6 +826,23 @@ function scopedSchedules(){
   if(isSiteManagerRole()){ const ids=myManagedSiteIds(); return state.schedules.filter(x=>ids.includes(x.siteId)); }
   return state.schedules.filter(x=>x.personId===me().id);
 }
+function departmentOfRole(role){
+  if(["admin","director","management"].includes(role)) return "管理部";
+  if(role==="hr") return "人事部";
+  if(role==="storekeeper") return "物資部";
+  if(role==="technician") return "維修部";
+  if(role==="client") return "客戶";
+  return (typeof isSecurityIndustry==="function"&&isSecurityIndustry())?"保安部":"清潔部";
+}
+function myDepartment(){ return departmentOfRole(state.currentRole); }
+function deptSchedules(){
+  const dept=(isCompanyRole()&&ui.schedDept&&ui.schedDept!=="all")?ui.schedDept:myDepartment();
+  let list=(state.schedules||[]).filter(x=>{ const p=person(x.personId); return p&&departmentOfRole(p.role)===dept; });
+  if(isCompanyRole()) return list;
+  if(isSiteManagerRole()){ const ids=myManagedSiteIds(); return list.filter(x=>ids.includes(x.siteId)); }
+  const m=me(), ids=[m.siteId,...(m.supportSiteIds||[])].filter(Boolean);
+  return list.filter(x=>x.personId===m.id||ids.includes(x.siteId));
+}
 function scopedRecords(){
   if(["admin","director","management"].includes(state.currentRole)) return (state.workRecords||[]).slice();
   if(state.currentRole==="client") return [];
@@ -861,6 +885,46 @@ function toast(msg,kind){
   clearTimeout(t._h); t._h = setTimeout(()=>{ t.className=""; }, 3200);
 }
 
+
+/* ---------- 第二階段：推送通知 + 離線同步 ---------- */
+function pushPrefs(){ try{return JSON.parse(localStorage.getItem("xinfa-push-prefs")||"{}")}catch(e){return{}} }
+function pushEnabled(){ return pushPrefs().enabled!==false && ("Notification" in window) && Notification.permission==="granted"; }
+async function enablePushNotifications(){
+  if(!("Notification" in window)){ toast("此瀏覽器不支援推送通知，請使用 Chrome／Edge 並安裝到主畫面。","error"); return; }
+  const perm=await Notification.requestPermission();
+  const prefs=pushPrefs(); prefs.enabled=(perm==="granted"); localStorage.setItem("xinfa-push-prefs",JSON.stringify(prefs));
+  if(perm==="granted"){ toast("🔔 推送通知已開啟。"); showSystemNotification("2519 Culture","推送通知已開啟，重要通知會顯示在手機上。","notifications"); }
+  else toast("推送通知未獲授權，請在瀏覽器網站設定允許通知。","error");
+  render();
+}
+function togglePushNotifications(on){ const p=pushPrefs(); p.enabled=!!on; localStorage.setItem("xinfa-push-prefs",JSON.stringify(p)); render(); }
+async function showSystemNotification(title,body,page){
+  if(!pushEnabled()) return;
+  try{
+    const opts={body:body||"",icon:"icon-192.png",badge:"icon-192.png",tag:"2519-"+Date.now(),data:{url:"./app.html",page:page||"notifications"}};
+    if("serviceWorker" in navigator){ const reg=await navigator.serviceWorker.getRegistration(); if(reg&&reg.showNotification){ await reg.showNotification(title,opts); return; } }
+    new Notification(title,opts);
+  }catch(e){}
+}
+function offlineQueue(){ try{return JSON.parse(localStorage.getItem("xinfa-offline-queue")||"[]")}catch(e){return[]} }
+function queueOfflineAction(table,payload,label){
+  const q=offlineQueue(); q.push({id:"Q"+Date.now()+"-"+q.length,table,payload,label:label||table,at:new Date().toISOString(),tries:0});
+  localStorage.setItem("xinfa-offline-queue",JSON.stringify(q));
+  toast("📴 沒有網絡，已存在手機（待同步 "+q.length+" 項），有網絡時自動上傳。");
+}
+async function flushOfflineQueue(){
+  if(MODE!=="cloud"||!navigator.onLine||!sb) return;
+  const q=offlineQueue(); if(!q.length) return;
+  const rest=[]; let done=0;
+  for(const item of q){
+    try{ const {error}=await sb.from(item.table).insert(item.payload); if(error) throw error; done++; }
+    catch(e){ item.tries=(item.tries||0)+1; item.lastError=String(e&&e.message||e); rest.push(item); }
+  }
+  localStorage.setItem("xinfa-offline-queue",JSON.stringify(rest));
+  if(done){ toast("📴 離線資料已同步 "+done+" 項"+(rest.length?"，仍有 "+rest.length+" 項待同步。":"。")); await refreshCloud(); }
+  else if(rest.length&&currentPage==="notifications") render();
+}
+window.addEventListener("online",()=>{ flushOfflineClock(); flushOfflineQueue(); });
 /* ---------- 導航與整體渲染 ---------- */
 let currentPage = "overview";
 let ui = { taskQ:"", taskStatus:"all", taskSite:"all", taskMine:false, taskToday:true, taskShowDone:false,
@@ -1876,7 +1940,8 @@ function taskCard(task){
   const a = task.assigneeId ? person(task.assigneeId) : null;
   return '<article class="card task-card" onclick="openTask(\''+task.id+'\')" tabindex="0" role="button" aria-label="開啟工單 '+esc(task.title)+'">'+
     '<div class="task-head"><span class="tag">'+esc(task.type)+'</span>'+
-    '<span class="badge pri-'+task.priority+'">'+tr('priority.'+task.priority)+'</span>'+statusBadge(task)+'</div>'+
+    '<span class="badge pri-'+task.priority+'">'+tr('priority.'+task.priority)+'</span>'+statusBadge(task)+
+    (task.recurrenceRule&&task.recurrenceRule!=="none"?'<span class="badge">🔁 '+({daily:"每日",weekly:"每週",monthly:"每月"}[task.recurrenceRule]||task.recurrenceRule)+'</span>':"")+'</div>'+
     '<div class="task-title">'+esc(task.title)+'</div>'+
     '<div class="meta"><span>📍 '+esc(site(task.siteId).name)+'</span><span>🕘 '+task.date+" "+task.time+'</span>'+
     '<span>👤 '+(a?esc(a.name):"未分派")+'</span></div>'+
@@ -6369,7 +6434,7 @@ function viewGuard(){
       '<p class="small">'+tr('guard.todayPatrol').replace('{a}',recs.filter(x=>String(x.recordedAt).startsWith(todayStr())).length).replace('{b}',(r.checkpoints||[]).length)+
       ((r.checkpoints||[]).filter(c=>!recs.some(x=>String(x.recordedAt).startsWith(todayStr())&&(x.checkpointCode===c.code||x.checkpointName===c.name))).length?
         ' · ⚠️ '+tr('guard.missed')+(r.checkpoints||[]).filter(c=>!recs.some(x=>String(x.recordedAt).startsWith(todayStr())&&(x.checkpointCode===c.code||x.checkpointName===c.name))).map(c=>esc(c.name)).join("、") :" · ✅ "+tr('guard.checkpointsDone'))+'</p>'+
-      (recs.length?'<p class="small">'+tr('guard.recentCheckins')+recs.slice(0,5).map(x=>esc(x.checkpointName)+" "+esc(x.recordedAt)+(x.status==="abnormal"?" ⚠️"+tr('guard.abnormalWord'):" ✅")).join("；")+'</p>':"")+
+      (recs.length?'<p class="small">'+tr('guard.recentCheckins')+recs.slice(0,5).map(x=>esc(x.checkpointName)+" "+esc(x.recordedAt)+(x.status==="abnormal"?" ⚠️"+tr('guard.abnormalWord'):" ✅")+((x.photoPaths&&x.photoPaths.length)?" 📷":"")).join("；")+'</p>':"")+
       (canEditRoute?'<div class="btn-row"><button class="btn secondary small-btn" onclick="openPatrolRoute(\''+r.id+'\')">✏️ '+tr('guard.editRoute')+'</button>'+
         (isCompanyRole()?'<button class="btn warn small-btn" onclick="deleteGuardRow(\'patrol_routes\',\''+r.id+'\')">'+tr('guard.delete')+'</button>':"")+'</div>':"")+'</article>';
     }).join(""):emptyState("🚶",tr('guard.noRoutes')))+'</div>':"");
@@ -6418,8 +6483,9 @@ function viewGuard(){
 function guardDemoSave(){ save(); render(); }
 async function guardInsert(table,payload,demoList,demoObj){
   if(MODE==="demo"){ state[demoList].unshift(demoObj); closeModal(); guardDemoSave(); toast("已儲存（示範模式）。"); return true; }
+  if(!navigator.onLine){ queueOfflineAction(table,payload,demoList); closeModal(); render(); return true; }
   const {error}=await sb.from(table).insert(payload);
-  if(error){ cloudFail(error); return false; }
+  if(error){ if(!navigator.onLine||/fetch|network/i.test(error.message||"")){ queueOfflineAction(table,payload,demoList); closeModal(); render(); return true; } cloudFail(error); return false; }
   closeModal(); await refreshCloud(); toast("已儲存。"); return true;
 }
 function openPatrolRoute(id){
@@ -6448,13 +6514,19 @@ async function savePatrolRoute(id){
   const {error}=await q; if(error){ cloudFail(error); return; }
   closeModal(); await refreshCloud(); toast("路線已儲存。");
 }
-function openPatrolCheck(routeId,cpIdx,preset){
+let patrolPhotoData="";
+function pickPatrolPhoto(input){ const f=input.files&&input.files[0]; if(!f)return; const rd=new FileReader(); rd.onload=()=>{ const img=new Image(); img.onload=()=>{ const sc=Math.min(1,1000/img.width); const c=document.createElement('canvas'); c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc); c.getContext('2d').drawImage(img,0,0,c.width,c.height); patrolPhotoData=c.toDataURL('image/jpeg',0.72); const b=$('pcPhotoPrev'); if(b)b.innerHTML='<figure><img src="'+patrolPhotoData+'" alt="巡邏相片預覽"><figcaption>異常現場相片</figcaption></figure>'; }; img.src=rd.result; }; rd.readAsDataURL(f); }
+function openPatrolCheck(routeId,cpIdx,preset){ patrolPhotoData="";
   const r=(state.patrolRoutes||[]).find(x=>x.id===routeId); if(!r) return;
   const cp=(r.checkpoints||[])[cpIdx]||{}; const cpName=cp.name||"", cpCode=cp.code||"";
   openModal(modalHead("巡更點打點")+'<div class="form-error" id="formError"></div>'+
     '<p><strong>📍 '+esc(cpName)+'</strong>'+(cpCode?"（"+esc(cpCode)+"）":"")+' · '+esc(site(r.siteId).name)+'</p>'+
     '<label class="field">狀態<select id="pcStatus"><option value="ok"'+(preset==="abnormal"?"":" selected")+'>✅ 正常</option><option value="abnormal"'+(preset==="abnormal"?" selected":"")+'>⚠️ 異常</option></select></label>'+
     '<label class="field">備註<textarea id="pcNote" placeholder="異常請寫明情況"></textarea></label>'+
+    '<div class="field"><span>現場相片（異常打點必須拍照）</span><div class="btn-row">'+
+    '<label class="btn secondary small-btn" style="cursor:pointer">📷 拍攝相片<input type="file" accept="image/*" capture="environment" style="display:none" onchange="pickPatrolPhoto(this)"></label>'+
+    '<label class="btn secondary small-btn" style="cursor:pointer">🖼️ 選擇檔案<input type="file" accept="image/*" style="display:none" onchange="pickPatrolPhoto(this)"></label>'+
+    '</div><div class="photo-preview" id="pcPhotoPrev"></div></div>'+
     '<div class="btn-row"><button class="btn" onclick="savePatrolCheck(\''+routeId+'\','+cpIdx+')">✅ 確認打點</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
@@ -6463,8 +6535,10 @@ async function quickPatrolCheck(routeId,cpIdx,method){
   const cp=(r.checkpoints||[])[cpIdx]||{};
   const _note=method==="nfc"?tr('guard.nfcNote'):method==="qr"?tr('guard.qrNote'):"正常，沒有異常。";
   if(MODE==="demo"){ state.patrolRecords.unshift({id:"PREC"+Date.now(),routeId,siteId:r.siteId,profileId:me().id,checkpointName:cp.name||"",checkpointCode:cp.code||"",status:"ok",note:_note,recordedAt:todayStr()+" "+nowTime()}); guardDemoSave(); toast("已快速打點（示範模式）。"); return; }
-  const {error}=await sb.from("patrol_records").insert({route_id:routeId,site_id:r.siteId,profile_id:me().id,checkpoint_name:cp.name||"",checkpoint_code:cp.code||"",status:"ok",note:_note});
-  if(error){ cloudFail(error); return; } await refreshCloud(); toast("已快速打點。");
+  const _payload={route_id:routeId,site_id:r.siteId,profile_id:me().id,checkpoint_name:cp.name||"",checkpoint_code:cp.code||"",status:"ok",note:_note};
+  if(!navigator.onLine){ queueOfflineAction("patrol_records",_payload,"巡邏打點"); render(); return; }
+  const {error}=await sb.from("patrol_records").insert(_payload);
+  if(error){ if(/fetch|network/i.test(error.message||"")){ queueOfflineAction("patrol_records",_payload,"巡邏打點"); render(); return; } cloudFail(error); return; } await refreshCloud(); toast("已快速打點。");
 }
 /* ---------- 巡邏點 NFC（Web NFC，Android Chrome）+ QR 後備 ----------
    標籤內容：2519culture:patrol:v1:<routeId>:<checkpointCode>
@@ -6580,10 +6654,26 @@ async function startPatrolQr(expectRouteId,expectCpIdx){
 async function savePatrolCheck(routeId,cpIdx){
   const r=(state.patrolRoutes||[]).find(x=>x.id===routeId);
   const cp=(r.checkpoints||[])[cpIdx]||{}; const cpName=cp.name||"", cpCode=cp.code||"";
-  if($("pcStatus").value==="abnormal"&&!$("pcNote").value.trim()){ formError("異常打點請寫明情況，方便主管跟進。"); return; }
-  await guardInsert("patrol_records",
-    {route_id:routeId,site_id:r.siteId,profile_id:me().id,checkpoint_name:cpName,checkpoint_code:cpCode,status:$("pcStatus").value,note:$("pcNote").value.trim()},
-    "patrolRecords",{id:"PREC"+Date.now(),routeId,siteId:r.siteId,profileId:me().id,checkpointName:cpName,checkpointCode:cpCode,status:$("pcStatus").value,note:$("pcNote").value.trim(),recordedAt:todayStr()+" "+nowTime()});
+  const status=$("pcStatus").value, note=$("pcNote").value.trim();
+  if(status==="abnormal"&&!note){ formError("異常打點請寫明情況，方便主管跟進。"); return; }
+  if(status==="abnormal"&&!patrolPhotoData){ formError("⚠️ 異常打點必須拍照，請點擊「📷 拍攝相片」。"); return; }
+  let photoPaths=[];
+  if(MODE==="cloud"&&patrolPhotoData&&navigator.onLine){
+    try{ const blob=await (await fetch(patrolPhotoData)).blob();
+      const path=(cloudProfile.companyId||"company")+"/"+me().id+"/patrol-"+Date.now()+".jpg";
+      const {error:upErr}=await sb.storage.from("guard-photos").upload(path,blob,{contentType:"image/jpeg",upsert:false});
+      if(upErr) throw upErr; photoPaths=[path];
+    }catch(e){ formError("相片上傳失敗，請檢查網絡後再試："+sbErrorMsg(e)); return; }
+  }
+  const ok=await guardInsert("patrol_records",
+    {route_id:routeId,site_id:r.siteId,profile_id:me().id,checkpoint_name:cpName,checkpoint_code:cpCode,status,note,photo_paths:photoPaths},
+    "patrolRecords",{id:"PREC"+Date.now(),routeId,siteId:r.siteId,profileId:me().id,checkpointName:cpName,checkpointCode:cpCode,status,note,photoPaths:patrolPhotoData?[patrolPhotoData]:[],recordedAt:todayStr()+" "+nowTime()});
+  if(ok&&status==="abnormal"){
+    if(MODE==="demo") notifyManagers(r.siteId,"⚠️ 巡邏異常",cpName+"："+note,"guard","");
+    else if(navigator.onLine){ const mgrs=state.people.filter(x=>["director","management","supervisor"].includes(x.role)&&x.isActive!==false&&x.id!==me().id);
+      for(const m of mgrs){ try{ await sb.from("notifications").insert({recipient_id:m.id,page:"guard",title:"⚠️ 巡邏異常",body:cpName+"（"+site(r.siteId).name+"）："+note}); }catch(e){} } }
+  }
+  patrolPhotoData="";
 }
 function openVisitor(){
   openModal(modalHead("登記訪客")+'<div class="form-error" id="formError"></div>'+
@@ -8570,6 +8660,8 @@ function openAssign(taskId){
     '<label class="field">優先級<select id="asPri">'+Object.keys(PRIORITY).map(k=>
       '<option value="'+k+'"'+((t?t.priority:"normal")===k?" selected":"")+">"+PRIORITY[k]+"</option>").join("")+"</select></label>"+
     '<label class="field">工作描述<textarea id="asDesc" placeholder="工作內容、標準及注意事項">'+(t?esc(t.desc):"")+"</textarea></label>"+
+    (!t?'<label class="field">🔁 定期工單<select id="asRepeat"><option value="none">不重複（單次）</option><option value="daily">每日</option><option value="weekly">每週</option><option value="monthly">每月</option></select></label>'+
+    '<label class="field">重複至日期<input type="date" id="asRepeatUntil" value="'+dstr(addDays(new Date(),30))+'"><span class="small">選擇每日／每週／每月時，系統會自動建立至此日期的工單（最多 60 張）。</span></label>':"")+
     '<div class="field"><span>派工相片（可多張，給員工看現場情況）</span><div class="btn-row">'+
     '<label class="btn secondary" style="cursor:pointer">📷 拍攝相片'+
     '<input type="file" id="asPhotosCam" accept="image/*" capture="environment" multiple style="display:none"></label>'+
@@ -8578,6 +8670,14 @@ function openAssign(taskId){
     "</div></div>"+
     '<div class="btn-row"><button class="btn" onclick="submitAssign('+(t?"'"+t.id+"'":"null")+')">📤 '+(t?"確認分派":"派工並通知員工")+"</button>"+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
+}
+function recurrenceDates(start,rule,until){
+  if(!rule||rule==="none") return [start];
+  const out=[]; let d=new Date(start+"T12:00:00"); const end=new Date((until||start)+"T12:00:00"); const origDay=d.getDate();
+  while(d<=end&&out.length<60){ out.push(dstr(d));
+    if(rule==="daily") d=addDays(d,1); else if(rule==="weekly") d=addDays(d,7);
+    else { d=new Date(d.getFullYear(),d.getMonth()+1,1,12); const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(); d.setDate(Math.min(origDay,last)); } }
+  return out.length?out:[start];
 }
 async function submitAssign(taskId){
   const title = $("asTitle").value.trim(), date = $("asDate").value, time = $("asTime").value;
@@ -8596,10 +8696,15 @@ async function submitAssign(taskId){
       const {error} = await sb.from("work_orders").update(payload).eq("id",taskId);
       if(error){ cloudFail(error); return; }
     }else{
-      const {data, error} = await sb.from("work_orders")
-        .insert(Object.assign({created_by:me().id}, payload)).select("id").single();
+      const rule=($("asRepeat")||{}).value||"none", until=($("asRepeatUntil")||{}).value||date;
+      if(rule!=="none"&&until<date){ formError("重複至日期不可以早於工單日期。"); return; }
+      const dates=recurrenceDates(date,rule,until);
+      const rows=dates.map((d,i)=>Object.assign({created_by:me().id},payload,{work_date:d,recurrence_rule:rule,recurrence_until:rule==="none"?null:until}));
+      const {data, error} = await sb.from("work_orders").insert(rows).select("id");
       if(error){ cloudFail(error); return; }
-      orderId = data.id;
+      orderId = data[0].id;
+      if(data.length>1){ try{ await sb.from("work_orders").update({recurrence_parent_id:orderId}).in("id",data.map(x=>x.id)); }catch(e){} }
+      payload._count=data.length;
     }
     if(files.length){
       try{
@@ -8619,7 +8724,7 @@ async function submitAssign(taskId){
       }catch(e){ console.error(e); toast("工單已派，但相片上傳失敗，請再試分派時補上。","error"); }
     }
     closeModal(); await refreshCloud();
-    toast("已派工，對方會收到通知。");
+    toast(payload._count>1?"🔁 已建立 "+payload._count+" 張定期工單，對方會收到通知。":"已派工，對方會收到通知。");
     return;
   }
   const assigneeId = $("asPerson").value;
@@ -8630,40 +8735,76 @@ async function submitAssign(taskId){
       date, time, priority:$("asPri").value, desc:$("asDesc").value.trim(), status:"pending_accept"});
     addTimeline(t,"已分派給 "+person(assigneeId).name);
   }else{
-    state.counters.task++;
-    t = { id:"T"+String(state.counters.task).padStart(2,"0"), title, type:$("asType").value,
-      siteId:$("asSite").value, assigneeId, date, time, priority:$("asPri").value,
-      status:"pending_accept", desc:$("asDesc").value.trim(), special:"",
-      beforePhoto:"", afterPhoto:"", reportDesc:"", abnormalNote:"", reviewNote:"",
-      createdBy:me().id, timeline:[{at:todayStr()+" "+nowTime(), by:me().name, text:"派工給 "+person(assigneeId).name}] };
-    state.tasks.push(t);
+    const rule=($("asRepeat")||{}).value||"none", until=($("asRepeatUntil")||{}).value||date;
+    if(rule!=="none"&&until<date){ formError("重複至日期不可以早於工單日期。"); return; }
+    const dates=recurrenceDates(date,rule,until);
+    dates.forEach(d=>{ state.counters.task++;
+      const nt={ id:"T"+String(state.counters.task).padStart(2,"0"), title, type:$("asType").value,
+        siteId:$("asSite").value, assigneeId, date:d, time, priority:$("asPri").value,
+        status:"pending_accept", desc:$("asDesc").value.trim(), special:"",
+        beforePhoto:"", afterPhoto:"", reportDesc:"", abnormalNote:"", reviewNote:"",
+        recurrenceRule:rule, recurrenceUntil:rule==="none"?"":until,
+        createdBy:me().id, timeline:[{at:todayStr()+" "+nowTime(), by:me().name, text:"派工給 "+person(assigneeId).name+(rule!=="none"?"（定期工單）":"")}] };
+      state.tasks.push(nt); if(!t)t=nt; });
+    t._count=dates.length;
   }
   notify(assigneeId,"新工單指派","「"+title+"」已指派給你，"+date+" "+time+" 於"+site(t.siteId).name+"。","tasks",t.id);
   save(); closeModal(); render();
-  toast("已派工給 "+person(assigneeId).name+"，對方會收到通知。");
+  toast(t._count>1?"🔁 已建立 "+t._count+" 張定期工單給 "+person(assigneeId).name+"。":"已派工給 "+person(assigneeId).name+"，對方會收到通知。");
 }
 
-/* ---------- 排程週曆 ---------- */
+/* ---------- 工作排程月曆 ---------- */
+function schedMonthBase(){ const now=new Date(); return new Date(now.getFullYear(),now.getMonth()+(ui.schedMonthOffset||0),1); }
 function viewSchedule(){
-  const monday = addDays(new Date(), -((new Date().getDay()+6)%7));
-  const scopePeople = scopedPeople().map(p=>p.id);
-  let h = "<h1>排程（本週）</h1>"+
-    '<p class="muted">'+fmtDate(dstr(monday))+" 至 "+fmtDate(dstr(addDays(monday,6)))+"</p>"+
-    '<div class="btn-row"><button class="btn" onclick="openScheduleForm()">➕ 新增排程</button></div>'+
-    '<div class="week" style="margin-top:.8rem">';
-  for(let i=0;i<7;i++){
-    const d = addDays(monday,i), ds = dstr(d);
-    const items = scopedSchedules().filter(s=>s.date===ds)
-      .sort((a,b)=>a.start.localeCompare(b.start));
-    h += '<section class="day-col'+(ds===todayStr()?" today":"")+'"><h3>'+(ds===todayStr()?"今天 · ":"")+
-      (d.getMonth()+1)+"月"+d.getDate()+"日（星期"+WEEKDAYS[d.getDay()]+"）</h3>"+
-      (items.length ? items.map(s=>'<div class="sched-item"><strong>'+esc(person(s.personId)?person(s.personId).name:"—")+
-        "</strong><br>"+s.start+"–"+s.end+"<br>"+esc(s.title)+'<br><span class="small">📍 '+esc(site(s.siteId).name)+"</span></div>").join("")
-        : '<p class="small">沒有排程</p>')+"</section>";
+  if(ui.schedView===undefined) ui.schedView="month";
+  if(!ui.schedDate) ui.schedDate=todayStr();
+  const _dept=isCompanyRole()?(ui.schedDept||myDepartment()):myDepartment();
+  const people=scopedPeople().filter(p=>departmentOfRole(p.role)===_dept);
+  const personOpts='<option value="all">全部人員</option>'+people.map(p=>'<option value="'+p.id+'"'+(ui.schedPerson===p.id?" selected":"")+'>'+esc(p.name)+'</option>').join("");
+  const siteOpts='<option value="all">全部站點</option>'+visibleSites().map(x=>'<option value="'+x.id+'"'+(ui.schedSite===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("");
+  const all=deptSchedules().filter(x=>(!ui.schedPerson||ui.schedPerson==="all"||x.personId===ui.schedPerson)&&(!ui.schedSite||ui.schedSite==="all"||x.siteId===ui.schedSite));
+  const itemHtml=s=>'<div class="sched-item"><strong>'+esc(person(s.personId)?person(s.personId).name:"—")+'</strong> '+s.start+"–"+s.end+"<br>"+esc(s.title)+'<br><span class="small">📍 '+esc(site(s.siteId).name)+"</span></div>";
+  let h="<h1>🗓️ 工作排程</h1>"+
+    '<p class="muted">🏢 '+esc(_dept)+'月曆 · 只顯示自己部門排程</p>'+
+    (isCompanyRole()?'<div class="toolbar"><select aria-label="部門" onchange="ui.schedDept=this.value;ui.schedPerson=\'all\';render()">'+["管理部","清潔部","保安部","人事部","物資部","維修部"].map(d=>'<option value="'+d+'"'+(_dept===d?" selected":"")+'>'+d+'</option>').join("")+'</select></div>':"")+
+    '<div class="btn-row"><button class="btn '+(ui.schedView==="month"?"":"secondary")+'" onclick="ui.schedView=\'month\';render()">📅 月曆</button>'+
+    '<button class="btn '+(ui.schedView==="week"?"":"secondary")+'" onclick="ui.schedView=\'week\';render()">週曆</button>'+
+    '<button class="btn" onclick="openScheduleForm(ui.schedDate)">➕ 新增排程</button></div>'+
+    '<div class="toolbar"><select aria-label="人員篩選" onchange="ui.schedPerson=this.value;render()">'+personOpts+'</select>'+
+    '<select aria-label="站點篩選" onchange="ui.schedSite=this.value;render()">'+siteOpts+'</select></div>';
+  if(ui.schedView==="week"){
+    const monday=addDays(new Date(),-((new Date().getDay()+6)%7));
+    h+='<p class="muted">'+fmtDate(dstr(monday))+" 至 "+fmtDate(dstr(addDays(monday,6)))+'</p><div class="week">';
+    for(let i=0;i<7;i++){ const d=addDays(monday,i),ds=dstr(d);
+      const items=all.filter(x=>x.date===ds).sort((a,b)=>a.start.localeCompare(b.start));
+      h+='<section class="day-col'+(ds===todayStr()?" today":"")+'" onclick="ui.schedDate=\''+ds+'\';render()"><h3>'+(ds===todayStr()?"今天 · ":"")+(d.getMonth()+1)+"月"+d.getDate()+"日（星期"+WEEKDAYS[d.getDay()]+"）</h3>"+
+        (items.length?items.map(itemHtml).join(""):'<p class="small">沒有排程</p>')+"</section>"; }
+    h+="</div>";
+  }else{
+    const base=schedMonthBase(), y=base.getFullYear(), m=base.getMonth();
+    const firstDow=(new Date(y,m,1).getDay()+6)%7; /* 星期一為首 */
+    const start=addDays(new Date(y,m,1),-firstDow);
+    h+='<div class="btn-row" style="align-items:center;justify-content:space-between"><button class="btn secondary" onclick="ui.schedMonthOffset=(ui.schedMonthOffset||0)-1;render()">◀ 上月</button>'+
+      '<strong style="font-size:1.15rem">'+y+"年"+(m+1)+'月</strong>'+
+      '<span><button class="btn secondary" onclick="ui.schedMonthOffset=0;ui.schedDate=todayStr();render()">今天</button> '+
+      '<button class="btn secondary" onclick="ui.schedMonthOffset=(ui.schedMonthOffset||0)+1;render()">下月 ▶</button></span></div>'+
+      '<p class="small">點擊日期查看當日排程，再點擊「新增排程」即可為該日輸入班次。</p><div class="month-cal">'+
+      ["一","二","三","四","五","六","日"].map(d=>'<div class="dow">星期'+d+'</div>').join("");
+    for(let i=0;i<42;i++){ const d=addDays(start,i),ds=dstr(d);
+      const items=all.filter(x=>x.date===ds).sort((a,b)=>a.start.localeCompare(b.start));
+      h+='<div class="month-day'+(d.getMonth()!==m?" other":"")+(ds===todayStr()?" today":"")+(ds===ui.schedDate?" selected":"")+'" onclick="ui.schedDate=\''+ds+'\';render()" role="button" tabindex="0" aria-label="'+ds+'">'+
+        '<span class="dnum">'+d.getDate()+'</span>'+(items.length?' <span class="badge">'+items.length+'</span>':"")+
+        items.slice(0,3).map(x=>'<div class="month-ev">'+x.start+" "+esc(person(x.personId)?person(x.personId).name:"")+" "+esc(x.title)+'</div>').join("")+
+        (items.length>3?'<div class="small">+'+(items.length-3)+' 項</div>':"")+'</div>'; }
+    h+="</div>";
   }
-  return h + "</div>";
+  const dayItems=all.filter(x=>x.date===ui.schedDate).sort((a,b)=>a.start.localeCompare(b.start));
+  h+='<div class="card" style="margin-top:.8rem"><h3>📅 '+esc(ui.schedDate)+' 排程（'+dayItems.length+' 項）</h3>'+
+    (dayItems.length?dayItems.map(itemHtml).join(""):'<p class="small">當日沒有排程。</p>')+
+    '<div class="btn-row"><button class="btn" onclick="openScheduleForm(ui.schedDate)">➕ 為這天新增排程</button></div></div>';
+  return h;
 }
-function openScheduleForm(){
+function openScheduleForm(dateStr){
   const staff = scopedPeople().filter(p=>!["director"].includes(p.role));
   openModal(modalHead("新增排程")+
     '<div class="form-error" id="formError"></div>'+
@@ -8671,7 +8812,7 @@ function openScheduleForm(){
       '<option value="'+p.id+'">'+esc(p.name)+"（"+roleLabel(p.role)+"）</option>").join("")+"</select></label>"+
     '<label class="field">站點<select id="scSite">'+visibleSites().map(s=>
       '<option value="'+s.id+'">'+esc(s.name)+"</option>").join("")+"</select></label>"+
-    '<label class="field">日期 <span class="req">*</span><input type="date" id="scDate" value="'+todayStr()+'"></label>'+
+    '<label class="field">日期 <span class="req">*</span><input type="date" id="scDate" value="'+(dateStr||todayStr())+'"></label>'+
     '<label class="field">開始時間 <span class="req">*</span><input type="time" id="scStart" value="08:00"></label>'+
     '<label class="field">結束時間 <span class="req">*</span><input type="time" id="scEnd" value="17:00"><span class="small">夜更跨日可填翌日時間，例如 19:00–07:00</span></label>'+
     '<label class="field">班次／工作名稱 <span class="req">*</span><input type="text" id="scTitle" placeholder="例如：早班 — 大堂及洗手間"></label>'+
@@ -9177,8 +9318,16 @@ function printDocument(id,sel){
 function viewNotifications(){
   const list = myNotifications();
   const unread = list.filter(n=>!n.read).length;
+  const _pushState=("Notification" in window)?Notification.permission:"unsupported";
+  const _q=offlineQueue();
   let h = "<h1>通知中心</h1>"+
     '<p class="muted">未讀通知 '+unread+" 則。點擊通知可直達相關工單或頁面。</p>"+
+    '<div class="card"><h3>🔔 手機推送通知</h3><p class="small">'+(_pushState==="granted"?(pushPrefs().enabled===false?"已授權但已暫停推送。":"已開啟：新工單、事故、審批等重要通知會彈出到手機。"):_pushState==="denied"?"瀏覽器已封鎖通知，請在網站設定允許通知後再開啟。":"開啟後，重要通知會彈出到手機（需允許瀏覽器通知）。")+'</p><div class="btn-row">'+
+    (_pushState!=="granted"?'<button class="btn" onclick="enablePushNotifications()">🔔 開啟推送通知</button>':
+      (pushPrefs().enabled===false?'<button class="btn" onclick="togglePushNotifications(true)">🔔 恢復推送</button>':'<button class="btn secondary" onclick="togglePushNotifications(false)">暫停推送</button>'))+
+    '</div></div>'+
+    '<div class="card"><h3>📴 離線同步</h3><p class="small">'+(_q.length?"有 "+_q.length+" 項離線資料待同步（"+_q.map(x=>esc(x.label)).join("、")+"）。":"沒有待同步資料。沒有網絡時打卡、巡邏、訪客、事故等會先存在手機，恢復網絡自動上傳。")+'</p>'+
+    (_q.length?'<div class="btn-row"><button class="btn" onclick="flushOfflineQueue()">🔄 立即同步</button></div>':"")+'</div>'+
     (unread?'<div class="btn-row"><button class="btn secondary" onclick="markAllRead()">✓ 全部標記已讀</button></div>':"");
   h += list.length ? '<div class="grid cards" style="margin-top:.8rem">'+list.map(n=>
     '<article class="card notif'+(n.read?"":" unread")+'" onclick="openNotification(\''+n.id+'\')" tabindex="0" role="button">'+
@@ -9742,7 +9891,7 @@ async function loadCloudData(){
     kb: sb.from("kb_articles").select("*").order("code"),
     kbReads: sb.from("kb_reads").select("*"),
     documents: sb.from("documents").select("*").order("name"),
-    schedules: sb.from("schedules").select("*").gte("work_date",dstr(monday)).lte("work_date",dstr(addDays(monday,6))),
+    schedules: sb.from("schedules").select("*").gte("work_date",dstr(addDays(new Date(),-92))).lte("work_date",dstr(addDays(new Date(),184))).order("work_date").limit(3000),
     requests: sb.from("queue_items").select("*").order("created_at",{ascending:false}).limit(100),
     permissions: sb.from("permissions").select("*"),
     safetyInspections: sb.from("safety_inspections").select("*").order("inspection_date",{ascending:false}).limit(200),
@@ -9813,7 +9962,7 @@ async function loadCloudData(){
       assigneeId:t.assignee_id, createdBy:t.created_by||null, date:t.work_date, time:(t.start_time||"").slice(0,5)||"--:--",
       priority:t.priority, status:t.status, desc:t.description||"", special:t.special||"",
       beforePhoto:"", afterPhoto:"", beforePhotoPath:t.before_photo_path||"", afterPhotoPath:t.after_photo_path||"", dispatchPhotoPaths:t.dispatch_photo_paths||[],
-      reportDesc:t.report_desc||"",clientRating:t.client_rating||null,clientComment:t.client_comment||"", abnormalNote:t.abnormal_note||"", reviewNote:t.review_note||"",
+      reportDesc:t.report_desc||"",recurrenceRule:t.recurrence_rule||"none",recurrenceUntil:t.recurrence_until||"",clientRating:t.client_rating||null,clientComment:t.client_comment||"", abnormalNote:t.abnormal_note||"", reviewNote:t.review_note||"",
       timeline: events.filter(e=>e.work_order_id===t.id).map(e=>({
         at:fmtStamp(e.created_at), by:nameOf(e.actor_id),
         text: e.event_type==="created" ? "工單建立，狀態："+(STATUS[e.to_status]||e.to_status)
@@ -9949,7 +10098,7 @@ async function enterCloud(user){
         '<button class="btn warn" onclick="logoutCloud()">登出</button></div></div></div>';
       return;
     }
-    subscribeRealtime();
+    subscribeRealtime(); flushOfflineClock(); flushOfflineQueue();
     toast("歡迎回來，"+me().name+"（"+roleLabel(me().role)+"）");
     maybeShowInstallPrompt(); /* iOS 登入後提示加入主畫面；Android 有一鍵安裝掣 */
     if(!cloudProfile.siteId && ROLES[cloudProfile.role].scope!=="company")
@@ -9984,6 +10133,7 @@ function subscribeRealtime(){
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",
         filter:"recipient_id=eq."+cloudUser.id}, payload=>{
           toast("🔔 "+((payload.new&&payload.new.title)||"有新通知"));
+          showSystemNotification((payload.new&&payload.new.title)||"2519 Culture",(payload.new&&payload.new.body)||"有新通知",(payload.new&&payload.new.page)||"notifications");
           refreshCloudSoon();
         })
       .on("postgres_changes",{event:"*",schema:"public",table:"work_orders"}, ()=>refreshCloudSoon())
@@ -10052,7 +10202,7 @@ initApp();
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js?v=20261212-3", {updateViaCache:"none"}).then(reg => {
+    navigator.serviceWorker.register("sw.js?v=20261213-4", {updateViaCache:"none"}).then(reg => {
       reg.update().catch(()=>{}); /* 每次開都立即查新版，不要等 30 分鐘 */
       const promptUpdate = () => {
         if (document.getElementById("swUpdateBar")) return;
@@ -10084,8 +10234,8 @@ if ("serviceWorker" in navigator) {
         /* 新版 SW 接管 = 強制更新：自動 reload 一次取得最新版（session 內只一次，防 loop）；
            之前只彈提示，用戶手機舊快取會一直用舊版爆舊 bug */
         try{
-          if(!sessionStorage.getItem("xinfa-sw-reloaded-20261212-3")){
-            sessionStorage.setItem("xinfa-sw-reloaded-20261212-3","1");
+          if(!sessionStorage.getItem("xinfa-sw-reloaded-20261213-4")){
+            sessionStorage.setItem("xinfa-sw-reloaded-20261213-4","1");
             location.reload(); return;
           }
         }catch(e){}
