@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://2519culture.com/</loc>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://2519culture.com/?lang=zh-Hant"/>
@@ -19,12 +20,26 @@
   </url>
   <url>
     <loc>https://2519culture.com/app.html</loc>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://2519culture.com/landing.html</loc>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://2519culture.com/landing.html?lang=zh-Hant"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://2519culture.com/landing.html?lang=zh-Hans"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://2519culture.com/landing.html?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://2519culture.com/landing.html?lang=th"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://2519culture.com/landing.html?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://2519culture.com/landing.html?lang=fr"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://2519culture.com/landing.html?lang=id"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://2519culture.com/landing.html?lang=vi"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://2519culture.com/landing.html?lang=hi"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://2519culture.com/landing.html?lang=ar"/>
+    <xhtml:link rel="alternate" hreflang="ms" href="https://2519culture.com/landing.html?lang=ms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://2519culture.com/landing.html"/>
   </url>
 </urlset>
