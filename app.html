@@ -195,6 +195,7 @@ th{background:var(--teal-light);color:var(--navy)}
 .demo-entry{border:2px dashed #f2b705;background:#fffbe6;border-radius:14px;padding:1rem;margin-top:1.2rem;text-align:center}
 input[type=email],input[type=password]{width:100%;border:1px solid var(--border);border-radius:10px;padding:.58rem .7rem;background:#fff;color:var(--text)}
 footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);font-size:.82rem}
+[dir="rtl"] body{text-align:right}[dir="rtl"] .tbl th,[dir="rtl"] .tbl td{text-align:right}[dir="rtl"] input,[dir="rtl"] select,[dir="rtl"] textarea{text-align:right}[dir="rtl"] input[type="tel"],[dir="rtl"] input[type="email"],[dir="rtl"] input[type="number"]{direction:ltr;text-align:left}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 </head>
@@ -309,9 +310,10 @@ const TASK_TYPES = ["日常清潔","站點任務","物資巡查","安全巡查",
 
 /* ---------- 日期工具 ---------- */
 function dstr(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
-function todayStr(){ return dstr(new Date()); }
+function companyTz(){ try{return (typeof state!=="undefined"&&state&&state.company&&state.company.timezone)||Intl.DateTimeFormat().resolvedOptions().timeZone;}catch(e){return undefined;} }
+function todayStr(){ try{return new Intl.DateTimeFormat("en-CA",{timeZone:companyTz(),year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return dstr(new Date());} }
 function addDays(base,n){ const d=new Date(base); d.setDate(d.getDate()+n); return d; }
-function nowTime(){ const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+function nowTime(){ try{return new Intl.DateTimeFormat("en-GB",{timeZone:companyTz(),hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date());}catch(e){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");} }
 function fmtDate(s){
   if(!s) return "—";
   const p=s.split("-"); if(p.length!==3) return s;
@@ -889,34 +891,54 @@ const LANG_LOCALE = {'zh-Hant':'zh-HK','zh-Hans':'zh-CN',en:'en-GB',th:'th-TH',e
            maternity 產假；overtime 加班倍率；leaveSuggest 假期建議值
    ============================================================ */
 const COUNTRY_PACKS = {
- HK:{name:'香港 Hong Kong',currency:'HKD',symbol:'$',timezone:'Asia/Hong_Kong',defaultLang:'zh-Hant',
+ HK:{name:'香港 Hong Kong',currency:'HKD',symbol:'$',timezone:'Asia/Hong_Kong',defaultLang:'zh-Hant',dial:'852',locale:'zh-HK',tax:'無銷售稅',weekend:'星期日（例假）',addressHint:'大廈/屋苑、街道、地區',
    social:{name:'強積金 MPF',employeeRate:0.05,employerRate:0.05,employeeFloor:7100,wageCap:30000},
    minWage:{amount:42.10,unit:'小時',note:'2025-05-01 起'},
    annualLeave:'按年資 7–14 日',maternity:'產假 14 星期（五分之四工資）· 侍產假 5 日',
    overtime:1.5,payslipLang:'繁體中文 / English',
    leaveSuggest:{annual:14,rest:52,personal:3},
    note:'散工/日薪可出支票、預設無強積金；受僱滿 60 日強積金一般仍須參加，連續性合約（4-1-8）有法定權益，請公司自行確認。'},
- TH:{name:'泰國 Thailand',currency:'THB',symbol:'฿',timezone:'Asia/Bangkok',defaultLang:'th',
+ TH:{name:'泰國 Thailand',currency:'THB',symbol:'฿',timezone:'Asia/Bangkok',defaultLang:'th',dial:'66',locale:'th-TH',tax:'VAT 7% 參考',weekend:'星期六、日',addressHint:'บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์',
    social:{name:'社保 Social Security',employeeRate:0.05,employerRate:0.05,employeeFloor:0,wageCap:15000},
    minWage:{amount:363,unit:'日',note:'約數，按府（จังหวัด）不同'},
    annualLeave:'年假起點 6 日（滿 1 年）',maternity:'產假 98 日',
    overtime:1.5,payslipLang:'ไทย / English',
    leaveSuggest:{annual:6,rest:52,personal:3},
    note:'社保供款工資上限 15,000 泰銖（僱員/僱主各最多 750 泰銖）。數字為參考值，請按泰國法例核實。'},
- SG:{name:'新加坡 Singapore',currency:'SGD',symbol:'S$',timezone:'Asia/Singapore',defaultLang:'en',
+ SG:{name:'新加坡 Singapore',currency:'SGD',symbol:'S$',timezone:'Asia/Singapore',defaultLang:'en',dial:'65',locale:'en-SG',tax:'GST 9% 參考',weekend:'星期六、日',addressHint:'Block, Street, Unit, Postal Code',
    social:{name:'公積金 CPF',employeeRate:0.20,employerRate:0.17,employeeFloor:0,wageCap:8000},
    minWage:{amount:0,unit:'',note:'無全國最低工資（清潔業有漸進式薪金 PWM）'},
    annualLeave:'年假起點 7 日',maternity:'產假 16 星期',
    overtime:1.5,payslipLang:'English',
    leaveSuggest:{annual:7,rest:52,personal:3},
    note:'CPF 比率為 55 歲以下簡化值（僱員 20% / 僱主 17%），實際按年齡/工資分級，請核實。'},
- MY:{name:'馬來西亞 Malaysia',currency:'MYR',symbol:'RM',timezone:'Asia/Kuala_Lumpur',defaultLang:'ms',
+ MY:{name:'馬來西亞 Malaysia',currency:'MYR',symbol:'RM',timezone:'Asia/Kuala_Lumpur',defaultLang:'ms',dial:'60',locale:'ms-MY',tax:'SST 參考',weekend:'星期六、日（部分州五、六）',addressHint:'No., Jalan, Taman, Bandar, Negeri, Poskod',
    social:{name:'公積金 EPF',employeeRate:0.11,employerRate:0.13,employerRateHigh:0.12,employerThreshold:5000,employeeFloor:0,wageCap:0},
    minWage:{amount:1700,unit:'月',note:'全國最低工資參考值'},
    annualLeave:'年假起點 8 日',maternity:'產假 98 日',
    overtime:1.5,payslipLang:'English / Bahasa Melayu',
    leaveSuggest:{annual:8,rest:52,personal:3},
-   note:'EPF 僱員 11% / 僱主 13%（工資 RM5,000 以下參考值），實際按工資級距，請核實。'}
+   note:'EPF 僱員 11% / 僱主 13%（工資 RM5,000 以下參考值），實際按工資級距，請核實。'},
+ ID:{name:'印尼 Indonesia',currency:'IDR',symbol:'Rp',timezone:'Asia/Jakarta',defaultLang:'id',dial:'62',locale:'id-ID',tax:'VAT/PPN 11% 參考',weekend:'星期六、日',addressHint:'Jalan, RT/RW, Kelurahan, Kecamatan, Kota, Provinsi, Kode Pos',
+   social:{name:'BPJS Ketenagakerjaan + Kesehatan',employeeRate:0.03,employerRate:0.0824,employeeFloor:0,wageCap:0},
+   minWage:{amount:0,unit:'月',note:'按省/市 UMP/UMK 不同，請填當地值'},annualLeave:'年假起點 12 日',maternity:'產假 3 個月起（條件按法例）',overtime:1.5,payslipLang:'Bahasa Indonesia / English',leaveSuggest:{annual:12,rest:52,personal:3},
+   note:'BPJS 各計劃比率/上限不同，此為簡化參考；印尼有多個時區（WIB/WITA/WIT），公司設定要揀正確時區。'},
+ VN:{name:'越南 Vietnam',currency:'VND',symbol:'₫',timezone:'Asia/Ho_Chi_Minh',defaultLang:'vi',dial:'84',locale:'vi-VN',tax:'VAT 10% 參考',weekend:'星期六、日',addressHint:'Số nhà, Đường, Phường/Xã, Quận/Huyện, Tỉnh/Thành phố',
+   social:{name:'BHXH/BHYT/BHTN 社會保險',employeeRate:0.105,employerRate:0.215,employeeFloor:0,wageCap:0},
+   minWage:{amount:0,unit:'月',note:'按地區 Region I–IV 不同，請填當地值'},annualLeave:'年假起點 12 日',maternity:'產假 6 個月',overtime:1.5,payslipLang:'Tiếng Việt / English',leaveSuggest:{annual:12,rest:52,personal:3},
+   note:'社保供款有工資上限及外籍員工差異，簡化參考，請核實。'},
+ ES:{name:'西班牙 Spain',currency:'EUR',symbol:'€',timezone:'Europe/Madrid',defaultLang:'es',dial:'34',locale:'es-ES',tax:'IVA 21% 參考',weekend:'星期六、日',addressHint:'Calle, Número, Piso, Código Postal, Ciudad, Provincia',
+   social:{name:'Seguridad Social',employeeRate:0.0648,employerRate:0.30,employeeFloor:0,wageCap:0},
+   minWage:{amount:1184,unit:'月',note:'SMI 參考（14 期）'},annualLeave:'年假 30 日曆日（約22工作日）',maternity:'產假/侍產假各 16 星期',overtime:1.5,payslipLang:'Español',leaveSuggest:{annual:22,rest:52,personal:3},
+   note:'社保僱主比率按合約/行業不同；西班牙有夏令時間，排班跨 DST 日要留意。'},
+ AE:{name:'阿聯酋 UAE',currency:'AED',symbol:'د.إ',timezone:'Asia/Dubai',defaultLang:'ar',dial:'971',locale:'ar-AE',tax:'VAT 5% 參考',weekend:'星期六、日',addressHint:'Building, Street, Area, Emirate, PO Box',
+   social:{name:'GPSSA（主要阿聯酋籍）/ 離職金 Gratuity',employeeRate:0.05,employerRate:0.125,employeeFloor:0,wageCap:0},
+   minWage:{amount:0,unit:'',note:'無全國最低工資'},annualLeave:'年假 30 日曆日',maternity:'產假 60 日',overtime:1.25,payslipLang:'العربية / English',leaveSuggest:{annual:30,rest:52,personal:3},
+   note:'外籍員工一般唔入 GPSSA，供款只作阿聯酋籍參考；齋戒月工時有特別規定。'},
+ SA:{name:'沙特 Saudi Arabia',currency:'SAR',symbol:'ر.س',timezone:'Asia/Riyadh',defaultLang:'ar',dial:'966',locale:'ar-SA',tax:'VAT 15% 參考',weekend:'星期五、六',addressHint:'Building, Street, District, City, Postal Code',
+   social:{name:'GOSI 社會保險',employeeRate:0.0975,employerRate:0.1175,employeeFloor:0,wageCap:45000},
+   minWage:{amount:4000,unit:'月',note:'沙特籍參考值'},annualLeave:'年假 21 日起（滿5年30日）',maternity:'產假 10 星期',overtime:1.5,payslipLang:'العربية / English',leaveSuggest:{annual:21,rest:52,personal:3},
+   note:'GOSI 沙特籍/外籍比率不同；週末星期五、六，齋戒月工時有特別規定。'}
 };
 function currentCompany(){ return (state && state.company) || null; }
 function countryPack(){
@@ -926,7 +948,7 @@ function countryPack(){
 function currencySymbol(){
   const c = currentCompany();
   const cur = (c && c.currency) || countryPack().currency;
-  return {HKD:'$',THB:'฿',USD:'US$',CNY:'¥',SGD:'S$',MYR:'RM'}[cur] || (cur+' ');
+  return {HKD:'$',THB:'฿',USD:'US$',CNY:'¥',SGD:'S$',MYR:'RM',IDR:'Rp',VND:'₫',EUR:'€',AED:'د.إ',SAR:'ر.س'}[cur] || (cur+' ');
 }
 Object.assign(I18N.th,{"只看":"ดูเฉพาะ","今日":"วันนี้","我的":"ของฉัน","顯示":"แสดง","已完成":"เสร็จแล้ว","標題":"หัวข้อ","搜尋標題":"ค้นหาหัวข้อ","全部狀態":"ทุกสถานะ","全部站點":"ทุกสถานที่","共":"ทั้งหมด","張":"ใบ","按優先級":"เรียงตามความสำคัญ","再按時間排序":"แล้วตามเวลา","點擊":"แตะ","查看詳情及操作":"ดูรายละเอียดและดำเนินการ","沒有符合條件的":"ไม่มีรายการที่ตรงเงื่อนไข","可以放寬篩選條件":"ลองผ่อนตัวกรอง","或清除搜尋字眼":"หรือล้างคำค้นหา","清除篩選":"ล้างตัวกรอง","篩選":"ตัวกรอง","條件":"เงื่อนไข","詳情":"รายละเอียด","操作":"ดำเนินการ","排序":"เรียงลำดับ","通知":"การแจ้งเตือน","星期六":"วันเสาร์","星期日":"วันอาทิตย์","星期一":"วันจันทร์","星期二":"วันอังคาร","星期三":"วันพุธ","星期四":"วันพฤหัสบดี","星期五":"วันศุกร์"});
 Object.assign(I18N.en,{"只看":"Only","今日":"Today","顯示":"Show","標題":"Title","搜尋標題":"Search title","全部狀態":"All Status","全部站點":"All Sites","按優先級":"by priority","再按時間排序":"then by time","點擊":"Tap","查看詳情及操作":"for details and actions","沒有符合條件的":"No matching","可以放寬篩選條件":"Try relaxing filters","或清除搜尋字眼":"or clear the search","清除篩選":"Clear Filters","篩選":"Filter","詳情":"Details","操作":"Actions","排序":"Sort"});
@@ -1856,7 +1878,7 @@ function serviceYears(hireDate){
 }
 function privOf(id){ return (state.employeePrivate||[]).find(x=>x.profileId===id)||{}; }
 function maskBank(a){ if(!a) return "—"; return a.length<=4?a:"****"+a.slice(-4); }
-function money(n){ return currencySymbol()+Number(n||0).toLocaleString("zh-HK",{maximumFractionDigits:0}); }
+function money(n){ const pack=countryPack(); const cur=(currentCompany()||{}).currency||pack.currency; try{return new Intl.NumberFormat(pack.locale||"en",{style:"currency",currency:cur,maximumFractionDigits:["IDR","VND"].includes(cur)?0:2}).format(Number(n||0));}catch(e){return currencySymbol()+Number(n||0).toLocaleString();} }
 function payrollFor(period){ return (state.payroll||[]).filter(r=>r.period===period); }
 function viewHRPayroll(){
   const m=me();
@@ -1879,7 +1901,7 @@ function viewHRPayroll(){
           (soc.employeeFloor?'，入息下限 '+currencySymbol()+soc.employeeFloor.toLocaleString():'')+
           (soc.wageCap?'，供款工資上限 '+currencySymbol()+soc.wageCap.toLocaleString():'')+'<br>'+
         '• 最低工資：'+(pack.minWage.amount?currencySymbol()+pack.minWage.amount.toLocaleString()+'/'+esc(pack.minWage.unit):'—')+'（'+esc(pack.minWage.note)+'）<br>'+
-        '• 加班倍率參考：×'+pack.overtime+' · 糧單語言：'+esc(pack.payslipLang)+'<br>')+
+        '• 加班倍率參考：×'+pack.overtime+' · 糧單語言：'+esc(pack.payslipLang)+'<br>'+(pack.tax?'• 稅務提示：'+esc(pack.tax)+'（報價/發票稅率請按當地法例設定）<br>':'')+(pack.weekend?'• 週末/休息：'+esc(pack.weekend)+' · 時區：'+esc(pack.timezone)+' · 電話國家碼：+'+esc(pack.dial||'')+'<br>':'')+(pack.addressHint?'• 地址格式：'+esc(pack.addressHint)+'<br>':''))+
     '• '+esc(pack.note)+
     '<br>• 以上為國家包參考值，公司可按當地法例調整，唔係法律意見。'+
     '</div></div>';
@@ -2926,7 +2948,7 @@ async function submitAddEmployee(){
     /* 用獨立 client 註冊新員工，唔影響你自己登入狀態 */
     const sb2 = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
       {auth:{persistSession:false, autoRefreshToken:false}});
-    const phoneDigits = phoneRaw.replace(/[^0-9]/g,"").replace(/^852(?=\d{8}$)/,"");
+    const _pid=normalizeLoginId(phoneRaw); const phoneDigits=_pid?_pid.phone:phoneRaw.replace(/[^0-9]/g,"");
     const {data, error} = await sb2.auth.signUp({email:id.email, password:tempPassword,
       options:{data:{name, phone:phoneDigits}}});
     if(error) throw error;
@@ -4819,7 +4841,7 @@ function tenderCalc(t){
     perSqft: t.areaSqft? (total/months)/t.areaSqft : null,
     headcount: d.staffLines.reduce((s,r)=>s+(r.count||0),0)};
 }
-function money(n){ return currencySymbol()+Math.round(n||0).toLocaleString("en-HK"); }
+function money(n){ const pack=countryPack(); const cur=(currentCompany()||{}).currency||pack.currency; try{return new Intl.NumberFormat(pack.locale||"en",{style:"currency",currency:cur,maximumFractionDigits:["IDR","VND"].includes(cur)?0:2}).format(Number(n||0));}catch(e){return currencySymbol()+Number(n||0).toLocaleString();} }
 /* ---------- 投標升級：儀表板/Bid-NoBid/對手/情景/生產率/合規/建議書 ---------- */
 const BID_SCORE_ITEMS=[["profit","利潤吸引力"],["competition","競爭優勢"],["manpower","人力供應"],["distance","距離便利"],["relationship","客戶關係"],["risk","風險可控"]];
 const COMPLIANCE_ITEMS=[["br","公司註冊證明"],["insurance","保險文件（僱員補償/公眾責任）"],["mpf","強積金記錄"],["cases","參考個案"],["price","報價表"],["sign","簽署及蓋章"],["licence","相關牌照/資歷"],["safety","安全計劃書"]];
@@ -5591,7 +5613,7 @@ async function saveCompanySettings(){
 /* PLAN_PRICE 已改為可編輯收費計劃表 PRICING */
 const PLAN_LABEL = {trial:"試用", basic:"基本版", pro:"專業版", enterprise:"企業版"};
 const MODULE_LABEL = {hr:"👥 人事/HR",materials:"🧴 物資",equipment:"🔧 設備",tender:"📑 投標",cost:"💰 成本分析",safety:"🦺 安全巡查",analytics:"📈 數據分析"};
-const DEFAULT_PRICING={stripePk:"pk_live_51Ulhci8UdkHe1OFu73T3IJQtHOqhhBsK25fFOQ4xwGO5bT795jMdFfk75snv7gCo8zarH3iXVi0ZqMzZA3b0qpQa00FIktWYMS",stripeLink:"https://buy.stripe.com/4gM28l6JAc2gg3r6XXdAk00",fpsId:"135153765",annualDiscount:0.8,fx:{HKD:1,THB:4.4,SGD:0.17,MYR:0.57,CNY:0.92,USD:0.13},backend:{plan:"free",photoGB:1,dataMB:500},plans:{
+const DEFAULT_PRICING={stripePk:"pk_live_51Ulhci8UdkHe1OFu73T3IJQtHOqhhBsK25fFOQ4xwGO5bT795jMdFfk75snv7gCo8zarH3iXVi0ZqMzZA3b0qpQa00FIktWYMS",stripeLink:"https://buy.stripe.com/4gM28l6JAc2gg3r6XXdAk00",fpsId:"135153765",annualDiscount:0.8,fx:{HKD:1,THB:4.4,SGD:0.17,MYR:0.57,CNY:0.92,USD:0.13,IDR:2050,VND:3250,EUR:0.12,AED:0.47,SAR:0.48},backend:{plan:"free",photoGB:1,dataMB:500},plans:{
  trial:{price:0,priceUSD:0,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"30天免費試用（全模組）"},
  basic:{price:30,priceUSD:4,maxEmployees:100,storageGB:5,modules:["hr","materials","equipment","safety","analytics"],desc:"打卡、工單、人事、物資"},
  pro:{price:50,priceUSD:6.5,maxEmployees:300,storageGB:20,modules:["hr","materials","equipment","tender","cost","safety","analytics"],desc:"全模組連成本分析同投標"},
@@ -5816,7 +5838,7 @@ function localMoneyNote(c,amount){ const cur=String((c&&(c.currency))||"HKD").to
   /* fx 以港幣為基準：1 HKD = fx[cur] 當地貨幣；美金結單先換返港幣再換當地 */
   const hkd=bill==="USD"?(fx.USD?amount/fx.USD:0):amount;
   const rate=fx[cur]; if(!hkd||!rate) return "";
-  const sym={THB:"฿",SGD:"S$",MYR:"RM",CNY:"¥",USD:"US$",HKD:"HK$"}[cur]||(cur+" ");
+  const sym={THB:"฿",SGD:"S$",MYR:"RM",CNY:"¥",USD:"US$",HKD:"HK$",IDR:"Rp",VND:"₫",EUR:"€",AED:"د.إ",SAR:"ر.س"}[cur]||(cur+" ");
   return ' <span class="small">（約 '+sym+Math.round(hkd*rate).toLocaleString()+'，匯率參考，正式以發票為準）</span>'; }
 function billingStatementHtml(c,emp,period,record){
   const st=statementFor(c.plan,emp,period,record,c);
@@ -7478,8 +7500,9 @@ function normalizeLoginId(raw){
   const v = (raw||"").trim();
   if(v.includes("@")) return {email:v.toLowerCase(), phone:""};
   let digits = v.replace(/[^0-9]/g,"");
-  if(digits.startsWith("852") && digits.length===11) digits = digits.slice(3);
-  if(digits.length < 8) return null;
+  if(v.startsWith("+")||digits.startsWith("00")) digits = digits.replace(/^00/,""); /* 國際格式保留國家碼，避免唔同國家同號撞帳戶 */
+  else if(digits.startsWith("852") && digits.length===11) digits = digits.slice(3); /* 香港舊帳戶兼容 */
+  if(digits.length < 8 || digits.length > 15) return null;
   return {email:digits+"@phone.cleanops.demo", phone:digits};
 }
 async function authLogin(){
