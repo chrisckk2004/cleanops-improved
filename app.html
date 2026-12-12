@@ -224,15 +224,7 @@ footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);fo
 .guard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .guard-kpis .card{margin-bottom:0;padding:.8rem}
 .guard-kpis .kpi-num{font-size:1.55rem}
-/* 保安工作台獨立 icon 卡 */
-.guard-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:.7rem 0}
-.guard-tab-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;min-height:5.2rem;padding:.7rem .35rem;border:1.5px solid var(--border);border-radius:16px;background:#f0fdf4;color:#166534;font:inherit;font-weight:700;font-size:.92rem;cursor:pointer;text-align:center;overflow-wrap:anywhere;transition:transform .15s,box-shadow .15s,background .15s}
-.guard-tab-card .ico{font-size:1.85rem;line-height:1.1}
-.guard-tab-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(22,101,52,.16)}
-.guard-tab-card.active{background:linear-gradient(135deg,#22c55e,#15803d);border-color:#15803d;color:#fff;box-shadow:0 8px 18px rgba(21,128,61,.28)}
-.guard-tab-card:focus-visible{outline:3px solid #86efac;outline-offset:2px}
-@media(min-width:760px){.guard-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}}
-@media(max-width:380px){.guard-tab-card{min-height:4.7rem;font-size:.85rem}.guard-tab-card .ico{font-size:1.6rem}}
+/* 保安工作台 icon 已移到底部導覽（GUARD_TABS/goGuardTab） */
 @media(max-width:380px){.guard-kpis{grid-template-columns:1fr 1fr!important}.guard-page .card{padding:.85rem}}
 [dir="rtl"] body{text-align:right}[dir="rtl"] .tbl th,[dir="rtl"] .tbl td{text-align:right}[dir="rtl"] input,[dir="rtl"] select,[dir="rtl"] textarea{text-align:right}[dir="rtl"] input[type="tel"],[dir="rtl"] input[type="email"],[dir="rtl"] input[type="number"]{direction:ltr;text-align:left}
 </style>
@@ -899,6 +891,15 @@ function go(page){
 function goGuardVisitor(){
   if(!can("guard")){ toast("你目前的角色沒有此功能的權限","error"); return; }
   guardUI.tab="visitor"; guardUI.limit=10; currentPage="guard"; render();
+  window.scrollTo({top:0});
+}
+/* 保安工作台 icon 放底部導覽：全部/派更/緊急聯絡/巡邏/訪客/事故/交更/制服/牌照，
+   點擊即顯示有關工作分頁（guardUI.tab），唔使喺頁面入面搵卡 */
+const GUARD_TABS=[["all","🧭"],["shift","🗓️"],["emergency","☎️"],["patrol","🚶"],["visitor","🧑‍🤝‍🧑"],["incident","🚨"],["handover","🔄"],["uniform","👔"],["license","🪪"]];
+function goGuardTab(tab){
+  if(!can("guard")){ toast("你目前的角色沒有此功能的權限","error"); return; }
+  if(!GUARD_TABS.some(t=>t[0]===tab)) tab="all";
+  guardUI.tab=tab; guardUI.limit=10; currentPage="guard"; render();
   window.scrollTo({top:0});
 }
 function switchRole(role){
@@ -1760,7 +1761,12 @@ function render(){
   /* 底部導航：只顯示有權限的入口 */
   $("bottomWrap").style.display = "flex";
   $("bellBtn").style.display = can("notifications") ? "flex" : "none";
-  $("bottomNav").innerHTML = visiblePages().map(p=>{
+  const _guardNav=(isSecurityIndustry()&&can("guard"))?GUARD_TABS.map(t=>{
+    const _a=(currentPage==="guard"&&typeof guardUI!=="undefined"&&guardUI.tab===t[0]);
+    return '<button class="'+(_a?"active":"")+'" onclick="goGuardTab(\''+t[0]+'\')" aria-label="'+tr('guard.'+t[0])+'" aria-current="'+(_a?"page":"false")+'">'+
+      '<span class="ico" aria-hidden="true">'+t[1]+'</span>'+tr('guard.'+t[0])+'</button>';
+  }).join(""):"";
+  $("bottomNav").innerHTML = _guardNav + visiblePages().filter(p=>!(_guardNav&&(p==="guard"||p==="visitor"))).map(p=>{
     const badge = (p==="notifications" && unread) ? "（"+unread+"）" : "";
     const _active=(p===currentPage)||(p==="visitor"&&currentPage==="guard"&&typeof guardUI!=="undefined"&&guardUI.tab==="visitor");
     return '<button class="'+(_active?"active":"")+'" onclick="go(\''+p+'\')" aria-label="'+tr('nav.'+p)+'">'+
@@ -6226,9 +6232,7 @@ function viewGuard(){
     '<p class="small">'+tr('guard.intro')+(MODE==="demo"?tr('guard.demoIntro'):'')+'</p>'+
     (pendingAck?'<div class="alert warn">🔄 '+tr('guard.pendingAck').replace('{n}',pendingAck)+'</div>':"")+
     (highOpen?'<div class="alert warn">🚨 '+tr('guard.highOpen').replace('{n}',highOpen)+'</div>':"")+
-    '<div class="card"><h3>🧭 '+tr('guard.workbench')+'</h3><div class="guard-tabs" role="tablist" aria-label="'+esc(tr('guard.workbench'))+'">'+
-    [["all","🧭"],["shift","🗓️"],["emergency","☎️"],["patrol","🚶"],["visitor","🧑‍🤝‍🧑"],["incident","🚨"],["handover","🔄"],["uniform","👔"],["license","🪪"]]
-      .map(t=>'<button type="button" role="tab" aria-selected="'+(guardUI.tab===t[0])+'" class="guard-tab-card'+(guardUI.tab===t[0]?" active":"")+'" onclick="setGuardUI(\'tab\',\''+t[0]+'\')"><span class="ico" aria-hidden="true">'+t[1]+'</span><span>'+tr('guard.'+t[0])+'</span></button>').join("")+'</div>'+
+    '<div class="card"><h3>🧭 '+tr('guard.workbench')+' · '+tr('guard.'+guardUI.tab)+'</h3>'+
     '<label class="field">'+tr('guard.searchLabel')+'<input id="guardSearch" value="'+esc(guardUI.q)+'" placeholder="'+esc(tr('guard.searchPlaceholder'))+'" oninput="setGuardUI(\'q\',this.value)"></label>'+
     '<label class="field">'+tr('guard.site')+'<select onchange="setGuardUI(\'site\',this.value)"><option value="">'+tr('guard.allSites')+'</option>'+
     visibleSites().map(x=>'<option value="'+x.id+'"'+(guardUI.site===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
