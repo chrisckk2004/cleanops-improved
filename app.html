@@ -212,6 +212,19 @@ th{background:var(--teal-light);color:var(--navy)}
 .install-entry .btn{margin:.45rem 0 .2rem}
 input[type=email],input[type=password]{width:100%;border:1px solid var(--border);border-radius:10px;padding:.58rem .7rem;background:#fff;color:var(--text)}
 footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);font-size:.82rem}
+
+/* 保安工作台手機版面：防卡片重疊/文字遮擋 */
+.guard-page{min-width:0}
+.guard-page .card{margin-bottom:.8rem;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.guard-page .alert{overflow-wrap:anywhere;word-break:break-word}
+.guard-page .btn-row{flex-wrap:wrap}
+.guard-page .btn{max-width:100%;white-space:normal;text-align:center;justify-content:center}
+.guard-page article{min-width:0;overflow-wrap:anywhere}
+.guard-page .badge{white-space:normal}
+.guard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.guard-kpis .card{margin-bottom:0;padding:.8rem}
+.guard-kpis .kpi-num{font-size:1.55rem}
+@media(max-width:380px){.guard-kpis{grid-template-columns:1fr 1fr!important}.guard-page .card{padding:.85rem}}
 [dir="rtl"] body{text-align:right}[dir="rtl"] .tbl th,[dir="rtl"] .tbl td{text-align:right}[dir="rtl"] input,[dir="rtl"] select,[dir="rtl"] textarea{text-align:right}[dir="rtl"] input[type="tel"],[dir="rtl"] input[type="email"],[dir="rtl"] input[type="number"]{direction:ltr;text-align:left}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -6171,7 +6184,7 @@ function viewGuard(){
   const expiring=licenses.filter(x=>{const d=licenseDaysLeft(x.expiryDate);return d!==null&&d<=30;});
   const canEditRoute=isCompanyRole()||isSiteManagerRole();
   const canLicense=isCompanyRole()||isHrRole();
-  let h="<h1>🛡️ 保安巡邏</h1>"+
+  let h='<div class="guard-page"><h1>🛡️ 保安巡邏</h1>'+
     '<p class="small">派更、巡邏路線同巡更點打點、訪客登記、事故報告、交更記錄、制服裝備領還、緊急聯絡、保安員牌照到期提醒。'+
     (MODE==="demo"?'保安版示範數據（巡邏、訪客、事故、交更、牌照、制服、緊急聯絡）。':'')+'</p>'+
     (pendingAck?'<div class="alert warn">🔄 未確認交更 '+pendingAck+' 條，請接更同事確認。</div>':"")+
@@ -6187,7 +6200,7 @@ function viewGuard(){
     (expiring.length?'<div class="alert warn">⚠️ 牌照到期提醒：'+expiring.map(x=>esc(person(x.profileId)?person(x.profileId).name:"—")+" "+esc(x.licenseType)+"（"+(licenseDaysLeft(x.expiryDate)<0?"已逾期":licenseDaysLeft(x.expiryDate)+" 日後到期")+"）").join("、")+"</div>":"")+
     (abnormalToday.length?'<div class="alert warn">⚠️ 今日巡邏異常 '+abnormalToday.length+' 宗：'+abnormalToday.map(x=>esc(x.checkpointName)).join("、")+"</div>":"")+
     (overstay.length?'<div class="alert warn">⚠️ 訪客在場超過 8 小時：'+overstay.map(v=>esc(v.visitorName)).join("、")+"，請核實是否已離場。</div>":"")+
-    '<div class="grid cards">'+
+    '<div class="grid kpi guard-kpis">'+
     '<article class="card kpi"><div class="small">巡邏完成率</div><div class="kpi-num">'+patrolPct+'%</div><div class="small">今日打點 '+_cpDone+'／巡更點 '+_cpTotal+' · 路線 '+routes.length+'</div></article>'+
     '<article class="card kpi"><div class="small">在場訪客</div><div class="kpi-num">'+visitors.filter(v=>v.status==="in").length+'</div><div class="small">登記總數 '+visitors.length+'</div></article>'+
     '<article class="card kpi"><div class="small">未結事故</div><div class="kpi-num">'+incidents.filter(i=>i.status!=="closed").length+'</div><div class="small">事故總數 '+incidents.length+'</div></article>'+
@@ -6283,7 +6296,7 @@ function viewGuard(){
       '<button class="btn warn small-btn" onclick="deleteGuardRow(\'guard_licenses\',\''+x.id+'\')">刪除</button></div>':"")+'</article>';}).join("")
       :emptyState("🪪","暫時冇牌照記錄。"))+'</div>':"");
   if(Math.max(routes.length,visitors.length,incidents.length,handovers.length,uniforms.length,licenses.length,emergencies.length)>guardUI.limit) h+='<div class="btn-row"><button class="btn secondary" onclick="guardShowMore()">顯示更多</button></div>';
-  return h;
+  return h+'</div>';
 }
 function guardDemoSave(){ save(); render(); }
 async function guardInsert(table,payload,demoList,demoObj){
