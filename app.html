@@ -6195,7 +6195,8 @@ function exportGuardReport(sel){
 }
 function viewGuard(){
   if(["client","storekeeper"].includes(state.currentRole)) return emptyState("🔒",tr('guard.noPermission'));
-  const _f=list=>list.filter(x=>guardSiteMatch(x)&&guardMatch(x));
+  const _isAll=guardUI.tab==="all"; /* 非全部 icon：只顯示有關工作，唔顯示工作台搜尋/地盤/匯出同警示 */
+  const _f=list=>_isAll?list.filter(x=>guardSiteMatch(x)&&guardMatch(x)):list;
   const _desc=(a,b,k)=>String(b[k]||"").localeCompare(String(a[k]||""));
   const routes=_f(scopedBySite(state.patrolRoutes||[])), records=scopedBySite(state.patrolRecords||[]);
   const visitors=_f(scopedBySite(state.visitorLogs||[])).sort((a,b)=>_desc(a,b,"inAt"));
@@ -6229,7 +6230,7 @@ function viewGuard(){
       '<button class="btn secondary small-btn" onclick="uniformStatus(\''+x.id+'\',\'damaged\')">'+tr('guard.damaged')+'</button></div>':"")+'</article>').join("")
       :emptyState("👔",tr('guard.noUniform')))+'</div>':"");
   let h='<div class="guard-page"><h1>🛡️ '+tr('nav.guard')+'</h1>'+
-    '<p class="small">'+tr('guard.intro')+(MODE==="demo"?tr('guard.demoIntro'):'')+'</p>'+
+    (_isAll?'<p class="small">'+tr('guard.intro')+(MODE==="demo"?tr('guard.demoIntro'):'')+'</p>'+
     (pendingAck?'<div class="alert warn">🔄 '+tr('guard.pendingAck').replace('{n}',pendingAck)+'</div>':"")+
     (highOpen?'<div class="alert warn">🚨 '+tr('guard.highOpen').replace('{n}',highOpen)+'</div>':"")+
     '<div class="card"><h3>🧭 '+tr('guard.workbench')+' · '+tr('guard.'+guardUI.tab)+'</h3>'+
@@ -6237,11 +6238,11 @@ function viewGuard(){
     '<label class="field">'+tr('guard.site')+'<select onchange="setGuardUI(\'site\',this.value)"><option value="">'+tr('guard.allSites')+'</option>'+
     visibleSites().map(x=>'<option value="'+x.id+'"'+(guardUI.site===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></label>'+
     '<div class="btn-row"><button class="btn secondary" onclick="exportGuardReport()">📤 '+tr('guard.exportReport')+'</button></div>'+
-    ((guardUI.q||guardUI.site)&&!routes.length&&!visitors.length&&!incidents.length&&!handovers.length?emptyState("🔍",tr('guard.noMatch')):"")+'</div>'+uniformHtml+
-    (expiring.length?'<div class="alert warn">⚠️ '+tr('guard.licenseAlert')+expiring.map(x=>esc(person(x.profileId)?person(x.profileId).name:"—")+" "+esc(x.licenseType)+"（"+(licenseDaysLeft(x.expiryDate)<0?tr('guard.expired'):tr('guard.daysLeft').replace('{n}',licenseDaysLeft(x.expiryDate)))+"）").join("、")+"</div>":"")+
-    (abnormalToday.length?'<div class="alert warn">⚠️ '+tr('guard.patrolAbnormal').replace('{n}',abnormalToday.length)+abnormalToday.map(x=>esc(x.checkpointName)).join("、")+"</div>":"")+
-    (overstay.length?'<div class="alert warn">⚠️ '+tr('guard.overstayAlert')+overstay.map(v=>esc(v.visitorName)).join("、")+"</div>":"")+
-    (guardUI.tab==="all"?'<div class="grid kpi guard-kpis">'+
+    ((guardUI.q||guardUI.site)&&!routes.length&&!visitors.length&&!incidents.length&&!handovers.length?emptyState("🔍",tr('guard.noMatch')):"")+'</div>':"")+uniformHtml+
+    (_isAll&&expiring.length?'<div class="alert warn">⚠️ '+tr('guard.licenseAlert')+expiring.map(x=>esc(person(x.profileId)?person(x.profileId).name:"—")+" "+esc(x.licenseType)+"（"+(licenseDaysLeft(x.expiryDate)<0?tr('guard.expired'):tr('guard.daysLeft').replace('{n}',licenseDaysLeft(x.expiryDate)))+"）").join("、")+"</div>":"")+
+    (_isAll&&abnormalToday.length?'<div class="alert warn">⚠️ '+tr('guard.patrolAbnormal').replace('{n}',abnormalToday.length)+abnormalToday.map(x=>esc(x.checkpointName)).join("、")+"</div>":"")+
+    (_isAll&&overstay.length?'<div class="alert warn">⚠️ '+tr('guard.overstayAlert')+overstay.map(v=>esc(v.visitorName)).join("、")+"</div>":"")+
+    (_isAll?'<div class="grid kpi guard-kpis">'+
     '<article class="card kpi"><div class="small">'+tr('guard.patrolCompletion')+'</div><div class="kpi-num">'+patrolPct+'%</div><div class="small">'+tr('guard.todayCheckins').replace('{a}',_cpDone).replace('{b}',_cpTotal).replace('{c}',routes.length)+'</div></article>'+
     '<article class="card kpi"><div class="small">'+tr('guard.visitorsOnSite')+'</div><div class="kpi-num">'+visitors.filter(v=>v.status==="in").length+'</div><div class="small">'+tr('guard.visitorTotal').replace('{n}',visitors.length)+'</div></article>'+
     '<article class="card kpi"><div class="small">'+tr('guard.openIncidents')+'</div><div class="kpi-num">'+incidents.filter(i=>i.status!=="closed").length+'</div><div class="small">'+tr('guard.incidentTotal').replace('{n}',incidents.length)+'</div></article>'+
