@@ -378,7 +378,7 @@ const ROLE_PAGES = {
   storekeeper:["overview","materials","company","notifications"]
 };
 /* 後台權限矩陣可開關的功能頁 */
-const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents","records"];
+const MATRIX_PAGES = ["workbench","schedule","resources","reports","admin","knowledge","documents","records","analytics","materials","equipment","safety","guard","visitor","hr","company","notifications","cost","tenders"]; /* 第三階段進階權限 */
 const STATUS = {
   unassigned:"待分派", pending_accept:"待接單", accepted:"已接單", in_progress:"進行中",
   pending_review:"待審核", completed:"已完成", abnormal:"異常", cancelled:"已取消"
@@ -4531,8 +4531,98 @@ function viewAnalytics(){
     '<div class="card">'+barChart("員工工作記錄排行",countBy(records,r=>{const p=person(r.personId);return p?p.name:"—";}))+"</div>"+
     '<div class="card">'+barChart("假期類型分佈",countBy(leaves,r=>({annual:"大假",rest:"例假",personal:"事假",sick:"病假",other:"其他"}[r.type]||r.type)))+"</div>"+
     '<div class="card">'+barChart("申請類型分佈",countBy(reqs,r=>({material:"物資",repair:"維修",makeup:"補打卡",other:"其他"}[r.kind]||r.kind)))+"</div>"+
+    managementReportHtml(tasks,att,records,range)+autoMonthlyReportHtml()+
     ((isHrAdmin()&&moduleEnabled("hr"))?viewLabourAnalysis(ui.payPeriod||todayStr().slice(0,7)):"")+
     viewExportCenter();
+}
+
+/* ---------- 第三階段：管理報表 / 自動月報 ---------- */
+function managementRows(tasks,att,records){
+  return visibleSites().map(siteRow=>{
+    const ts=tasks.filter(t=>t.siteId===siteRow.id), done=ts.filter(t=>t.status==="completed");
+    const rated=done.filter(t=>t.clientRating);
+    const ats=att.filter(a=>a.siteId===siteRow.id);
+    const patrol=(state.patrolRecords||[]).filter(r=>r.siteId===siteRow.id);
+    return {site:siteRow.name,orders:ts.length,done:done.length,
+      completion:ts.length?Math.round(done.length/ts.length*100):0,
+      attendance:ats.length,late:ats.filter(a=>a.late).length,
+      punctual:ats.length?Math.round((ats.length-ats.filter(a=>a.late).length)/ats.length*100):0,
+      records:records.filter(r=>r.siteId===siteRow.id).length,
+      rating:rated.length?Math.round(rated.reduce((a,t)=>a+t.clientRating,0)/rated.length*10)/10:"—",
+      patrol:patrol.length,patrolAbnormal:patrol.filter(r=>r.status==="abnormal").length};
+  });
+}
+function managementReportHtml(tasks,att,records,range){
+  const rows=managementRows(tasks,att,records);
+  return '<div class="card"><h3>📊 管理報表（跨站點比較）</h3><p class="small">'+esc(range.label)+' · 工單完成率、出席準時率、客戶評分與巡邏異常一覽。</p>'+
+    '<div class="table-wrap"><table><thead><tr><th>站點</th><th>工單</th><th>完成率</th><th>打卡</th><th>準時率</th><th>工作記錄</th><th>客戶評分</th><th>巡邏／異常</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td><strong>'+esc(r.site)+'</strong></td><td>'+r.done+' / '+r.orders+'</td><td>'+r.completion+'%</td><td>'+r.attendance+'</td><td>'+r.punctual+'%</td><td>'+r.records+'</td><td>'+r.rating+'</td><td>'+r.patrol+' / '+r.patrolAbnormal+'</td></tr>').join("")+
+    '</tbody></table></div><div class="btn-row"><button class="btn" onclick="exportManagementReport()">📤 匯出管理報表</button>'+
+    '<button class="btn secondary" onclick="printManagementReport()">🖨️ 列印／PDF</button></div></div>';
+}
+function currentManagementRows(){
+  const range=periodRange(ui.anMode||"month",ui.anDate||todayStr());
+  return managementRows(scopedTasks().filter(t=>inPeriod(t.date,range)),
+    scopedAttendance().filter(a=>inPeriod(a.date,range)),scopedRecords().filter(r=>inPeriod(r.date,range)));
+}
+function exportManagementReport(sel){
+  const head=["站點","工單總數","已完成","完成率%","打卡","遲到","準時率%","工作記錄","客戶評分","巡邏","巡邏異常"];
+  if(sel===undefined){ openExportPicker("📊 管理報表輸出剔選",head.map((h,i)=>[String(i),h]),s2=>exportManagementReport(s2)); return; }
+  let rows=[head,...currentManagementRows().map(r=>[r.site,r.orders,r.done,r.completion,r.attendance,r.late,r.punctual,r.records,r.rating,r.patrol,r.patrolAbnormal])];
+  let hd=rows[0],bd=rows.slice(1); [hd,bd]=pickCols(hd,bd,sel); rows=[hd,...bd];
+  downloadBlob("﻿"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n"),
+    "text/csv;charset=utf-8","management-report-"+todayStr()+".csv");
+  logAudit("匯出管理報表","管理報表",todayStr()); toast("管理報表已匯出。");
+}
+function printManagementReport(){
+  const rows=currentManagementRows(), w=window.open("","_blank");
+  if(!w){ toast("瀏覽器封鎖了彈出視窗。","error"); return; }
+  w.document.write("<html><head><meta charset='utf-8'><title>管理報表</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px;text-align:left}</style></head><body>"+
+    companyHeaderHtml("管理報表（"+todayStr()+"）")+"<table><thead><tr><th>站點</th><th>工單</th><th>完成率</th><th>準時率</th><th>評分</th><th>巡邏異常</th></tr></thead><tbody>"+
+    rows.map(r=>"<tr><td>"+esc(r.site)+"</td><td>"+r.done+" / "+r.orders+"</td><td>"+r.completion+"%</td><td>"+r.punctual+"%</td><td>"+r.rating+"</td><td>"+r.patrolAbnormal+"</td></tr>").join("")+
+    "</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>");
+  w.document.close(); logAudit("列印管理報表","管理報表",todayStr());
+}
+function monthlySummary(period){
+  const tasks=scopedTasks().filter(t=>String(t.date||"").startsWith(period));
+  const att=scopedAttendance().filter(a=>String(a.date||"").startsWith(period));
+  const done=tasks.filter(t=>t.status==="completed"), rated=done.filter(t=>t.clientRating);
+  return {period,orders:tasks.length,completed:done.length,
+    completionRate:tasks.length?Math.round(done.length/tasks.length*100):0,
+    attendance:att.length,late:att.filter(a=>a.late).length,
+    records:scopedRecords().filter(r=>String(r.date||"").startsWith(period)).length,
+    patrol:(state.patrolRecords||[]).filter(r=>String(r.recordedAt||"").startsWith(period)).length,
+    patrolAbnormal:(state.patrolRecords||[]).filter(r=>String(r.recordedAt||"").startsWith(period)&&r.status==="abnormal").length,
+    avgRating:rated.length?Math.round(rated.reduce((a,t)=>a+t.clientRating,0)/rated.length*10)/10:null};
+}
+function autoMonthlyReportHtml(){
+  const c=currentCompany()||{};
+  return '<div class="card"><h3>🗓️ 自動月報</h3><p class="small">'+
+    (c.monthlyReportEnabled?("已開啟：每月 "+(c.monthlyReportDay||1)+" 日產生上月管理月報，收件人："+esc(c.monthlyReportRecipients||"未填"))
+      :"未開啟。可在公司設定開啟自動月報、設定日期與收件電郵。")+
+    '</p><p class="small">正式寄送需公司域名電郵／SMTP 接通；未接通前月報會進入待寄佇列，不會假裝已寄出。</p>'+
+    '<div class="btn-row"><button class="btn" onclick="generateMonthlyReport(false)">📨 立即產生本月月報</button></div></div>';
+}
+async function generateMonthlyReport(auto){
+  const c=currentCompany()||{}, now=new Date();
+  const d=auto?new Date(now.getFullYear(),now.getMonth()-1,1):now;
+  const period=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+  const summary=monthlySummary(period);
+  if(MODE==="cloud"&&c.id){
+    const {error}=await sb.from("monthly_reports").upsert(
+      {company_id:c.id,period,recipients:c.monthlyReportRecipients||"",status:"queued",summary},
+      {onConflict:"company_id,period"});
+    if(error){ if(!auto) cloudFail(error); return false; }
+    await logAudit("產生自動月報",period,auto?"自動":"手動");
+  }
+  if(!auto) toast("月報已產生並進入待寄佇列（"+period+"）。");
+  return true;
+}
+async function maybeAutoMonthlyReport(){
+  const c=currentCompany(); if(!c||!c.monthlyReportEnabled||MODE!=="cloud") return;
+  if(!["admin","director","management"].includes(state.currentRole)) return;
+  const day=Number(todayStr().slice(8,10));
+  if(day>=(c.monthlyReportDay||1)) await generateMonthlyReport(true);
 }
 const EXPORT_SETS = {
   tasks:{label:"工單", date:t=>t.date, cols:["日期","時間","工單","類型","站點","被派人員","優先級","狀態","描述"],
@@ -7046,7 +7136,7 @@ function exportSafetyReport(sel){
 const BACKUP_TABLES = ["companies","profiles","clients","sites","locations","work_orders","order_events","attendance",
   "schedules","queue_items","resources","inventory_movements","kb_articles","kb_reads","documents",
   "notifications","permissions","leave_requests","work_records","company_posts","tenders",
-  "safety_inspections","safety_actions","patrol_routes","patrol_records","visitor_logs","incident_reports","handover_logs","guard_licenses","guard_uniform_issues","guard_emergency_contacts","employee_private","payroll_records","payroll_shifts","audit_logs","platform_settings","billing_records","trial_leads","reviews","page_views","stripe_events"];
+  "safety_inspections","safety_actions","patrol_routes","patrol_records","visitor_logs","incident_reports","handover_logs","guard_licenses","guard_uniform_issues","guard_emergency_contacts","employee_private","payroll_records","payroll_shifts","audit_logs","platform_settings","billing_records","trial_leads","reviews","page_views","stripe_events","monthly_reports"];
 /* ---------- 公司標誌（白牌） ---------- */
 function companyLogoHtml(c,size){
   const name=(c&&(c.brandName||c.brand_name||c.name))||"2519 Culture";
@@ -7128,6 +7218,14 @@ function companySettingsHtml(){
     '<label class="field">'+tr('company.timezone')+'<input id="coTimezone" value="'+esc(c.timezone||"Asia/Hong_Kong")+'"></label>'+
     '<label class="field">'+tr('company.default_lang')+'<select id="coLang">'+
     [["zh-Hant","繁體中文"],["zh-Hans","简体中文"],["en","English"],["th","ไทย"],["es","Español"],["fr","Français"],["id","Bahasa Indonesia"],["ms","Bahasa Melayu"],["vi","Tiếng Việt"],["hi","हिन्दी"],["ar","العربية"]].map(x=>'<option value="'+x[0]+'"'+(c.defaultLang===x[0]?" selected":"")+'>'+x[1]+'</option>').join("")+'</select></label>'+
+    '<h3>🌐 專屬域名（企業版）</h3>'+
+    '<label class="field">專屬域名<input id="coCustomDomain" placeholder="例如：app.yourcompany.com" value="'+esc(c.customDomain||"")+'"></label>'+
+    '<p class="small">狀態：'+esc({not_configured:"未設定",pending_dns:"待 DNS 驗證",verified:"已驗證",disabled:"已停用"}[c.domainStatus||"not_configured"]||c.domainStatus||"未設定")+
+    '。請在域名 DNS 新增 CNAME 指向 2519culture.com，儲存後狀態為待驗證；平台管理員核實 DNS 與 HTTPS 後才會啟用。</p>'+
+    '<h3>🗓️ 自動月報</h3>'+
+    '<label class="check"><input type="checkbox" id="coMonthlyEnabled" '+(c.monthlyReportEnabled?"checked":"")+'> 開啟自動月報</label>'+
+    '<label class="field">每月產生日期（1–28 日）<input type="number" min="1" max="28" id="coMonthlyDay" value="'+(c.monthlyReportDay||1)+'"></label>'+
+    '<label class="field">月報收件電郵（多個以逗號分隔）<input id="coMonthlyRecipients" placeholder="boss@company.com, hr@company.com" value="'+esc(c.monthlyReportRecipients||"")+'"></label>'+
     '<div class="btn-row"><button class="btn" onclick="saveCompanySettings()">'+tr('common.save')+'</button></div>'+(c.plan==="trial"?trialDemoHtml(c.id,c.industry):"")+inviteHtml(c)+'</div>'+billingHtml(c);
 }
 
@@ -7179,8 +7277,15 @@ async function saveCompanySettings(){
   const payload={name:$("coName").value.trim(),brand_name:$("coBrand").value.trim(),
     primary_color:$("coColor").value,currency:$("coCurrency").value,
     timezone:$("coTimezone").value.trim(),default_lang:$("coLang").value,country:$("coCountry").value,industry:$("coIndustry").value,contact_phone:$("coContactPhone").value.trim(),
-    logo_data:ui.coLogoData!==undefined?ui.coLogoData:((currentCompany()||{}).logoData||"")};
+    logo_data:ui.coLogoData!==undefined?ui.coLogoData:((currentCompany()||{}).logoData||""),
+    custom_domain:$("coCustomDomain").value.trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/$/,""),
+    monthly_report_enabled:$("coMonthlyEnabled").checked,
+    monthly_report_day:Math.min(28,Math.max(1,Number($("coMonthlyDay").value||1))),
+    monthly_report_recipients:$("coMonthlyRecipients").value.trim()};
+  payload.domain_status=payload.custom_domain?(((currentCompany()||{}).customDomain===payload.custom_domain&&(currentCompany()||{}).domainStatus==="verified")?"verified":"pending_dns"):"not_configured";
   if(!payload.name){ toast("請填公司名稱。","error"); return; }
+  if(payload.custom_domain&&!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(payload.custom_domain)){ toast("專屬域名格式不正確，例如 app.yourcompany.com。","error"); return; }
+  if(payload.monthly_report_enabled&&!/^[^@\s]+@[^@\s]+\.[^@\s]+(\s*,\s*[^@\s]+@[^@\s]+\.[^@\s]+)*$/.test(payload.monthly_report_recipients)){ toast("請填妥自動月報收件電郵。","error"); return; }
   if(!/^[+0-9][0-9 ()-]{7,29}$/.test(payload.contact_phone)){ toast("請填妥公司聯絡電話（連國家碼，例如 +852 9123 4567）。","error"); return; }
   if(MODE==="cloud"){
     const c=currentCompany();
@@ -7191,7 +7296,7 @@ async function saveCompanySettings(){
     await refreshCloud(); toast("公司設定已儲存。"); return;
   }
   Object.assign(state.company,{name:payload.name,brandName:payload.brand_name,logoData:payload.logo_data,primaryColor:payload.primary_color,
-    currency:payload.currency,timezone:payload.timezone,defaultLang:payload.default_lang,country:payload.country,industry:payload.industry,contactPhone:payload.contact_phone});
+    currency:payload.currency,timezone:payload.timezone,defaultLang:payload.default_lang,country:payload.country,industry:payload.industry,contactPhone:payload.contact_phone,customDomain:payload.custom_domain,domainStatus:payload.domain_status,monthlyReportEnabled:payload.monthly_report_enabled,monthlyReportDay:payload.monthly_report_day,monthlyReportRecipients:payload.monthly_report_recipients});
   save(); render(); toast("公司設定已儲存（示範模式）。");
 }
 /* ---------- 第三階段：平台管理（平台管理員專用，暫以 admin 角色） ---------- */
@@ -8071,20 +8176,35 @@ async function logAudit(action,target,detail){
 }
 async function loadAuditLogs(){
   if(MODE!=="cloud"||!isPlatformAdmin()){ ui.auditLogs=[]; return; } /* 審計記錄只限超級管理人（平台管理員） */
-  const {data,error}=await sb.from("audit_logs").select("*").order("created_at",{ascending:false}).limit(100);
+  const {data,error}=await sb.from("audit_logs").select("*").order("created_at",{ascending:false}).limit(500);
   if(error){ cloudFail(error); return; }
   ui.auditLogs=data||[]; if(currentPage==="sysadmin"||currentPage==="security") render();
 }
 function auditHtml(){
   if(!isPlatformAdmin()) return ""; /* 審計記錄入口只給超級管理人，其他角色完全隱藏 */
   if(!ui.auditLogs){ loadAuditLogs(); return '<div class="card"><h3>📜 審計記錄</h3><p class="muted">載入中…</p></div>'; }
-  return '<div class="card"><h3>📜 審計記錄（最近 100 條）</h3>'+
-    (ui.auditLogs.length?ui.auditLogs.map(a=>'<div style="border-bottom:1px solid #e5e7eb;padding:.35rem 0">'+
+  const q=String(ui.auditQuery||"").trim().toLowerCase();
+  const rows=ui.auditLogs.filter(a=>!q||[a.action,a.target,a.actor_name,a.detail].join(" ").toLowerCase().includes(q));
+  return '<div class="card"><h3>📜 審計記錄（最近 500 條，只限超級管理人）</h3>'+
+    '<div class="toolbar"><input placeholder="搜尋操作／對象／操作者" value="'+esc(ui.auditQuery||"")+'" onchange="ui.auditQuery=this.value;render()" aria-label="搜尋審計記錄">'+
+    '<button class="btn secondary" onclick="exportAuditLogs()">📤 匯出審計記錄</button>'+
+    '<button class="btn secondary" onclick="ui.auditLogs=null;render()">🔄 重新載入</button></div>'+
+    (rows.length?rows.map(a=>'<div style="border-bottom:1px solid #e5e7eb;padding:.35rem 0">'+
       '<strong>'+esc(a.action)+'</strong> '+esc(a.target)+
       '<div class="small">'+esc(String(a.created_at||"").replace("T"," ").slice(0,19))+' · '+esc(a.actor_name||"")+
       (a.detail?" · "+esc(a.detail):"")+'</div></div>').join("")
-      :'<p class="muted">暫時沒有審計記錄。新增/停用員工、改角色、批假、薪資計算、公司設定等關鍵操作會記錄在度。</p>')+
-    '<div class="btn-row"><button class="btn secondary" onclick="ui.auditLogs=null;render()">🔄 重新載入</button></div></div>';
+      :'<p class="muted">沒有符合搜尋的審計記錄。</p>')+'</div>';
+}
+function exportAuditLogs(sel){
+  if(!isPlatformAdmin()) return;
+  const head=["時間","操作","對象","操作者","詳情"];
+  if(sel===undefined){ openExportPicker("📜 審計記錄輸出剔選",head.map((h,i)=>[String(i),h]),s2=>exportAuditLogs(s2)); return; }
+  let rows=[head,...(ui.auditLogs||[]).map(a=>[String(a.created_at||"").replace("T"," ").slice(0,19),a.action||"",a.target||"",a.actor_name||"",a.detail||""])];
+  let hd=rows[0],bd=rows.slice(1); [hd,bd]=pickCols(hd,bd,sel); rows=[hd,...bd];
+  downloadBlob("﻿"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n"),
+    "text/csv;charset=utf-8","audit-logs-"+todayStr()+".csv");
+  logAudit("匯出審計記錄","審計記錄",String((ui.auditLogs||[]).length)+" 條");
+  toast("審計記錄已匯出。");
 }
 
 /* ---------- 🔐 安全中心 ---------- */
@@ -9463,10 +9583,9 @@ function viewAdmin(){
 }
 async function togglePermission(role,page,on){
   if(MODE==="cloud"){
-    const {error} = await sb.from("permissions").update({enabled:on})
-      .eq("role",role).eq("page",page);
+    const {error} = await sb.from("permissions").upsert({role,page,enabled:on},{onConflict:"role,page"});
     if(error){ cloudFail(error); render(); return; }
-    state.permissions[role][page] = on;
+    state.permissions[role][page] = on; await logAudit("進階權限更改",roleLabel(role),PAGES[page].label+" → "+(on?"開":"關"));
     if(role===state.currentRole && !can(currentPage)) currentPage = "overview";
     render();
     toast(roleLabel(role)+"的「"+PAGES[page].label+"」權限已"+(on?"開啟":"關閉")+"，導航即時更新。");
@@ -9949,10 +10068,10 @@ async function loadCloudData(){
       logoText:myCompanyRow.logo_text||"",logoData:myCompanyRow.logo_data||"",primaryColor:myCompanyRow.primary_color||"#22c55e",
       currency:myCompanyRow.currency||"HKD",timezone:myCompanyRow.timezone||"Asia/Hong_Kong",
       defaultLang:myCompanyRow.default_lang||"zh-Hant",country:myCompanyRow.country||"HK",plan:myCompanyRow.plan||"trial",industry:myCompanyRow.industry||"cleaning",
-      isActive:myCompanyRow.is_active!==false,adminEmail:myCompanyRow.admin_email||"",contactPhone:myCompanyRow.contact_phone||"",
+      isActive:myCompanyRow.is_active!==false,adminEmail:myCompanyRow.admin_email||"",contactPhone:myCompanyRow.contact_phone||"",customDomain:myCompanyRow.custom_domain||"",domainStatus:myCompanyRow.domain_status||"not_configured",monthlyReportEnabled:!!myCompanyRow.monthly_report_enabled,monthlyReportDay:myCompanyRow.monthly_report_day||1,monthlyReportRecipients:myCompanyRow.monthly_report_recipients||"",
       trialEndsAt:myCompanyRow.trial_ends_at||null,subscriptionEndsAt:myCompanyRow.subscription_ends_at||null,
       maxEmployees:myCompanyRow.max_employees||50,modules:myCompanyRow.modules||null,inviteCode:myCompanyRow.invite_code||""}
-      : {id:null,name:"2519 Culture",brandName:"2519 Culture",logoText:"2519 Culture",logoData:"",primaryColor:"#22c55e",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial",industry:"cleaning",isActive:true,maxEmployees:100,modules:null,contactPhone:"+852 6767 2229"},
+      : {id:null,name:"2519 Culture",brandName:"2519 Culture",logoText:"2519 Culture",logoData:"",primaryColor:"#22c55e",currency:"HKD",timezone:"Asia/Hong_Kong",defaultLang:"zh-Hant",country:"HK",plan:"trial",industry:"cleaning",isActive:true,maxEmployees:100,modules:null,contactPhone:"+852 6767 2229",customDomain:"",domainStatus:"not_configured",monthlyReportEnabled:false,monthlyReportDay:1,monthlyReportRecipients:""},
     sites: rows.sites.map(s=>({id:s.id, name:s.name, area:s.area||"",
       latitude:s.latitude, longitude:s.longitude, fenceRadius:s.fence_radius_m, isWarehouse:!!s.is_warehouse, clientId:s.client_id||null, supervisorId:s.supervisor_id||null,contractFee:Number(s.contract_monthly_fee||0)})),
     clients: (rows.clients||[]).map(c=>({id:c.id,name:c.name,contactName:c.contact_name||"",contactPhone:c.contact_phone||"",isActive:c.is_active})),
@@ -10086,7 +10205,7 @@ async function enterCloud(user){
         '<div class="btn-row"><button class="btn warn" onclick="logoutCloud()">登出</button></div></div></div>';
       $("bottomWrap").style.display="none"; return;
     }
-    recordLastLogin(); startIdleWatch();
+    recordLastLogin(); startIdleWatch(); maybeAutoMonthlyReport();
     currentPage = firstPage();
     try{ render(); }catch(renderErr){
       /* 數據載入成功但畫面爆：不要誤報「雲端數據載入失敗」 */
