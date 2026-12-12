@@ -206,11 +206,13 @@ input[type=email],input[type=password]{width:100%;border:1px solid var(--border)
 footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);font-size:.82rem}
 [dir="rtl"] body{text-align:right}[dir="rtl"] .tbl th,[dir="rtl"] .tbl td{text-align:right}[dir="rtl"] input,[dir="rtl"] select,[dir="rtl"] textarea{text-align:right}[dir="rtl"] input[type="tel"],[dir="rtl"] input[type="email"],[dir="rtl"] input[type="number"]{direction:ltr;text-align:left}
 </style>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://yndrpcaaveyalbprkmfx.supabase.co" crossorigin>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 <header>
-  <div class="logo"><img src="logo.png" alt="2519 Culture"></div>
+  <div class="logo"><img src="logo.png" alt="2519 Culture" width="180" height="44" fetchpriority="high" decoding="async"></div>
   <span class="demo-badge" id="modeBadge">載入中…</span>
   <div class="header-spacer"></div>
   <label class="role-switch">🌐 <select id="langSelect" onchange="setLang(this.value)" aria-label="語言 Language">
@@ -577,14 +579,16 @@ function myScope(){ return ROLES[state.currentRole].scope; }
 function navOrderKey(){ try{ return "xinfa-nav-"+(me()?me().id:state.currentRole); }catch(e){ return "xinfa-nav-"+state.currentRole; } }
 const MODULE_PAGES = {hr:"hr",materials:"materials",equipment:"equipment",tenders:"tender",cost:"cost",safety:"safety",analytics:"analytics"};
 function moduleEnabled(page){
-  if(state.currentRole==="admin") return true; /* 平台管理員不受模組開關限制 */
+  if(state.currentRole==="admin") return true; /* 公司系統管理員不受模組開關限制（平台管理另以 isPlatformAdmin 把關） */
   const key = MODULE_PAGES[page]; if(!key) return true;
   const mods = (state.company && state.company.modules) || null;
   if(!mods) return true;
   return mods[key] !== false;
 }
+function isPlatformAdmin(){ return MODE==="cloud" && !!(cloudProfile && cloudProfile.isPlatformAdmin); }
 function visiblePages(){
   const base = ROLE_PAGES[state.currentRole].filter(p=>{
+    if(p==="platform" && !isPlatformAdmin()) return false; /* 平台管理只限指定平台管理員帳戶 */
     if(!moduleEnabled(p)) return false;
     if(MATRIX_PAGES.includes(p)) return state.permissions[state.currentRole][p] !== false;
     return true;
@@ -6514,7 +6518,7 @@ function platformDashboardHtml(){
     '</div>';
 }
 function viewPlatform(){
-  if(state.currentRole!=="admin") return emptyState("🔒","平台管理只限平台管理員（系統管理員）。");
+  if(!isPlatformAdmin()) return emptyState("🔒","平台管理只限指定平台管理員帳戶，普通公司系統管理員唔可以進入。");
   if(MODE!=="cloud") return emptyState("🏢","平台管理請用正式模式。");
   if(!ui.platformCompanies){ loadPlatformData(); return "<h1>🏢 平台管理</h1><p class='muted'>載入公司列表中…</p>"; }
   const rows = ui.platformCompanies.map(c=>{
@@ -6548,7 +6552,7 @@ function viewPlatform(){
   const totalHKD = ui.platformCompanies.filter(c=>isHKCompany(c)).reduce((sum,c)=>sum+monthlyEstimate(c.plan, ui.platformEmpCount[c.id]||0,c),0);
   const totalUSD = ui.platformCompanies.filter(c=>!isHKCompany(c)).reduce((sum,c)=>sum+monthlyEstimate(c.plan, ui.platformEmpCount[c.id]||0,c),0);
   return "<h1>🏢 平台管理</h1>"+
-    '<p class="small">平台管理員專用（暫以系統管理員角色，正式賣畀客戶前會拆分獨立平台帳戶）。'+
+    '<p class="small">平台管理員專用（只限指定平台管理員帳戶，普通公司系統管理員入唔到、睇唔到其他公司）。'+
     '收費估算按下面收費計劃表單價×員工數，未接真實付款。</p>'+platformDashboardHtml()+pageViewsHtml()+capacityAdminHtml()+trialLeadsHtml()+pricingAdminHtml()+
     '<div id="platformCompanies"></div>'+
     '<div class="grid kpi">'+kpiCard(ui.platformCompanies.length,"公司總數","")+
@@ -6748,6 +6752,7 @@ function viewSecurity(){
   const people=state.people||[];
   const privileged=people.filter(p=>["admin","director","management","hr"].includes(p.role)&&p.isActive!==false);
   const admins=people.filter(p=>p.role==="admin"&&p.isActive!==false);
+  const platformAdmins=people.filter(p=>p.isPlatformAdmin&&p.isActive!==false);
   const neverLogin=people.filter(p=>p.isActive!==false&&!p.lastLoginAt);
   const stale=people.filter(p=>p.isActive!==false&&p.lastLoginAt&&(Date.now()-new Date(p.lastLoginAt).getTime())>90*86400000);
   const inactive=people.filter(p=>p.isActive===false);
@@ -6757,7 +6762,7 @@ function viewSecurity(){
   const mfaOn=Array.isArray(ui.mfaFactors)&&ui.mfaFactors.some(f=>f.status==="verified");
   const checks=[
     [mfaOn,"兩步驗證 2FA（你自己帳戶）",mfaOn?"已啟用":"未啟用，管理層強烈建議啟用"],
-    [admins.length<=2,"平台管理員分開帳戶","現有系統管理員 "+admins.length+" 人"+(admins.length>2?"，太多，請檢視":"，賣畀客戶前平台管理員要同客戶管理層分開，唔好共用")],
+    [platformAdmins.length>=1&&platformAdmins.length<=2,"平台管理員分開帳戶","指定平台管理員 "+platformAdmins.length+" 人 · 公司系統管理員 "+admins.length+" 人（普通公司管理員入唔到平台管理）"],
     [backupDays!==null&&backupDays<=7,"定期備份",lastBackup?("上次備份 "+String(lastBackup).slice(0,10)+"（"+backupDays+" 日前）"):"未記錄備份，請即刻備份一次"],
     [!stale.length&&!neverLogin.length,"權限定期檢視","90 日未登入 "+stale.length+" 人 · 從未登入 "+neverLogin.length+" 人 · 已停用 "+inactive.length+" 人"],
     [!(cap&&cap.pct>=80),"後台容量 / Supabase Pro",cap?("相片儲存估算用咗 "+cap.pct.toFixed(1)+"%（"+cap.cap.plan+" 計劃）"):"—"],
@@ -6802,8 +6807,8 @@ function viewSecurity(){
     '<label class="field">閒置自動登出<select id="secIdle">'+[10,15,30,60,120].map(m=>'<option value="'+m+'"'+(idleMinutes()===m?" selected":"")+'>'+m+' 分鐘</option>').join("")+'</select></label>'+
     '<div class="btn-row"><button class="btn secondary" onclick="saveIdleSetting()">儲存會話設定</button></div></div>';
   /* 2) 平台管理員分開 + 6) 權限檢視/離職 */
-  h+='<div class="card"><h3>👑 2. 平台管理員分開帳戶</h3><p class="small">現時系統管理員：'+(admins.map(p=>esc(p.name)).join("、")||"無")+
-    '。正式賣畀第一間客戶前：平台管理員用獨立帳戶（唔好用客戶公司管理層帳戶），客戶公司只畀董事/管理層；平台管理員開 2FA；唔好多人共用同一管理員帳戶。</p></div>'+
+  h+='<div class="card"><h3>👑 2. 平台管理員分開帳戶</h3><p class="small">指定平台管理員：'+(platformAdmins.map(p=>esc(p.name)).join("、")||"無")+'；公司系統管理員：'+(admins.map(p=>esc(p.name)).join("、")||"無")+
+    '。平台管理只限指定平台管理員帳戶，普通公司系統管理員入唔到、睇唔到其他公司；平台管理員開 2FA，唔好多人共用同一帳戶。</p></div>'+
     '<div class="card"><h3>🧑‍💼 6. 權限定期檢視＋離職停用</h3><p class="small">每月檢視一次高權限同耐未登入帳戶；員工離職即刻停用，佢唔可以再登入，歷史記錄保留。</p>'+
     (reviewRows||'<p class="muted">暫時冇要檢視帳戶。</p>')+
     '<div class="btn-row"><button class="btn secondary" onclick="go(\'hr\')">👥 去人事管理改角色</button></div></div>';
@@ -6815,7 +6820,7 @@ function viewSecurity(){
     '<div class="card"><h3>🚀 5. Supabase Pro 升級提示</h3><p class="small">'+
     (cap?("現時後台："+cap.cap.plan+" 計劃，相片儲存估算用咗 "+cap.pct.toFixed(1)+"%（約 "+fmtMB(cap.mb)+" / "+cap.cap.photoGB+" GB）。"):"")+
     '免費版容量細、備份有限；正式收客戶前建議升級 Supabase Pro（約 US$25/月）：8GB 數據、100GB 相片、每日自動備份。步驟：Supabase Dashboard → Project Settings → Billing → Upgrade to Pro，升級後喺平台管理更新後台容量設定。</p>'+
-    (state.currentRole==="admin"?'<div class="btn-row"><button class="btn secondary" onclick="go(\'platform\')">🏢 平台管理睇容量</button></div>':"")+'</div>';
+    (isPlatformAdmin()?'<div class="btn-row"><button class="btn secondary" onclick="go(\'platform\')">🏢 平台管理睇容量</button></div>':"")+'</div>';
   /* 4) 登入記錄 + 審計 */
   h+='<div class="card"><h3>🕘 4. 登入記錄（最近登入 30 人）</h3><p class="small">新裝置登入會即時通知董事/管理層/系統管理員，並寫入審計記錄。</p>'+loginRows+'</div>';
   h+=auditHtml();
@@ -8067,7 +8072,7 @@ function showAuth(tab, msg){
       '<div class="btn-row"><button class="btn" id="authBtn" onclick="authForgot()">寄出重設連結</button></div>';
   }
   $("app").innerHTML = '<div class="auth-wrap"><div class="auth-card">'+
-    '<div class="auth-logo"><img src="logo.png" alt="2519 Culture"></div>'+
+    '<div class="auth-logo"><img src="logo.png" alt="2519 Culture" width="260" height="63" decoding="async"></div>'+
     '<p style="text-align:center" class="muted">清潔及外圍隊工作管理系統（正式模式）</p>'+
     (msg?'<div class="alert info">'+esc(msg)+"</div>":"")+
     (cdnOk?"":'<div class="alert warn">登入元件載入失敗（網絡或 CDN 問題），正式登入暫時用唔到；你可以先用下面示範模式，或者重新整理再試。</div>')+
@@ -8159,7 +8164,7 @@ async function loadCloudData(){
   cloudProfile = {id:prof.data.id, name:prof.data.name||cloudUser.email, role:prof.data.role,
     siteId:prof.data.site_id||null, phone:prof.data.phone||"", code:prof.data.code||"", email:prof.data.email||cloudUser.email,
     hireDate:prof.data.hire_date||"", workLocationId:prof.data.work_location_id||null, clientId:prof.data.client_id||null, supportSiteIds:prof.data.support_site_ids||[], annualLeave:prof.data.annual_leave_days,
-    restDays:prof.data.rest_days, personalLeave:prof.data.personal_leave_days, companyId:prof.data.company_id||null};
+    restDays:prof.data.rest_days, personalLeave:prof.data.personal_leave_days, companyId:prof.data.company_id||null, isPlatformAdmin:prof.data.is_platform_admin===true};
   const since = dstr(addDays(new Date(),-30));
   const monday = addDays(new Date(), -((new Date().getDay()+6)%7));
   const queries = {
@@ -8209,7 +8214,7 @@ async function loadCloudData(){
   }catch(e){ /* 舊資料庫未有 companies 表：用預設品牌 */ }
   const people = rows.people.map(p=>({id:p.id, name:p.name||p.email, role:p.role,
     siteId:p.site_id||null, phone:p.phone||"", code:p.code||"", email:p.email||"",
-    hireDate:p.hire_date||"", workLocationId:p.work_location_id||null, clientId:p.client_id||null, supportSiteIds:p.support_site_ids||[], annualLeave:p.annual_leave_days,
+    hireDate:p.hire_date||"", workLocationId:p.work_location_id||null, clientId:p.client_id||null, supportSiteIds:p.support_site_ids||[], annualLeave:p.annual_leave_days, isPlatformAdmin:p.is_platform_admin===true,
     lastLoginAt:p.last_login_at||null, lastLoginDevice:p.last_login_device||"", isActive:p.is_active!==false,
     restDays:p.rest_days, personalLeave:p.personal_leave_days}));
   if(!people.some(p=>p.id===cloudProfile.id)) people.push(cloudProfile);
