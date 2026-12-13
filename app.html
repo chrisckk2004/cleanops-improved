@@ -5660,19 +5660,46 @@ function openStockAction(id,kind){
   openModal(modalHead(label+" — "+x.name)+
     '<div class="form-error" id="formError"></div>'+
     '<p class="small">現存 '+x.stock+" "+esc(x.unit)+"（"+esc(site(x.siteId).name)+"）</p>"+
-    '<label class="field">數量<input type="number" id="stQty" min="0" value="'+(kind==="count"?x.stock:"")+'"></label>'+
+    '<label class="field">數量<input type="number" id="stQty" inputmode="decimal" step="any" required min="0"'+(kind==="out"?' max="'+x.stock+'"':"")+' value="'+(kind==="count"?x.stock:"")+'"></label>'+
     '<label class="field">備註<input type="text" id="stNote"></label>'+
     '<div class="btn-row"><button class="btn" onclick="saveStockAction(\''+id+'\',\''+kind+'\')">確認'+label+'</button>'+
     '<button class="btn secondary" onclick="closeModal()">取消</button></div>');
 }
 async function saveStockAction(id,kind){
   const x = state.materials.find(m=>m.id===id); if(!x) return;
-  const qty = Number($("stQty").value);
-  if(!(qty>=0)){ formError("請輸入正確數量。"); return; }
-  const next = kind==="in" ? x.stock+qty : kind==="out" ? Math.max(0,x.stock-qty) : qty;
+  const rawQty = String($("stQty").value).trim();
+  const qty = Number(rawQty);
+  let current = Number(x.stock);
+  let cloudStock = current;
+  if(rawQty==="" || !Number.isFinite(qty) || qty<0 || !Number.isFinite(current) || current<0){
+    formError("請輸入正確數量。"); return;
+  }
+  if(kind!=="count" && qty<=0){ formError("數量須大於 0。"); return; }
+  if(kind==="out" && qty>current){
+    formError("數量須大於 0 與不可以超過現存。"); return;
+  }
   if(MODE==="cloud"){
-    const {error} = await sb.from("resources").update({stock:next}).eq("id",id);
+    const {data:latest,error:fetchError} = await sb.from("resources")
+      .select("stock").eq("id",id).single();
+    if(fetchError){ cloudFail(fetchError); return; }
+    cloudStock = latest ? latest.stock : null;
+    current = Number(cloudStock||0);
+    if(!Number.isFinite(current) || current<0){ formError("請輸入正確數量。"); return; }
+    if(kind==="out" && qty>current){
+      formError("數量須大於 0 與不可以超過現存。"); await refreshCloud(); return;
+    }
+  }
+  const next = kind==="in" ? current+qty : kind==="out" ? current-qty : qty;
+  if(MODE==="cloud"){
+    let updateQuery = sb.from("resources").update({stock:next}).eq("id",id);
+    updateQuery = cloudStock===null
+      ? updateQuery.is("stock",null)
+      : updateQuery.eq("stock",cloudStock);
+    const {data,error} = await updateQuery.select("id");
     if(error){ cloudFail(error); return; }
+    if(!data || !data.length){
+      formError("現存已更改，請重新整理後再試。"); await refreshCloud(); return;
+    }
     await logMovement(id,x.name,kind,qty,x.siteId,x.siteId,$("stNote").value.trim());
     closeModal(); await refreshCloud(); toast(MOVE_LABEL[kind]+"完成，現存 "+next+" "+x.unit+"。"); return;
   }
