@@ -822,23 +822,25 @@ footer .brand-logo{background:#fff}
       <label>品牌顏色</label>
       <input type="color" id="fBrandColor" value="#22c55e" style="height:44px;padding:4px">
       <label>聯絡人姓名 *</label>
-      <input id="fContact" required placeholder="你的姓名">
-      <label>電話或電郵 *</label>
-      <input id="fContactWay" required placeholder="手機號碼（連國家碼，如 +66…）或電郵（用作開通帳戶）">
+      <input id="fContact" required autocomplete="name" placeholder="你的姓名">
+      <label>管理員電郵 *</label>
+      <input id="fContactWay" type="email" required autocomplete="email" inputmode="email" placeholder="用作登入用戶名稱，臨時密碼會電郵至此地址">
+      <label>公司所在國家／地區 *</label>
+      <select id="fCountry" required onchange="applyTrialCountryCode()">
+        <option value="HK" data-dial="852">香港</option><option value="CN" data-dial="86">中國內地</option><option value="TW" data-dial="886">台灣</option><option value="TH" data-dial="66">泰國</option>
+        <option value="SG" data-dial="65">新加坡</option><option value="MY" data-dial="60">馬來西亞</option><option value="ID" data-dial="62">印尼</option><option value="VN" data-dial="84">越南</option>
+        <option value="ES" data-dial="34">西班牙</option><option value="AE" data-dial="971">阿聯酋</option><option value="SA" data-dial="966">沙特阿拉伯</option><option value="OTHER" data-dial="">其他</option>
+      </select>
       <label>公司聯絡電話 *</label>
-      <input id="fCompanyPhone" type="tel" required autocomplete="tel" inputmode="tel" pattern="[+0-9][0-9 ()-]{7,29}" placeholder="例如：+852 9123 4567（連國家碼）">
-      <p style="color:var(--muted);font-size:13px;margin:6px 0 0">員工忘記密碼時，系統會顯示此電話，讓員工聯絡公司協助重設密碼。開通後可在後台更改。</p>
+      <input id="fCompanyPhone" type="tel" required autocomplete="tel" inputmode="tel" pattern="[+0-9][0-9 ()-]{7,29}" placeholder="例如：9123 4567">
+      <p style="color:var(--muted);font-size:13px;margin:6px 0 0">先選國家，國家碼會自動填入；再輸入電話號碼。</p>
+      <p style="color:var(--muted);font-size:13px;margin:6px 0 0">員工忘記密碼時，系統會提供致電及 WhatsApp 按鈕（不顯示號碼），讓員工聯絡公司協助重設密碼。開通後可在後台更改。</p>
       <label>員工數目</label>
       <select id="fStaff">
         <option>1–10 人</option><option>11–30 人</option><option>31–100 人</option>
         <option>101–300 人</option><option>300 人以上</option>
       </select>
-      <label>公司所在國家／地區</label>
-      <select id="fCountry">
-        <option>香港</option><option>中國內地</option><option>台灣</option><option>泰國</option>
-        <option>新加坡</option><option>馬來西亞</option><option>印尼</option><option>越南</option>
-        <option>西班牙</option><option>阿聯酋</option><option>沙特阿拉伯</option><option>其他</option>
-      </select>
+      <input id="fWebsite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
       <label>想試用的模組（18 個模組全部可試，選你最想先看的，可多選）</label>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">
         <button class="btn" type="button" onclick="toggleAllModules(true)">全選</button>
@@ -877,7 +879,7 @@ footer .brand-logo{background:#fff}
           <label><input type="checkbox" value="多公司/多地盤">多公司/多地盤</label>
         </div>
       </div>
-      <button class="btn btn-main" type="submit" data-i18n="reg_btn">提交登記，開始 30 天試用</button>
+      <button class="btn btn-main" id="trialSubmitBtn" type="submit" data-i18n="reg_btn">提交登記，開始 30 天試用</button>
       <p style="text-align:center;color:var(--muted);font-size:13px;margin-top:14px">提交即代表同意我們聯絡你開通帳戶。資料只用作試用安排，不會外洩。詳情見<a href="#" onclick="return openLegal('privacy')" style="color:var(--teal);font-weight:700;text-decoration:underline">私隱政策</a>與<a href="#" onclick="return openLegal('terms')" style="color:var(--teal);font-weight:700;text-decoration:underline">使用條款</a>。</p>
     </form>
   </div>
@@ -1050,7 +1052,8 @@ function renderTrial(){
       +'<p>'+LT('試用剩餘')+' <b>'+t.daysLeft+' '+LT('天')+'</b>'+LT('（登記日期：')+escapeHtml(t.registeredAt.slice(0,10))+'）</p>'
       +(t.industry?'<p>'+LT('行業：')+LT(t.industry==='security'?'保安公司':'清潔公司')+'</p>':'')
       +(t.companyPhone?'<p>'+LT('公司聯絡電話：')+escapeHtml(t.companyPhone)+'</p>':'')
-      +'<p style="color:#527a5e;font-size:14px">'+LT('我們會聯絡你開通專屬 Demo 帳戶；亦可即時進入系統，用示範帳戶體驗全部功能。')+'</p>'
+      +(t.accountStatus==='email_unknown'?'<p style="color:#b45309;font-size:14px">'+LT('電郵傳送狀態未確認，請先查收登記電郵；如未收到，請使用忘記密碼或聯絡我們。')+'</p>':'')
+      +'<p style="color:#527a5e;font-size:14px">'+LT('公司管理員用戶名稱及臨時密碼已電郵至你的登記電郵；請查收（包括垃圾郵件），首次登入必須更改密碼。')+'</p>'
       +'<a class="btn btn-main" href="https://2519culture.com/app.html">'+LT('即時進入 Demo')+'</a>';
     form.style.display='none';
   }
@@ -1079,38 +1082,91 @@ function pickTrialLogo(input){
 function updateModuleCount(){var n=document.querySelectorAll('#fModules input:checked').length;var el=document.getElementById('fModulesCount');if(el)el.textContent=n;}
 function toggleAllModules(on){var boxes=document.querySelectorAll('#fModules input[type=checkbox]');for(var i=0;i<boxes.length;i++)boxes[i].checked=!!on;updateModuleCount();}
 function chooseIndustry(v){var e=document.getElementById('fIndustry');if(e)e.value=(v==='security')?'security':'cleaning';}
-function submitTrial(ev){
+var TRIAL_DIAL_CODES=['971','966','886','852','86','66','65','60','62','84','34'];
+function selectedTrialDial(){
+  var sel=document.getElementById('fCountry');
+  var opt=sel&&sel.options[sel.selectedIndex];
+  return opt?(opt.getAttribute('data-dial')||''):'';
+}
+function applyTrialCountryCode(){
+  var input=document.getElementById('fCompanyPhone'); if(!input)return;
+  var dial=selectedTrialDial(); var v=input.value.trim(); var local=v;
+  for(var i=0;i<TRIAL_DIAL_CODES.length;i++){
+    var prefix='+'+TRIAL_DIAL_CODES[i];
+    if(v.indexOf(prefix)===0){ local=v.slice(prefix.length).replace(/^[\s-]+/,''); break; }
+  }
+  local=local.replace(/^0+/,'');
+  input.value=dial?('+'+dial+(local?' '+local:' ')):local;
+}
+async function submitTrial(ev){
   ev.preventDefault();
   var company=document.getElementById('fCompany').value.trim();
   var contact=document.getElementById('fContact').value.trim();
-  var way=document.getElementById('fContactWay').value.trim();
+  var adminEmail=document.getElementById('fContactWay').value.trim().toLowerCase();
+  var countrySel=document.getElementById('fCountry');
+  var countryCode=countrySel.value||'OTHER';
+  var dial=selectedTrialDial();
+  applyTrialCountryCode();
   var companyPhone=document.getElementById('fCompanyPhone').value.trim();
+  if(dial&&companyPhone.indexOf('+'+dial)===0&&companyPhone.length>dial.length+1&&companyPhone.charAt(dial.length+1)!==' '){
+    companyPhone='+'+dial+' '+companyPhone.slice(dial.length+1);
+  }
   var industry=(document.getElementById('fIndustry')||{}).value==='security'?'security':'cleaning';
-  if(!company||!contact||!way){alert(LT('請填妥公司名稱、聯絡人與電話／電郵'));return false;}
+  if(!company||!contact){alert(LT('請填妥公司名稱、聯絡人與電話／電郵'));return false;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(adminEmail)){alert(LT('請填寫有效的管理員電郵，臨時密碼會電郵至此地址。'));return false;}
   if(!/^[+0-9][0-9 ()-]{7,29}$/.test(companyPhone)){alert(LT('請填妥公司聯絡電話（連國家碼，例如 +852 9123 4567）'));return false;}
   var modules=[];
   var boxes=document.querySelectorAll('#fModules input:checked');
   for(var i=0;i<boxes.length;i++)modules.push(boxes[i].value);
   var code='XF-'+new Date().getFullYear()+'-'+Math.random().toString(36).slice(2,7).toUpperCase();
-  var data={
-    code:code,company:company,industry:industry,contact:contact,contactWay:way,companyPhone:companyPhone,
-    staff:document.getElementById('fStaff').value,
-    country:document.getElementById('fCountry').value,
-    modules:modules,logoData:trialLogoData,brandColor:document.getElementById('fBrandColor').value,
-    registeredAt:new Date().toISOString()
-  };
-  try{localStorage.setItem(TRIAL_KEY,JSON.stringify(data));}catch(e){}
-  /* 登記資料送入後台 trial_leads，平台管理員在系統平台管理頁跟進開通 */
-  try{fetch('https://yndrpcaaveyalbprkmfx.supabase.co/rest/v1/trial_leads',{method:'POST',
-    headers:{'apikey':'sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Authorization':'Bearer sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Content-Type':'application/json','Prefer':'return=minimal'},
-    body:JSON.stringify({company_name:company,contact_name:contact,contact:way,company_phone:companyPhone,
-      employees:parseInt(data.staff,10)||null,country:data.country,industry:industry,modules:modules.join(',')+((function(){try{var u=localStorage.getItem('xinfa-utm');return u?' | source:'+u.replace(/[^A-Za-z0-9_./-]/g,'').slice(0,80):'';}catch(e){return '';}})()),trial_code:code,
-      logo_data:trialLogoData||null,brand_color:data.brandColor})
-  }).catch(function(){});}catch(e){}
-  renderTrial();
-  document.getElementById('register').scrollIntoView({behavior:'smooth'});
-  return false;
+  var requestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});
+  var source=''; try{source=(localStorage.getItem('xinfa-utm')||'').replace(/[^A-Za-z0-9_./-]/g,'').slice(0,80);}catch(e){}
+  var btn=document.getElementById('trialSubmitBtn'); var oldBtnText=btn?btn.textContent:'';
+  if(btn){btn.disabled=true;btn.textContent=LT('公司管理員帳戶開通中，請稍候…');}
+  try{
+    var res=await fetch('https://yndrpcaaveyalbprkmfx.supabase.co/functions/v1/register-company-admin',{
+      method:'POST',
+      headers:{'apikey':'sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Authorization':'Bearer sb_publishable_NOdRx5H3Yj9gEJJxwaMxDA_g0bF0iTT','Content-Type':'application/json'},
+      body:JSON.stringify({
+        requestId:requestId,companyName:company,contactName:contact,adminEmail:adminEmail,
+        companyPhone:companyPhone,countryCode:countryCode,industry:industry,
+        employees:parseInt(document.getElementById('fStaff').value,10)||null,
+        modules:modules,logoData:trialLogoData||null,
+        brandColor:document.getElementById('fBrandColor').value,
+        trialCode:code,source:source,
+        website:document.getElementById('fWebsite').value
+      })
+    });
+    var result={}; try{result=await res.json();}catch(e){}
+    if(!res.ok){
+      var messages={
+        account_already_exists:'此電郵已登記帳戶，請直接登入或使用忘記密碼。',
+        company_already_exists:'此公司已登記，請聯絡我們協助。',
+        rate_limited:'登記次數過多，請稍後再試。',
+        email_not_configured:'電郵服務尚未設定，請聯絡我們協助開通。',
+        invalid_registration:'請檢查公司名稱、聯絡人、管理員電郵及公司聯絡電話。'
+      };
+      alert(LT(messages[result.error]||'登記失敗，請稍後再試或聯絡我們。'));
+      return false;
+    }
+    var data={
+      code:result.trialCode||code,company:company,industry:industry,contact:contact,contactWay:adminEmail,companyPhone:companyPhone,
+      staff:document.getElementById('fStaff').value,country:countryCode,
+      modules:modules,logoData:trialLogoData,brandColor:document.getElementById('fBrandColor').value,
+      registeredAt:new Date().toISOString(),accountStatus:result.emailUnknown?'email_unknown':'opened'
+    };
+    try{localStorage.setItem(TRIAL_KEY,JSON.stringify(data));}catch(e){}
+    renderTrial();
+    document.getElementById('register').scrollIntoView({behavior:'smooth'});
+    return false;
+  }catch(e){
+    alert(LT('登記失敗，請稍後再試或聯絡我們。'));
+    return false;
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent=oldBtnText;}
+  }
 }
+applyTrialCountryCode();
 
 var reviewRating=5;
 function setReviewStars(n){reviewRating=n;var btns=document.querySelectorAll('#rStars button');for(var i=0;i<btns.length;i++)btns[i].className=(i<n?'on':'');}
@@ -1135,7 +1191,7 @@ function submitReview(ev){
 function resetTrial(){
   try{localStorage.removeItem(TRIAL_KEY);}catch(e){}
   renderTrial();
-  trialLogoData='';document.getElementById('regForm').reset();
+  trialLogoData='';document.getElementById('regForm').reset();applyTrialCountryCode();
   updateModuleCount();
   document.getElementById('fLogoPreview').innerHTML='<span style="color:var(--muted);font-size:13px">'+LT('未上傳標誌，將顯示公司名稱文字。')+'</span>';
 }
@@ -1788,6 +1844,9 @@ function collectI18n(){
     _placeholders.push({el:el,orig:el.getAttribute('placeholder')});
   });
 }
+
+Object.assign(LANG_DICT.en,{"管理員電郵 *":"Company admin email *","用作登入用戶名稱，臨時密碼會電郵至此地址":"Used as the login username; the temporary password will be emailed here","先選國家，國家碼會自動填入；再輸入電話號碼。":"Select the country first; the country code is filled in automatically, then enter the phone number.","員工忘記密碼時，系統會提供致電及 WhatsApp 按鈕（不顯示號碼），讓員工聯絡公司協助重設密碼。開通後可在後台更改。":"If staff forget their password, the system provides call and WhatsApp buttons (number not shown) so they can contact the company for a reset. This can be changed later in settings.","例如：9123 4567":"e.g. 9123 4567","請填寫有效的管理員電郵，臨時密碼會電郵至此地址。":"Please enter a valid company-admin email; the temporary password will be sent there.","公司管理員帳戶開通中，請稍候…":"Creating your company-admin account, please wait…","登記失敗，請稍後再試或聯絡我們。":"Registration failed. Please try again later or contact us.","此電郵已登記帳戶，請直接登入或使用忘記密碼。":"This email already has an account. Please sign in or use Forgot password.","此公司已登記，請聯絡我們協助。":"This company is already registered. Please contact us for help.","登記次數過多，請稍後再試。":"Too many registration attempts. Please try again later.","電郵服務尚未設定，請聯絡我們協助開通。":"Email service is not configured yet. Please contact us to activate your account.","請檢查公司名稱、聯絡人、管理員電郵及公司聯絡電話。":"Please check the company name, contact person, admin email and company phone.","公司管理員用戶名稱及臨時密碼已電郵至你的登記電郵；請查收（包括垃圾郵件），首次登入必須更改密碼。":"Your company-admin username and temporary password have been emailed to your registration email. Please check your inbox and spam folder; you must change the password at first login.","電郵傳送狀態未確認，請先查收登記電郵；如未收到，請使用忘記密碼或聯絡我們。":"Email delivery is unconfirmed. Please check your registration email first; if it has not arrived, use Forgot password or contact us."});
+Object.assign(LANG_DICT.th,{"管理員電郵 *":"อีเมลผู้ดูแลบริษัท *","用作登入用戶名稱，臨時密碼會電郵至此地址":"ใช้เป็นชื่อผู้ใช้เข้าสู่ระบบ รหัสผ่านชั่วคราวจะส่งไปที่อีเมลนี้","先選國家，國家碼會自動填入；再輸入電話號碼。":"เลือกประเทศก่อน รหัสประเทศจะเติมให้อัตโนมัติ จากนั้นกรอกหมายเลขโทรศัพท์","員工忘記密碼時，系統會提供致電及 WhatsApp 按鈕（不顯示號碼），讓員工聯絡公司協助重設密碼。開通後可在後台更改。":"หากพนักงานลืมรหัสผ่าน ระบบจะมีปุ่มโทรและ WhatsApp (ไม่แสดงเบอร์) ให้ติดต่อบริษัทเพื่อรีเซ็ต เปลี่ยนได้ภายหลังในการตั้งค่า","例如：9123 4567":"เช่น 9123 4567","請填寫有效的管理員電郵，臨時密碼會電郵至此地址。":"กรุณากรอกอีเมลผู้ดูแลบริษัทที่ถูกต้อง รหัสผ่านชั่วคราวจะส่งไปที่อีเมลนี้","公司管理員帳戶開通中，請稍候…":"กำลังสร้างบัญชีผู้ดูแลบริษัท โปรดรอสักครู่…","登記失敗，請稍後再試或聯絡我們。":"ลงทะเบียนไม่สำเร็จ โปรดลองอีกครั้งภายหลังหรือติดต่อเรา","此電郵已登記帳戶，請直接登入或使用忘記密碼。":"อีเมลนี้มีบัญชีแล้ว โปรดเข้าสู่ระบบหรือใช้ลืมรหัสผ่าน","此公司已登記，請聯絡我們協助。":"บริษัทนี้ลงทะเบียนแล้ว โปรดติดต่อเราเพื่อขอความช่วยเหลือ","登記次數過多，請稍後再試。":"พยายามลงทะเบียนมากเกินไป โปรดลองอีกครั้งภายหลัง","電郵服務尚未設定，請聯絡我們協助開通。":"ยังไม่ได้ตั้งค่าบริการอีเมล โปรดติดต่อเราเพื่อเปิดใช้งานบัญชี","請檢查公司名稱、聯絡人、管理員電郵及公司聯絡電話。":"โปรดตรวจสอบชื่อบริษัท ผู้ติดต่อ อีเมลผู้ดูแล และเบอร์โทรบริษัท","公司管理員用戶名稱及臨時密碼已電郵至你的登記電郵；請查收（包括垃圾郵件），首次登入必須更改密碼。":"ชื่อผู้ใช้และรหัสผ่านชั่วคราวของผู้ดูแลบริษัทถูกส่งไปยังอีเมลที่ลงทะเบียนแล้ว โปรดตรวจกล่องจดหมายและสแปม ต้องเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก","電郵傳送狀態未確認，請先查收登記電郵；如未收到，請使用忘記密碼或聯絡我們。":"ยังยืนยันการส่งอีเมลไม่ได้ โปรดตรวจอีเมลที่ลงทะเบียนก่อน หากไม่ได้รับ ให้ใช้ลืมรหัสผ่านหรือติดต่อเรา"});
 function trText(core,lang){
   if(lang==='zh-Hant')return core;
   if(lang==='zh-Hans')return toHans(core);
