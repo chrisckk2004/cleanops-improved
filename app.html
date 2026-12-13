@@ -9858,7 +9858,8 @@ function sbErrorMsg(e){
   if(/PGRST205|Could not find the table|relation .* does not exist/i.test(m) || (e && e.code==="PGRST205"))
     return "雲端資料表尚未建立：請先在 Supabase SQL Editor 運行 supabase/schema.sql，再重新整理。";
   if(/Invalid login credentials/i.test(m)) return "電郵或密碼不正確，請再試一次。";
-  if(/Email not confirmed/i.test(m)) return "電郵尚未確認：請先點擊確認電郵裡面的連結，或者聯絡管理層。";
+  if(/Email not confirmed/i.test(m)) return "電郵尚未確認：請先點擊確認電郵裡面的連結；如收不到，請到「註冊」頁按「重新發送確認電郵」，並檢查垃圾郵件匣。";
+  if(/rate limit|too many|over_email_send_rate_limit|only request this after/i.test(m)) return "寄出次數太多，請稍等幾分鐘再試；同時檢查垃圾郵件匣。";
   if(/User already registered/i.test(m)) return "這個手機號碼或電郵已經註冊了，請直接登入。";
   if(/Password should be at least/i.test(m)) return "密碼太短，請用至少 6 個字元。";
   if(/排程衝突/.test(m)) return m;
@@ -9900,6 +9901,7 @@ function switchDemoIndustry(industry){
   enterDemo(industry);
 }
 let authTab = "login";
+let pendingConfirmEmail = "";
 /* 記住我：勾選時 Supabase session 存 localStorage（關閉瀏覽器後仍保持登入）；
    不勾選時只存 sessionStorage（關閉分頁／瀏覽器後需重新登入）。
    只另存登入帳號方便預填，永不儲存明文密碼；密碼可交由瀏覽器密碼管理員保存。 */
@@ -10110,17 +10112,21 @@ function showAuth(tab, msg){
     '<button class="btn '+(authTab===t[0]?"":"secondary")+'" onclick="showAuth(\''+t[0]+'\')">'+t[1]+"</button>").join("");
   let form = "";
   if(authTab==="login"){
-    form = '<label class="field">手機號碼或電郵 <span class="req">*</span><input type="text" id="authEmail" name="username" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com" value="'+esc(rememberedLoginId())+'"></label>'+
+    form = '<label class="field">手機號碼或電郵 <span class="req">*</span><input type="text" id="authEmail" name="username" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com" value="'+esc(rememberedLoginId()||pendingConfirmEmail)+'"></label>'+
       '<label class="field">密碼 <span class="req">*</span><span class="password-wrap"><input type="password" id="authPassword" name="password" autocomplete="current-password">'+passwordToggleHtml()+'</span></label>'+
       '<label class="check"><input type="checkbox" id="authRemember" name="remember" '+(rememberLoginEnabled()?'checked':'')+' onchange="setRememberLogin(this.checked)"><span>'+esc(tr("auth.remember"))+'</span></label>'+
       '<p class="small">'+esc(tr("auth.rememberHint"))+'</p>'+
-      '<div class="btn-row"><button type="submit" class="btn" id="authBtn">登入正式系統</button></div>';
+      '<div class="btn-row"><button type="submit" class="btn" id="authBtn">登入正式系統</button>'+
+      '<button type="button" class="btn secondary" onclick="authResendConfirm()">📧 重新發送確認電郵</button></div>'+
+      '<p class="small">未收到確認電郵？在上方填寫註冊電郵後按「重新發送確認電郵」，並檢查垃圾郵件匣。</p>';
   }else if(authTab==="register"){
     form = '<label class="field">姓名 <span class="req">*</span><input type="text" id="authName" name="name" autocomplete="name" placeholder="例如：陳小明"></label>'+
-      '<label class="field">手機號碼或電郵 <span class="req">*</span><input type="text" id="authEmail" name="username" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com"></label>'+
+      '<label class="field">手機號碼或電郵 <span class="req">*</span><input type="text" id="authEmail" name="username" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com" value="'+esc(pendingConfirmEmail)+'"></label>'+
       '<label class="field">密碼（至少 8 位，含字母同數字）<span class="req">*</span><span class="password-wrap"><input type="password" id="authPassword" name="password" autocomplete="new-password">'+passwordToggleHtml()+'</span></label>'+
-      '<p class="small">可以用手機號碼或電郵註冊。新帳戶預設是清潔員，未指派站點；註冊後請通知管理層指派角色與站點。</p>'+
-      '<div class="btn-row"><button type="submit" class="btn" id="authBtn">註冊帳戶</button></div>';
+      '<p class="small">可以用手機號碼或電郵註冊。新帳戶預設是清潔員，未指派站點；註冊後請通知管理層指派角色與站點。如電郵已登記，系統會明確提示，不會重複建立帳戶。</p>'+
+      '<div class="btn-row"><button type="submit" class="btn" id="authBtn">註冊帳戶</button>'+
+      '<button type="button" class="btn secondary" onclick="authResendConfirm()">📧 重新發送確認電郵</button></div>'+
+      '<p class="small">已登記但未收到確認電郵？填寫上方註冊電郵後按「重新發送確認電郵」，並檢查垃圾郵件匣；手機號碼註冊不經電郵確認。</p>';
   }else{
     form = '<p class="small"><strong>方法一：電郵找回密碼</strong><br>請輸入註冊時使用的電郵地址，我們會寄出重設密碼連結到該電郵。</p>'+
       '<label class="field">電郵地址 <span class="req">*</span><input type="email" id="authEmail" name="email" autocomplete="email" inputmode="email" placeholder="例如：you@example.com"></label>'+
@@ -10195,8 +10201,32 @@ async function authRegister(){
     options:{data:{name, phone:id.phone, invite_code:inviteCode||undefined}, emailRedirectTo: location.origin + location.pathname}});
   authBusy(false);
   if(error){ cloudFail(error); return; }
-  if(data.session && data.user){ try{localStorage.removeItem("xinfa-invite");}catch(e){} enterCloud(data.user); }
-  else showAuth("login","註冊成功！如果系統要求電郵確認，請先點擊確認電郵連結，然後登入；登入後記得通知管理層指派角色與站點。");
+  if(data.session && data.user){ pendingConfirmEmail=""; try{localStorage.removeItem("xinfa-invite");}catch(e){} enterCloud(data.user); return; }
+  /* Supabase 對已登記電郵會回傳 identities 為空的模糊用戶，避免洩露帳戶是否存在；
+     必須明確告知沒有建立新帳戶（EMAIL-001），並提供重發確認電郵入口（EMAIL-002）。 */
+  const identities = data && data.user && Array.isArray(data.user.identities) ? data.user.identities : null;
+  if(identities && identities.length===0){
+    pendingConfirmEmail = id.phone ? "" : email;
+    showAuth("register","此手機號碼或電郵已經登記，沒有建立新帳戶。如已確認電郵，請直接登入；如忘記密碼，請使用「忘記密碼」；如尚未收到確認電郵，請按下方「重新發送確認電郵」，並檢查垃圾郵件匣。");
+    return;
+  }
+  pendingConfirmEmail = id.phone ? "" : email;
+  showAuth("login", id.phone
+    ? "註冊成功！請登入；登入後記得通知管理層指派角色與站點。"
+    : "註冊成功！確認電郵已寄出，請先點擊確認電郵連結，然後登入；如收不到，請在本頁按「重新發送確認電郵」，並檢查垃圾郵件匣。登入後記得通知管理層指派角色與站點。");
+}
+async function authResendConfirm(){
+  const raw = (($("authEmail")||{}).value||pendingConfirmEmail||"").trim();
+  const id = normalizeLoginId(raw);
+  if(!id || id.phone || !raw.includes("@")){ formError("請先填寫註冊時使用的電郵地址，再按重新發送；手機號碼註冊不經電郵確認，請直接登入或聯絡公司協助。"); return; }
+  if(!sb){ formError("登入元件未載入，請重新整理再試。"); return; }
+  authBusy(true);
+  const {error} = await sb.auth.resend({type:"signup", email:id.email,
+    options:{emailRedirectTo: location.origin + location.pathname}});
+  authBusy(false);
+  if(error){ cloudFail(error); return; }
+  pendingConfirmEmail = id.email;
+  showAuth("login","確認電郵已重新寄出（如該電郵已登記但尚未確認）。請檢查收件匣及垃圾郵件匣，點擊連結後再登入；如帳戶早已確認，請直接登入或使用「忘記密碼」。");
 }
 async function authForgot(){
   const raw = $("authEmail").value.trim();
