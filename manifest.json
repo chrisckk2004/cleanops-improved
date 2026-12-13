@@ -1,1 +1,32 @@
-{"background_color": "#f0fdf4", "description": "清潔及外圍隊工作管理系統", "display": "standalone", "icons": [{"purpose": "any", "sizes": "192x192", "src": "icon-192.png", "type": "image/png"}, {"purpose": "any", "sizes": "512x512", "src": "icon-512.png", "type": "image/png"}, {"purpose": "maskable", "sizes": "512x512", "src": "icon-512.png", "type": "image/png"}], "lang": "zh-Hant-HK", "name": "2519 Culture", "orientation": "portrait", "scope": "./", "short_name": "2519 Culture", "start_url": "./app.html", "theme_color": "#bbf7d0"}
+{
+  "background_color": "#f0fdf4",
+  "description": "2519 Culture 清潔／保安公司管理系統：工單派工、巡邏打點、GPS打卡、HR薪資計算，14種語言。",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    }
+  ],
+  "lang": "zh-Hant-HK",
+  "name": "2519 Culture",
+  "orientation": "portrait",
+  "scope": "./",
+  "short_name": "2519 Culture",
+  "start_url": "./app.html",
+  "theme_color": "#bbf7d0"
+}
