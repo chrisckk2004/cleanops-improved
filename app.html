@@ -220,6 +220,12 @@ th{background:var(--teal-light);color:var(--navy)}
 .install-entry ol{margin:.2rem 0 .35rem;padding-left:1.35rem;line-height:1.65}
 .install-entry .btn{margin:.45rem 0 .2rem}
 input[type=email],input[type=password]{width:100%;border:1px solid var(--border);border-radius:10px;padding:.58rem .7rem;background:#fff;color:var(--text)}
+.password-wrap{position:relative;display:block;margin-top:.3rem;font-weight:400}
+.password-wrap>input{width:100%;padding-right:3rem!important}
+.password-toggle{position:absolute;right:.3rem;top:50%;transform:translateY(-50%);width:2.45rem;height:2.45rem;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;font-size:1.15rem;line-height:1;display:flex;align-items:center;justify-content:center}
+.password-toggle:hover,.password-toggle:focus-visible{background:#f0fdf4;color:#166534;outline:2px solid #86efac;outline-offset:1px}
+[dir="rtl"] .password-wrap>input{padding-right:.7rem!important;padding-left:3rem!important}
+[dir="rtl"] .password-toggle{right:auto;left:.3rem}
 footer{max-width:1080px;margin:0 auto;padding:0 .9rem 7rem;color:var(--muted);font-size:.82rem}
 
 /* 保安工作台手機版面：防卡片重疊/文字遮擋 */
@@ -1862,6 +1868,37 @@ function demoTranslateText(text){
     }
     return t;
   }catch(e){ return text; }
+}
+const PASSWORD_TOGGLE_LABELS={
+  "zh-Hant":["顯示密碼","隱藏密碼"],"zh-Hans":["显示密码","隐藏密码"],
+  en:["Show password","Hide password"],th:["แสดงรหัสผ่าน","ซ่อนรหัสผ่าน"],
+  es:["Mostrar contraseña","Ocultar contraseña"],fr:["Afficher le mot de passe","Masquer le mot de passe"],
+  id:["Tampilkan kata sandi","Sembunyikan kata sandi"],vi:["Hiện mật khẩu","Ẩn mật khẩu"],
+  hi:["पासवर्ड दिखाएँ","पासवर्ड छिपाएँ"],ar:["إظهار كلمة المرور","إخفاء كلمة المرور"],
+  ms:["Tunjukkan kata laluan","Sembunyikan kata laluan"],ja:["パスワードを表示","パスワードを隠す"],
+  ko:["비밀번호 표시","비밀번호 숨기기"],pt:["Mostrar senha","Ocultar senha"]
+};
+function passwordToggleLabel(show){
+  const labels=PASSWORD_TOGGLE_LABELS[LANG]||PASSWORD_TOGGLE_LABELS.en;
+  return labels[show?1:0];
+}
+function passwordToggleHtml(){
+  const label=passwordToggleLabel(false);
+  return '<button type="button" class="password-toggle" onclick="togglePasswordVisibility(this)" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="false">👁️</button>';
+}
+function togglePasswordVisibility(btn){
+  const wrap=btn&&btn.parentElement;
+  const input=wrap?wrap.querySelector("input"):null;
+  if(!input) return;
+  const show=input.type==="password";
+  input.type=show?"text":"password";
+  btn.textContent=show?"🙈":"👁️";
+  const label=passwordToggleLabel(show);
+  btn.setAttribute("aria-label",label);
+  btn.title=label;
+  btn.setAttribute("aria-pressed",show?"true":"false");
+  input.focus({preventScroll:true});
+  try{ const end=input.value.length; input.setSelectionRange(end,end); }catch(e){}
 }
 function applyI18n(){
   const sel = $("langSelect"); if(sel) sel.value = LANG;
@@ -8523,8 +8560,8 @@ function viewSecurity(){
   /* 密碼 + 會話 */
   h+='<div class="card"><h3>🔑 密碼政策＋會話安全</h3>'+pwdReminderHtml()+
     '<p class="small">新密碼政策：至少 10 位、字母＋數字、大寫字母或符號，不可以用常見密碼。</p>'+
-    '<label class="field">新密碼<input type="password" id="secNewPw" autocomplete="new-password"></label>'+
-    '<label class="field">再輸入新密碼<input type="password" id="secNewPw2" autocomplete="new-password"></label>'+
+    '<label class="field">新密碼<span class="password-wrap"><input type="password" id="secNewPw" autocomplete="new-password">'+passwordToggleHtml()+'</span></label>'+
+    '<label class="field">再輸入新密碼<span class="password-wrap"><input type="password" id="secNewPw2" autocomplete="new-password">'+passwordToggleHtml()+'</span></label>'+
     '<div class="btn-row"><button class="btn" onclick="changeMyPassword()">更改密碼</button></div>'+
     '<label class="field">閒置自動登出<select id="secIdle">'+[10,15,30,60,120].map(m=>'<option value="'+m+'"'+(idleMinutes()===m?" selected":"")+'>'+m+' 分鐘</option>').join("")+'</select></label>'+
     '<div class="btn-row"><button class="btn secondary" onclick="saveIdleSetting()">儲存會話設定</button></div></div>';
@@ -10047,14 +10084,14 @@ function showAuth(tab, msg){
   let form = "";
   if(authTab==="login"){
     form = '<label class="field">手機號碼或電郵 <span class="req">*</span><input type="text" id="authEmail" name="username" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com" value="'+esc(rememberedLoginId())+'"></label>'+
-      '<label class="field">密碼 <span class="req">*</span><input type="password" id="authPassword" name="password" autocomplete="current-password"></label>'+
+      '<label class="field">密碼 <span class="req">*</span><span class="password-wrap"><input type="password" id="authPassword" name="password" autocomplete="current-password">'+passwordToggleHtml()+'</span></label>'+
       '<label class="check"><input type="checkbox" id="authRemember" name="remember" '+(rememberLoginEnabled()?'checked':'')+' onchange="setRememberLogin(this.checked)"><span>'+esc(tr("auth.remember"))+'</span></label>'+
       '<p class="small">'+esc(tr("auth.rememberHint"))+'</p>'+
       '<div class="btn-row"><button type="submit" class="btn" id="authBtn">登入正式系統</button></div>';
   }else if(authTab==="register"){
     form = '<label class="field">姓名 <span class="req">*</span><input type="text" id="authName" name="name" autocomplete="name" placeholder="例如：陳小明"></label>'+
       '<label class="field">手機號碼或電郵 <span class="req">*</span><input type="text" id="authEmail" name="username" autocomplete="username" inputmode="email" placeholder="例如：91234567 或 you@example.com"></label>'+
-      '<label class="field">密碼（至少 8 位，含字母同數字）<span class="req">*</span><input type="password" id="authPassword" name="password" autocomplete="new-password"></label>'+
+      '<label class="field">密碼（至少 8 位，含字母同數字）<span class="req">*</span><span class="password-wrap"><input type="password" id="authPassword" name="password" autocomplete="new-password">'+passwordToggleHtml()+'</span></label>'+
       '<p class="small">可以用手機號碼或電郵註冊。新帳戶預設是清潔員，未指派站點；註冊後請通知管理層指派角色與站點。</p>'+
       '<div class="btn-row"><button type="submit" class="btn" id="authBtn">註冊帳戶</button></div>';
   }else{
@@ -10376,8 +10413,8 @@ function showForcedPasswordChange(){
     '<div class="alert warn">你正使用電郵寄出的臨時密碼。為保障公司資料，必須先設定新密碼，才可進入系統。</div>'+
     (expired?'<div class="alert warn">臨時密碼已逾期。如未能更改，請登出後使用「忘記密碼」以登記電郵重設。</div>':"")+
     '<div class="form-error" id="forcedPwError"></div>'+
-    '<label class="field">新密碼<input id="forcedPw1" type="password" autocomplete="new-password" placeholder="至少 10 位，包含字母、數字及大寫字母或符號"></label>'+
-    '<label class="field">再次輸入新密碼<input id="forcedPw2" type="password" autocomplete="new-password"></label>'+
+    '<label class="field">新密碼<span class="password-wrap"><input id="forcedPw1" type="password" autocomplete="new-password" placeholder="至少 10 位，包含字母、數字及大寫字母或符號">'+passwordToggleHtml()+'</span></label>'+
+    '<label class="field">再次輸入新密碼<span class="password-wrap"><input id="forcedPw2" type="password" autocomplete="new-password">'+passwordToggleHtml()+'</span></label>'+
     '<div class="btn-row"><button class="btn" id="forcedPwBtn" onclick="submitForcedPasswordChange()">更改密碼並進入系統</button>'+
     '<button class="btn warn" onclick="logoutCloud()">登出</button></div></div></div>';
 }
