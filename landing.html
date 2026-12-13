@@ -823,7 +823,7 @@ footer .brand-logo{background:#fff}
       <input type="color" id="fBrandColor" value="#22c55e" style="height:44px;padding:4px">
       <label>聯絡人姓名 *</label>
       <input id="fContact" required autocomplete="name" placeholder="你的姓名">
-      <label>管理員電郵 *</label>
+      <label>董事（老闆級）電郵 *</label>
       <input id="fContactWay" type="email" required autocomplete="email" inputmode="email" placeholder="用作登入用戶名稱，臨時密碼會電郵至此地址">
       <label>公司所在國家／地區 *</label>
       <select id="fCountry" required onchange="applyTrialCountryCode()">
@@ -1053,7 +1053,7 @@ function renderTrial(){
       +(t.industry?'<p>'+LT('行業：')+LT(t.industry==='security'?'保安公司':'清潔公司')+'</p>':'')
       +(t.companyPhone?'<p>'+LT('公司聯絡電話：')+escapeHtml(t.companyPhone)+'</p>':'')
       +(t.accountStatus==='email_unknown'?'<p style="color:#b45309;font-size:14px">'+LT('電郵傳送狀態未確認，請先查收登記電郵；如未收到，請使用忘記密碼或聯絡我們。')+'</p>':'')
-      +'<p style="color:#527a5e;font-size:14px">'+LT('公司管理員用戶名稱及臨時密碼已電郵至你的登記電郵；請查收（包括垃圾郵件），首次登入必須更改密碼。')+'</p>'
+      +'<p style="color:#527a5e;font-size:14px">'+LT('董事（老闆級）用戶名稱及臨時密碼已電郵至你的登記電郵；請查收（包括垃圾郵件），首次登入必須更改密碼。')+'</p>'
       +'<a class="btn btn-main" href="https://2519culture.com/app.html">'+LT('即時進入 Demo')+'</a>';
     form.style.display='none';
   }
@@ -1113,7 +1113,7 @@ async function submitTrial(ev){
   }
   var industry=(document.getElementById('fIndustry')||{}).value==='security'?'security':'cleaning';
   if(!company||!contact){alert(LT('請填妥公司名稱、聯絡人與電話／電郵'));return false;}
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(adminEmail)){alert(LT('請填寫有效的管理員電郵，臨時密碼會電郵至此地址。'));return false;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(adminEmail)){alert(LT('請填寫有效的董事（老闆級）電郵，臨時密碼會電郵至此地址。'));return false;}
   if(!/^[+0-9][0-9 ()-]{7,29}$/.test(companyPhone)){alert(LT('請填妥公司聯絡電話（連國家碼，例如 +852 9123 4567）'));return false;}
   var modules=[];
   var boxes=document.querySelectorAll('#fModules input:checked');
@@ -1122,7 +1122,7 @@ async function submitTrial(ev){
   var requestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});
   var source=''; try{source=(localStorage.getItem('xinfa-utm')||'').replace(/[^A-Za-z0-9_./-]/g,'').slice(0,80);}catch(e){}
   var btn=document.getElementById('trialSubmitBtn'); var oldBtnText=btn?btn.textContent:'';
-  if(btn){btn.disabled=true;btn.textContent=LT('公司管理員帳戶開通中，請稍候…');}
+  if(btn){btn.disabled=true;btn.textContent=LT('董事（老闆級）帳戶開通中，請稍候…');}
   try{
     var res=await fetch('https://yndrpcaaveyalbprkmfx.supabase.co/functions/v1/register-company-admin',{
       method:'POST',
@@ -1144,7 +1144,7 @@ async function submitTrial(ev){
         company_already_exists:'此公司已登記，請聯絡我們協助。',
         rate_limited:'登記次數過多，請稍後再試。',
         email_not_configured:'電郵服務尚未設定，請聯絡我們協助開通。',
-        invalid_registration:'請檢查公司名稱、聯絡人、管理員電郵及公司聯絡電話。'
+        invalid_registration:'請檢查公司名稱、聯絡人、董事（老闆級）電郵及公司聯絡電話。'
       };
       alert(LT(messages[result.error]||'登記失敗，請稍後再試或聯絡我們。'));
       return false;
@@ -1845,8 +1845,8 @@ function collectI18n(){
   });
 }
 
-Object.assign(LANG_DICT.en,{"管理員電郵 *":"Company admin email *","用作登入用戶名稱，臨時密碼會電郵至此地址":"Used as the login username; the temporary password will be emailed here","先選國家，國家碼會自動填入；再輸入電話號碼。":"Select the country first; the country code is filled in automatically, then enter the phone number.","員工忘記密碼時，系統會提供致電及 WhatsApp 按鈕（不顯示號碼），讓員工聯絡公司協助重設密碼。開通後可在後台更改。":"If staff forget their password, the system provides call and WhatsApp buttons (number not shown) so they can contact the company for a reset. This can be changed later in settings.","例如：9123 4567":"e.g. 9123 4567","請填寫有效的管理員電郵，臨時密碼會電郵至此地址。":"Please enter a valid company-admin email; the temporary password will be sent there.","公司管理員帳戶開通中，請稍候…":"Creating your company-admin account, please wait…","登記失敗，請稍後再試或聯絡我們。":"Registration failed. Please try again later or contact us.","此電郵已登記帳戶，請直接登入或使用忘記密碼。":"This email already has an account. Please sign in or use Forgot password.","此公司已登記，請聯絡我們協助。":"This company is already registered. Please contact us for help.","登記次數過多，請稍後再試。":"Too many registration attempts. Please try again later.","電郵服務尚未設定，請聯絡我們協助開通。":"Email service is not configured yet. Please contact us to activate your account.","請檢查公司名稱、聯絡人、管理員電郵及公司聯絡電話。":"Please check the company name, contact person, admin email and company phone.","公司管理員用戶名稱及臨時密碼已電郵至你的登記電郵；請查收（包括垃圾郵件），首次登入必須更改密碼。":"Your company-admin username and temporary password have been emailed to your registration email. Please check your inbox and spam folder; you must change the password at first login.","電郵傳送狀態未確認，請先查收登記電郵；如未收到，請使用忘記密碼或聯絡我們。":"Email delivery is unconfirmed. Please check your registration email first; if it has not arrived, use Forgot password or contact us."});
-Object.assign(LANG_DICT.th,{"管理員電郵 *":"อีเมลผู้ดูแลบริษัท *","用作登入用戶名稱，臨時密碼會電郵至此地址":"ใช้เป็นชื่อผู้ใช้เข้าสู่ระบบ รหัสผ่านชั่วคราวจะส่งไปที่อีเมลนี้","先選國家，國家碼會自動填入；再輸入電話號碼。":"เลือกประเทศก่อน รหัสประเทศจะเติมให้อัตโนมัติ จากนั้นกรอกหมายเลขโทรศัพท์","員工忘記密碼時，系統會提供致電及 WhatsApp 按鈕（不顯示號碼），讓員工聯絡公司協助重設密碼。開通後可在後台更改。":"หากพนักงานลืมรหัสผ่าน ระบบจะมีปุ่มโทรและ WhatsApp (ไม่แสดงเบอร์) ให้ติดต่อบริษัทเพื่อรีเซ็ต เปลี่ยนได้ภายหลังในการตั้งค่า","例如：9123 4567":"เช่น 9123 4567","請填寫有效的管理員電郵，臨時密碼會電郵至此地址。":"กรุณากรอกอีเมลผู้ดูแลบริษัทที่ถูกต้อง รหัสผ่านชั่วคราวจะส่งไปที่อีเมลนี้","公司管理員帳戶開通中，請稍候…":"กำลังสร้างบัญชีผู้ดูแลบริษัท โปรดรอสักครู่…","登記失敗，請稍後再試或聯絡我們。":"ลงทะเบียนไม่สำเร็จ โปรดลองอีกครั้งภายหลังหรือติดต่อเรา","此電郵已登記帳戶，請直接登入或使用忘記密碼。":"อีเมลนี้มีบัญชีแล้ว โปรดเข้าสู่ระบบหรือใช้ลืมรหัสผ่าน","此公司已登記，請聯絡我們協助。":"บริษัทนี้ลงทะเบียนแล้ว โปรดติดต่อเราเพื่อขอความช่วยเหลือ","登記次數過多，請稍後再試。":"พยายามลงทะเบียนมากเกินไป โปรดลองอีกครั้งภายหลัง","電郵服務尚未設定，請聯絡我們協助開通。":"ยังไม่ได้ตั้งค่าบริการอีเมล โปรดติดต่อเราเพื่อเปิดใช้งานบัญชี","請檢查公司名稱、聯絡人、管理員電郵及公司聯絡電話。":"โปรดตรวจสอบชื่อบริษัท ผู้ติดต่อ อีเมลผู้ดูแล และเบอร์โทรบริษัท","公司管理員用戶名稱及臨時密碼已電郵至你的登記電郵；請查收（包括垃圾郵件），首次登入必須更改密碼。":"ชื่อผู้ใช้และรหัสผ่านชั่วคราวของผู้ดูแลบริษัทถูกส่งไปยังอีเมลที่ลงทะเบียนแล้ว โปรดตรวจกล่องจดหมายและสแปม ต้องเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก","電郵傳送狀態未確認，請先查收登記電郵；如未收到，請使用忘記密碼或聯絡我們。":"ยังยืนยันการส่งอีเมลไม่ได้ โปรดตรวจอีเมลที่ลงทะเบียนก่อน หากไม่ได้รับ ให้ใช้ลืมรหัสผ่านหรือติดต่อเรา"});
+Object.assign(LANG_DICT.en,{"董事（老闆級）電郵 *":"Director (owner) email *","用作登入用戶名稱，臨時密碼會電郵至此地址":"Used as the login username; the temporary password will be emailed here","先選國家，國家碼會自動填入；再輸入電話號碼。":"Select the country first; the country code is filled in automatically, then enter the phone number.","員工忘記密碼時，系統會提供致電及 WhatsApp 按鈕（不顯示號碼），讓員工聯絡公司協助重設密碼。開通後可在後台更改。":"If staff forget their password, the system provides call and WhatsApp buttons (number not shown) so they can contact the company for a reset. This can be changed later in settings.","例如：9123 4567":"e.g. 9123 4567","請填寫有效的董事（老闆級）電郵，臨時密碼會電郵至此地址。":"Please enter a valid director (owner) email; the temporary password will be sent there.","董事（老闆級）帳戶開通中，請稍候…":"Creating your director (owner) account, please wait…","登記失敗，請稍後再試或聯絡我們。":"Registration failed. Please try again later or contact us.","此電郵已登記帳戶，請直接登入或使用忘記密碼。":"This email already has an account. Please sign in or use Forgot password.","此公司已登記，請聯絡我們協助。":"This company is already registered. Please contact us for help.","登記次數過多，請稍後再試。":"Too many registration attempts. Please try again later.","電郵服務尚未設定，請聯絡我們協助開通。":"Email service is not configured yet. Please contact us to activate your account.","請檢查公司名稱、聯絡人、董事（老闆級）電郵及公司聯絡電話。":"Please check the company name, contact person, director email and company phone.","董事（老闆級）用戶名稱及臨時密碼已電郵至你的登記電郵；請查收（包括垃圾郵件），首次登入必須更改密碼。":"Your director (owner) username and temporary password have been emailed to your registration email. Please check your inbox and spam folder; you must change the password at first login.","電郵傳送狀態未確認，請先查收登記電郵；如未收到，請使用忘記密碼或聯絡我們。":"Email delivery is unconfirmed. Please check your registration email first; if it has not arrived, use Forgot password or contact us."});
+Object.assign(LANG_DICT.th,{"董事（老闆級）電郵 *":"อีเมลกรรมการ (เจ้าของ) *","用作登入用戶名稱，臨時密碼會電郵至此地址":"ใช้เป็นชื่อผู้ใช้เข้าสู่ระบบ รหัสผ่านชั่วคราวจะส่งไปที่อีเมลนี้","先選國家，國家碼會自動填入；再輸入電話號碼。":"เลือกประเทศก่อน รหัสประเทศจะเติมให้อัตโนมัติ จากนั้นกรอกหมายเลขโทรศัพท์","員工忘記密碼時，系統會提供致電及 WhatsApp 按鈕（不顯示號碼），讓員工聯絡公司協助重設密碼。開通後可在後台更改。":"หากพนักงานลืมรหัสผ่าน ระบบจะมีปุ่มโทรและ WhatsApp (ไม่แสดงเบอร์) ให้ติดต่อบริษัทเพื่อรีเซ็ต เปลี่ยนได้ภายหลังในการตั้งค่า","例如：9123 4567":"เช่น 9123 4567","請填寫有效的董事（老闆級）電郵，臨時密碼會電郵至此地址。":"กรุณากรอกอีเมลกรรมการ (เจ้าของ) ที่ถูกต้อง รหัสผ่านชั่วคราวจะส่งไปที่อีเมลนี้","董事（老闆級）帳戶開通中，請稍候…":"กำลังสร้างบัญชีกรรมการ (เจ้าของ) โปรดรอสักครู่…","登記失敗，請稍後再試或聯絡我們。":"ลงทะเบียนไม่สำเร็จ โปรดลองอีกครั้งภายหลังหรือติดต่อเรา","此電郵已登記帳戶，請直接登入或使用忘記密碼。":"อีเมลนี้มีบัญชีแล้ว โปรดเข้าสู่ระบบหรือใช้ลืมรหัสผ่าน","此公司已登記，請聯絡我們協助。":"บริษัทนี้ลงทะเบียนแล้ว โปรดติดต่อเราเพื่อขอความช่วยเหลือ","登記次數過多，請稍後再試。":"พยายามลงทะเบียนมากเกินไป โปรดลองอีกครั้งภายหลัง","電郵服務尚未設定，請聯絡我們協助開通。":"ยังไม่ได้ตั้งค่าบริการอีเมล โปรดติดต่อเราเพื่อเปิดใช้งานบัญชี","請檢查公司名稱、聯絡人、董事（老闆級）電郵及公司聯絡電話。":"โปรดตรวจสอบชื่อบริษัท ผู้ติดต่อ อีเมลกรรมการ และเบอร์โทรบริษัท","董事（老闆級）用戶名稱及臨時密碼已電郵至你的登記電郵；請查收（包括垃圾郵件），首次登入必須更改密碼。":"ชื่อผู้ใช้และรหัสผ่านชั่วคราวของกรรมการ (เจ้าของ) ถูกส่งไปยังอีเมลที่ลงทะเบียนแล้ว โปรดตรวจกล่องจดหมายและสแปม ต้องเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก","電郵傳送狀態未確認，請先查收登記電郵；如未收到，請使用忘記密碼或聯絡我們。":"ยังยืนยันการส่งอีเมลไม่ได้ โปรดตรวจอีเมลที่ลงทะเบียนก่อน หากไม่ได้รับ ให้ใช้ลืมรหัสผ่านหรือติดต่อเรา"});
 function trText(core,lang){
   if(lang==='zh-Hant')return core;
   if(lang==='zh-Hans')return toHans(core);
