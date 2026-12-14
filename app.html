@@ -10141,13 +10141,10 @@ function showAuth(tab, msg){
     '<div class="auth-logo"><img src="logo.png" alt="2519 Culture" width="260" height="63" decoding="async"></div>'+
     '<p style="text-align:center" class="muted">清潔與保安工作管理系統（正式模式）</p>'+
     (msg?'<div class="alert info">'+esc(msg)+"</div>":"")+
-    (cdnOk?"":'<div class="alert warn">登入元件載入失敗（網絡或 CDN 問題），正式登入暫時用不到；你可以先用下面示範模式，或者重新整理再試。</div>')+
+    (cdnOk?"":'<div class="alert warn">登入元件載入失敗（網絡或 CDN 問題），正式登入暫時用不到；請重新整理再試。</div>')+
     '<div class="form-error" id="formError"></div>'+
     '<div class="auth-tabs">'+tabs+"</div>"+'<form onsubmit="return authSubmit(event)">'+form+"</form>"+
-    '<div class="demo-entry"><strong>🧪 示範模式（不用登入）</strong>'+
-    '<p class="small">選清潔版或保安版試流程，可切換 11 個角色；保安版會顯示巡邏、訪客、事故、交更、牌照模組與示範數據。虛構資料與正式雲端數據完全分隔，不會互通。</p>'+
-    '<div class="btn-row" style="justify-content:center"><button class="btn warn" onclick="enterDemo(\'cleaning\')">🧹 清潔版示範</button>'+
-    '<button class="btn" onclick="enterDemo(\'security\')">🛡️ 保安版示範</button></div></div>'+
+    /* 示範模式入口已按要求在登入頁隱藏（enterDemo 功能保留，不在此顯示） */
     installGuideHtml()+
     "</div></div>";
   try{ applyI18n(); }catch(e){ console.error(e); }
